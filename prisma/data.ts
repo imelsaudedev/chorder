@@ -9,6 +9,7 @@ import {
 } from "@/lib/permissions";
 import { summarizeServicePlan } from "@/lib/service-list";
 import { summarizeSermons } from "@/lib/sermon-summary";
+import { syncSongEmbedding } from "@/lib/song-embeddings";
 import prisma from "./client";
 import {
   ClientArrangement,
@@ -274,7 +275,7 @@ export async function updateSongInfo(
   data: { title?: string; artist?: string | null; tagIds?: number[]; holyricsId?: string | null }
 ): Promise<void> {
   const { tagIds, ...rest } = data;
-  await prisma.song.update({
+  const updated = await prisma.song.update({
     where: { slug },
     data: {
       ...rest,
@@ -282,7 +283,11 @@ export async function updateSongInfo(
         tags: { set: tagIds.map((id) => ({ id })) },
       }),
     },
+    select: { id: true },
   });
+  if (data.title !== undefined || "artist" in data || tagIds !== undefined) {
+    void syncSongEmbedding(updated.id).catch(() => {});
+  }
 }
 
 export async function retrieveSong(
@@ -560,6 +565,7 @@ export async function createArrangementWithSong(
     });
     await makeArrangementDefault(createdArrangement.id);
   }
+  void syncSongEmbedding(createdArrangement.song.id).catch(() => {});
   if (!includeSong) {
     const { song, ...rest } = createdArrangement;
     return rest;
@@ -632,10 +638,12 @@ export async function updateArrangement(
       },
     };
   }
-  await prisma.song.update({
+  const updatedSong = await prisma.song.update({
     where: { slug: song.slug },
     data: songData,
+    select: { id: true },
   });
+  void syncSongEmbedding(updatedSong.id).catch(() => {});
   if (arrangement.audios !== undefined && !preserveMedia) {
     const keptIds = arrangement.audios.filter((a) => a.id).map((a) => a.id!);
     await prisma.arrangementAudio.deleteMany({

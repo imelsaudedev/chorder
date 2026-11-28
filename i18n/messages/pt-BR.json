@@ -274,6 +274,8 @@
     "confirmDeleteTitle": "Você tem certeza que deseja deletar este arranjo?",
     "confirmDelete": "Esta ação não pode ser desfeita.",
     "noSongs": "Nenhuma música encontrada",
+    "semanticResultsTitle": "Relacionadas por tema ou letra",
+    "semanticSearching": "Buscando por sentido...",
     "moveArrangement": "Mesclar arranjo",
     "cantBeEmpty": "Não pode ser vazio"
   },
