@@ -11,10 +11,16 @@ type ExpandingSearchProps = {
   value: string;
   placeholder: string;
   onSearch: (term: string) => void;
+  onSubmit?: (term: string) => void;
 };
 
 /** Lupa que expande ao lado dos seletores (nunca por cima). Tecla "/" abre e foca. */
-export default function ExpandingSearch({ value, placeholder, onSearch }: ExpandingSearchProps) {
+export default function ExpandingSearch({
+  value,
+  placeholder,
+  onSearch,
+  onSubmit,
+}: ExpandingSearchProps) {
   const [openState, setOpen] = useState(value !== "");
   // Com espaço (tablet e desktop) a busca fica sempre aberta.
   const wide = useMediaQuery("(min-width: 640px)");
@@ -66,7 +72,16 @@ export default function ExpandingSearch({ value, placeholder, onSearch }: Expand
         defaultValue={value}
         placeholder={placeholder}
         onChange={(e) => debounced(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && e.currentTarget.value === "" && setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && e.currentTarget.value === "") {
+            setOpen(false);
+          } else if (e.key === "Enter") {
+            debounced.cancel();
+            const term = e.currentTarget.value;
+            onSearch(term);
+            onSubmit?.(term);
+          }
+        }}
         className="h-8 rounded-md border-0 bg-muted/[.22] pl-8 pr-8 shadow-none [&::-webkit-search-cancel-button]:hidden"
       />
       <button

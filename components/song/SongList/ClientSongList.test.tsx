@@ -92,7 +92,7 @@ describe("ClientSongList semantic search behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("debounces rapid typing (1500ms) into a single request and deduplicates direct matches", async () => {
+  it("debounces rapid typing (2500ms) into a single request and deduplicates direct matches", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ songs: [directSong, semanticSong] }),
@@ -102,19 +102,19 @@ describe("ClientSongList semantic search behavior", () => {
 
     const { rerender } = render(<ClientSongList query="cons" />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(700);
+      await vi.advanceTimersByTimeAsync(1000);
     });
 
     rerender(<ClientSongList query="conso" />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(700);
+      await vi.advanceTimersByTimeAsync(1000);
     });
 
     rerender(<ClientSongList query="consolo" />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1400);
+      await vi.advanceTimersByTimeAsync(2400);
     });
-    // Still before 1500ms after the last keystroke
+    // Still before 2500ms after the last keystroke
     expect(fetchMock).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -130,5 +130,35 @@ describe("ClientSongList semantic search behavior", () => {
     expect(semanticTable.textContent).toContain("Semantic Match");
     // directSong is deduplicated from the semantic section
     expect(semanticTable.textContent).not.toContain("Direct Match");
+  });
+
+  it("triggers semantic search immediately when semanticTrigger increments (Enter) without duplicating", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ songs: [semanticSong] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mockUseViewer.mockReturnValue({ authenticated: true, roles: ["WORSHIP"] });
+
+    const { rerender } = render(
+      <ClientSongList query="consolo" semanticTrigger={0} />
+    );
+    // Debounce hasn't elapsed yet
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // User presses Enter -> semanticTrigger increments
+    rerender(<ClientSongList query="consolo" semanticTrigger={1} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Pressing Enter again with the same query does not trigger a duplicate call
+    rerender(<ClientSongList query="consolo" semanticTrigger={2} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
