@@ -17,6 +17,35 @@ const QUERY_CACHE_MAX = 200;
 const QUERY_CACHE_TTL_MS = 15 * 60 * 1000;
 const queryEmbeddingCache = new Map<string, QueryCacheEntry>();
 
+export const SEMANTIC_RATE_LIMIT_MAX = 20;
+export const SEMANTIC_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const userSearchTimestamps = new Map<string, number[]>();
+
+export function checkSemanticSearchRateLimit(
+  userId: string,
+  {
+    now = Date.now(),
+    maxRequests = SEMANTIC_RATE_LIMIT_MAX,
+    windowMs = SEMANTIC_RATE_LIMIT_WINDOW_MS,
+  }: { now?: number; maxRequests?: number; windowMs?: number } = {}
+): { allowed: boolean; remaining: number } {
+  const cutoff = now - windowMs;
+  const recent = (userSearchTimestamps.get(userId) ?? []).filter(
+    (ts) => ts > cutoff
+  );
+  if (recent.length >= maxRequests) {
+    userSearchTimestamps.set(userId, recent);
+    return { allowed: false, remaining: 0 };
+  }
+  recent.push(now);
+  userSearchTimestamps.set(userId, recent);
+  return { allowed: true, remaining: maxRequests - recent.length };
+}
+
+export function clearSemanticSearchRateLimits(): void {
+  userSearchTimestamps.clear();
+}
+
 let cachedAiClient: GoogleGenAI | null = null;
 
 function getAiClient(): GoogleGenAI | null {
@@ -108,7 +137,13 @@ export async function generateEmbedding(
   return values;
 }
 
-async function getCachedQueryEmbedding(query: string): Promise<number[] | null> {
+export async function getCachedQueryEmbedding(
+  query: string,
+  embedFn: (
+    text: string,
+    taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"
+  ) => Promise<number[] | null> = generateEmbedding
+): Promise<number[] | null> {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, " ");
   if (!normalized) return null;
 
@@ -124,7 +159,7 @@ async function getCachedQueryEmbedding(query: string): Promise<number[] | null> 
     queryEmbeddingCache.delete(normalized);
   }
 
-  const embedding = await generateEmbedding(normalized, "RETRIEVAL_QUERY");
+  const embedding = await embedFn(normalized, "RETRIEVAL_QUERY");
   if (!embedding) return null;
 
   if (queryEmbeddingCache.size >= QUERY_CACHE_MAX) {
@@ -387,4 +422,88 @@ export async function semanticSearchSongs(
   }
 
   return { songs: orderedSongs };
+}
+
+export type SongEmbeddingsStatus = {
+  configured: boolean;
+  model: string;
+  totalSongs: number;
+  indexedSongs: number;
+  pendingSongs: number;
+};
+
+export async function getSongEmbeddingsStatus(): Promise<SongEmbeddingsStatus> {
+  const [totalSongs, indexedSongs] = await Promise.all([
+    prisma.song.count({ where: { isDeleted: false } }),
+    prisma.songEmbedding.count({
+      where: {
+        model: SONG_EMBEDDING_MODEL,
+        song: { isDeleted: false },
+      },
+    }),
+  ]);
+
+  return {
+    configured: isSemanticSearchConfigured(),
+    model: SONG_EMBEDDING_MODEL,
+    totalSongs,
+    indexedSongs,
+    pendingSongs: Math.max(0, totalSongs - indexedSongs),
+  };
+}
+
+export type BackfillBatchResult = SongEmbeddingsStatus & {
+  processed: number;
+  updated: number;
+  unchanged: number;
+  failed: number;
+};
+
+export async function backfillSongEmbeddingsBatch(
+  batchSize = 15,
+  delayMs = 150
+): Promise<BackfillBatchResult> {
+  const safeBatchSize = Math.min(Math.max(1, batchSize), 30);
+
+  const pending = await prisma.song.findMany({
+    where: {
+      isDeleted: false,
+      OR: [
+        { embedding: { is: null } },
+        { embedding: { is: { model: { not: SONG_EMBEDDING_MODEL } } } },
+      ],
+    },
+    select: { id: true },
+    orderBy: { id: "asc" },
+    take: safeBatchSize,
+  });
+
+  let updated = 0;
+  let unchanged = 0;
+  let failed = 0;
+
+  for (let i = 0; i < pending.length; i++) {
+    try {
+      const res = await syncSongEmbedding(pending[i].id);
+      if (res.status === "updated") {
+        updated++;
+      } else if (res.status === "unchanged") {
+        unchanged++;
+      }
+      if (delayMs > 0 && i < pending.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    } catch {
+      failed++;
+    }
+  }
+
+  const status = await getSongEmbeddingsStatus();
+  return {
+    ...status,
+    processed: pending.length,
+    updated,
+    unchanged,
+    failed,
+  };
 }

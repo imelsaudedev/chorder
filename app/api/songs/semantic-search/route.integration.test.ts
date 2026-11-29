@@ -1,6 +1,8 @@
 import { GET } from "@/app/api/songs/semantic-search/route";
 import {
+  SEMANTIC_RATE_LIMIT_MAX,
   SONG_EMBEDDING_MODEL,
+  clearSemanticSearchRateLimits,
   semanticSearchSongs,
 } from "@/lib/song-embeddings";
 import prisma from "@/prisma/client";
@@ -20,6 +22,7 @@ describe("Semantic song search integration", () => {
 
   beforeEach(async () => {
     mockGetLiveUserAuth.mockReset();
+    clearSemanticSearchRateLimits();
     await prisma.song.deleteMany({ where: { slug: { in: slugs } } });
 
     const s1 = await prisma.song.create({
@@ -109,5 +112,36 @@ describe("Semantic song search integration", () => {
       minScore: 0.5,
     });
     expect(excluded.songs).toEqual([]);
+  });
+
+  it("returns 429 when an authenticated user exceeds the per-minute rate limit", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    try {
+      mockGetLiveUserAuth.mockResolvedValue({
+        authenticated: true,
+        userId: "rate-limit-user",
+        roles: ["WORSHIP"],
+        realRoles: ["WORSHIP"],
+        isPreviewing: false,
+      });
+
+      for (let i = 0; i < SEMANTIC_RATE_LIMIT_MAX; i++) {
+        const req = new NextRequest(
+          `http://localhost:3000/api/songs/semantic-search?query=tema+teste+${i}`
+        );
+        const res = await GET(req);
+        expect(res.status).toBe(200);
+      }
+
+      const blockedReq = new NextRequest(
+        "http://localhost:3000/api/songs/semantic-search?query=tema+bloqueado"
+      );
+      const blockedRes = await GET(blockedReq);
+      expect(blockedRes.status).toBe(429);
+      const data = await blockedRes.json();
+      expect(data.rateLimited).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

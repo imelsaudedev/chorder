@@ -1,6 +1,9 @@
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import { canEditSongs, canSeeUsageStats } from "@/lib/permissions";
-import { semanticSearchSongs } from "@/lib/song-embeddings";
+import {
+  checkSemanticSearchRateLimit,
+  semanticSearchSongs,
+} from "@/lib/song-embeddings";
 import { NextRequest, NextResponse } from "next/server";
 
 const MIN_QUERY_LENGTH = 4;
@@ -15,6 +18,14 @@ export async function GET(request: NextRequest) {
   const query = (request.nextUrl.searchParams.get("query") || "").trim();
   if (query.length < MIN_QUERY_LENGTH) {
     return NextResponse.json({ songs: [] });
+  }
+
+  const rate = checkSemanticSearchRateLimit(live.userId);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { songs: [], unavailable: true, rateLimited: true },
+      { status: 429 }
+    );
   }
 
   const excludedSongSlugs = (
