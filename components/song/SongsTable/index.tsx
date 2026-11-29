@@ -61,6 +61,7 @@ type SongsTableProps = {
   songs: ClientSong[];
   sort: SongSort;
   query?: string;
+  preserveOrder?: boolean;
 };
 
 /**
@@ -68,14 +69,22 @@ type SongsTableProps = {
  * título) e os itens. Lembra de onde a pessoa saiu ao abrir uma música, para o Voltar
  * retomar a lista (endereço com filtros + posição da rolagem).
  */
-export default function SongsTable({ songs, sort, query = "" }: SongsTableProps) {
+export default function SongsTable({
+  songs,
+  sort,
+  query = "",
+  preserveOrder = false,
+}: SongsTableProps) {
   const t = useTranslations("SongForm");
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const currentUrl = searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
 
-  const sorted = useMemo(() => sortSongs(songs, sort), [songs, sort]);
-  const withBands = sort.key === "title";
+  const sorted = useMemo(
+    () => (preserveOrder ? songs : sortSongs(songs, sort)),
+    [songs, sort, preserveOrder]
+  );
+  const withBands = !preserveOrder && sort.key === "title";
 
   const initials = useMemo(() => {
     if (!withBands) return [];

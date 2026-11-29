@@ -274,6 +274,8 @@
     "confirmDeleteTitle": "Você tem certeza que deseja deletar este arranjo?",
     "confirmDelete": "Esta ação não pode ser desfeita.",
     "noSongs": "Nenhuma música encontrada",
+    "semanticResultsTitle": "Relacionadas por tema ou letra",
+    "semanticSearching": "Buscando por sentido...",
     "moveArrangement": "Mesclar arranjo",
     "cantBeEmpty": "Não pode ser vazio"
   },
@@ -363,7 +365,8 @@
     "markSeenError": "Não foi possível marcar como vistos. Tente novamente.",
     "newUserBadge": "Novo",
     "noUnseenUsers": "Nenhum usuário novo pendente de revisão.",
-    "noUsersWithoutRoles": "Todos os usuários já possuem pelo menos um perfil."
+    "noUsersWithoutRoles": "Todos os usuários já possuem pelo menos um perfil.",
+    "semanticSearchLink": "Busca semântica"
   },
   "ShareService": {
     "shareButton": "Compartilhar",
@@ -422,5 +425,23 @@
     "newUsersTitle": "{count, plural, =1 {1 novo usuário cadastrado} other {# novos usuários cadastrados}}",
     "andMoreUsers": "e mais {count}",
     "unnamed": "Sem nome"
+  },
+  "AdminEmbeddings": {
+    "title": "Busca semântica",
+    "backToUsers": "Voltar para Usuários",
+    "cardTitle": "Indexação de músicas (Embeddings)",
+    "cardDescription": "Gera vetores semânticos para as músicas existentes em lotes seguros. Depois da indexação inicial, edições e novas músicas são atualizadas automaticamente.",
+    "notConfigured": "GEMINI_API_KEY não está configurada neste ambiente. Adicione a variável para habilitar a indexação e a busca semântica.",
+    "progressLabel": "{indexed} de {total} músicas indexadas",
+    "allIndexedHint": "Todas as músicas ativas já estão indexadas para busca semântica.",
+    "pendingHint": "{count, plural, =1 {1 música pendente de indexação.} other {# músicas pendentes de indexação.}}",
+    "sessionSummary": "Nesta sessão: {updated} indexadas, {failed} com erro.",
+    "startBackfill": "Indexar músicas pendentes",
+    "pause": "Pausar",
+    "running": "Processando lotes...",
+    "upToDate": "Catálogo totalmente indexado",
+    "completedToast": "Todas as músicas foram indexadas!",
+    "partialError": "Algumas músicas falharam (possível limite temporário da API). Você pode retomar em alguns instantes.",
+    "runError": "Não foi possível processar o lote. Tente novamente."
   }
 }

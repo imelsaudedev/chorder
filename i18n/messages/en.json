@@ -273,6 +273,8 @@
     "confirmDeleteTitle": "Are you sure you want to delete this arrangement?",
     "confirmDelete": "This action cannot be undone.",
     "noSongs": "No songs found",
+    "semanticResultsTitle": "Related by theme or lyrics",
+    "semanticSearching": "Searching by meaning...",
     "moveArrangement": "Move arrangement",
     "cantBeEmpty": "Cannot be empty"
   },
@@ -362,7 +364,8 @@
     "markSeenError": "Could not mark users as seen. Please try again.",
     "newUserBadge": "New",
     "noUnseenUsers": "No unseen new users.",
-    "noUsersWithoutRoles": "Every user already has at least one role."
+    "noUsersWithoutRoles": "Every user already has at least one role.",
+    "semanticSearchLink": "Semantic search"
   },
   "ShareService": {
     "shareButton": "Share",
@@ -421,5 +424,23 @@
     "newUsersTitle": "{count, plural, =1 {1 new user registered} other {# new users registered}}",
     "andMoreUsers": "and {count} more",
     "unnamed": "Unnamed user"
+  },
+  "AdminEmbeddings": {
+    "title": "Semantic search",
+    "backToUsers": "Back to Users",
+    "cardTitle": "Song indexing (Embeddings)",
+    "cardDescription": "Generates semantic vectors for existing songs in safe batches. After the initial backfill, new and edited songs stay updated automatically.",
+    "notConfigured": "GEMINI_API_KEY is not configured in this environment. Add the variable to enable indexing and semantic search.",
+    "progressLabel": "{indexed} of {total} songs indexed",
+    "allIndexedHint": "All active songs are already indexed for semantic search.",
+    "pendingHint": "{count, plural, =1 {1 song pending indexing.} other {# songs pending indexing.}}",
+    "sessionSummary": "This session: {updated} indexed, {failed} failed.",
+    "startBackfill": "Index pending songs",
+    "pause": "Pause",
+    "running": "Processing batches...",
+    "upToDate": "Catalog fully indexed",
+    "completedToast": "All songs have been indexed!",
+    "partialError": "Some songs failed (possible temporary API rate limit). You can resume shortly.",
+    "runError": "Could not process the batch. Please try again."
   }
 }

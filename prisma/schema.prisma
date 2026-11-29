@@ -27,6 +27,17 @@ model Song {
 
   arrangements SongArrangement[]
   tags         Tag[]
+  embedding    SongEmbedding?
+}
+
+model SongEmbedding {
+  songId      Int      @id
+  model       String
+  contentHash String
+  embedding   Float[]
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
 }
 
 model HolyricsConfig {
