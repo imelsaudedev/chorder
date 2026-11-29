@@ -11,7 +11,7 @@ import useSongsListState from "@/hooks/useSongsListState";
 import { SongSort } from "@/lib/songs-list-state";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const SORT_STORAGE_KEY = "musicas:sort";
 
@@ -25,6 +25,7 @@ export default function ClientSongsPage({
   const { openNewSong } = useNewSong();
   // Categorias e ordenação ficam na URL: ao abrir uma música e voltar, a lista retoma como estava.
   const { tagIds: selectedTagIds, setTagIds: setSelectedTagIds, sort, setSort, setQuery } = useSongsListState();
+  const [semanticTrigger, setSemanticTrigger] = useState(0);
   const searchParams = useSearchParams();
 
   // A ordenação escolhida fica lembrada no aparelho; a URL, quando traz uma, manda.
@@ -50,10 +51,16 @@ export default function ClientSongsPage({
         onTagsChange={setSelectedTagIds}
         query={query}
         onQueryChange={setQuery}
+        onQuerySubmit={() => setSemanticTrigger((n) => n + 1)}
         sort={sort}
         onSortChange={changeSort}
       />
-      <ClientSongList query={query} tagIds={selectedTagIds} sort={sort} />
+      <ClientSongList
+        query={query}
+        tagIds={selectedTagIds}
+        sort={sort}
+        semanticTrigger={semanticTrigger}
+      />
 
       {/* No tablet e no desktop a ação está no cabeçalho. Quem não edita músicas não vê o botão. */}
       {canEdit && <FloatingAddLink label={t("newSong")} onClick={openNewSong} mobileOnly />}

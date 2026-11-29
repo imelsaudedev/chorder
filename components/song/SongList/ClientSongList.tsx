@@ -9,16 +9,18 @@ import { DEFAULT_SORT, SongSort } from "@/lib/songs-list-state";
 import type { ClientSong } from "@/prisma/models";
 import { Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const SEMANTIC_MIN_QUERY_LENGTH = 4;
-const SEMANTIC_DEBOUNCE_MS = 700;
+const SEMANTIC_DEBOUNCE_MS = 2500;
 
 type ClientSongListProps = {
   query?: string;
   excludedSongSlugs?: string[];
   tagIds?: number[];
   sort?: SongSort;
+  /** Incrementar para disparar a busca semântica imediatamente (ex.: tecla Enter). */
+  semanticTrigger?: number;
 };
 
 export default function ClientSongList({
@@ -26,6 +28,7 @@ export default function ClientSongList({
   excludedSongSlugs,
   tagIds,
   sort = DEFAULT_SORT,
+  semanticTrigger = 0,
 }: ClientSongListProps) {
   const t = useTranslations("SongForm");
   const { authenticated } = useViewer();
@@ -40,6 +43,8 @@ export default function ClientSongList({
 
   const [semanticSongs, setSemanticSongs] = useState<ClientSong[]>([]);
   const [semanticLoading, setSemanticLoading] = useState(false);
+  const lastTriggerRef = useRef(semanticTrigger);
+  const lastCompletedKeyRef = useRef<string | null>(null);
 
   const trimmedQuery = query.trim();
   const shouldRunSemantic =
@@ -52,15 +57,25 @@ export default function ClientSongList({
   );
 
   useEffect(() => {
+    const isImmediate = semanticTrigger !== lastTriggerRef.current;
+    lastTriggerRef.current = semanticTrigger;
+
     if (!shouldRunSemantic) {
+      lastCompletedKeyRef.current = null;
       setSemanticSongs([]);
       setSemanticLoading(false);
+      return;
+    }
+
+    const requestKey = `${trimmedQuery}|${tagIdsKey}|${excludedBaseKey}`;
+    if (isImmediate && lastCompletedKeyRef.current === requestKey) {
       return;
     }
 
     const controller = new AbortController();
     setSemanticLoading(true);
 
+    const delayMs = isImmediate ? 0 : SEMANTIC_DEBOUNCE_MS;
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams({
@@ -78,6 +93,7 @@ export default function ClientSongList({
           return;
         }
         const data: { songs?: ClientSong[] } = await res.json();
+        lastCompletedKeyRef.current = requestKey;
         setSemanticSongs(Array.isArray(data.songs) ? data.songs : []);
       } catch (err) {
         if ((err as { name?: string })?.name !== "AbortError") {
@@ -88,13 +104,13 @@ export default function ClientSongList({
           setSemanticLoading(false);
         }
       }
-    }, SEMANTIC_DEBOUNCE_MS);
+    }, delayMs);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [shouldRunSemantic, trimmedQuery, tagIdsKey, excludedBaseKey]);
+  }, [shouldRunSemantic, trimmedQuery, tagIdsKey, excludedBaseKey, semanticTrigger]);
 
   const directSlugs = useMemo(
     () => new Set((songs ?? []).map((s) => s.slug)),

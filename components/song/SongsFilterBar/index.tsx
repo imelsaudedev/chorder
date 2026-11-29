@@ -15,6 +15,7 @@ type SongsFilterBarProps = {
   onTagsChange: (tagIds: number[]) => void;
   query: string;
   onQueryChange: (query: string) => void;
+  onQuerySubmit?: (query: string) => void;
   sort: SongSort;
   onSortChange: (sort: SongSort) => void;
   /** Página de uma categoria: a busca diz "Buscar em <categoria>". */
@@ -106,6 +107,7 @@ export default function SongsFilterBar({
   onTagsChange,
   query,
   onQueryChange,
+  onQuerySubmit,
   sort,
   onSortChange,
   scopeLabel,
@@ -130,7 +132,12 @@ export default function SongsFilterBar({
 
   const tools = (
     <>
-      <ExpandingSearch value={query} placeholder={placeholder} onSearch={onQueryChange} />
+      <ExpandingSearch
+        value={query}
+        placeholder={placeholder}
+        onSearch={onQueryChange}
+        onSubmit={onQuerySubmit}
+      />
       {sort.key === "title" && <LettersGrid />}
       <SortMenu sort={sort} onChange={onSortChange} />
     </>
