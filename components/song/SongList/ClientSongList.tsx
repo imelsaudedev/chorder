@@ -12,7 +12,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
 const SEMANTIC_MIN_QUERY_LENGTH = 4;
-const SEMANTIC_DEBOUNCE_MS = 700;
+const SEMANTIC_DEBOUNCE_MS = 1500;
 
 type ClientSongListProps = {
   query?: string;

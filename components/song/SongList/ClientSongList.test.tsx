@@ -71,7 +71,7 @@ describe("ClientSongList semantic search behavior", () => {
     render(<ClientSongList query="consolo no luto" />);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(2000);
     });
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -86,13 +86,13 @@ describe("ClientSongList semantic search behavior", () => {
     render(<ClientSongList query="paz" />);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(2000);
     });
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("debounces rapid typing (700ms) into a single request and deduplicates direct matches", async () => {
+  it("debounces rapid typing (1500ms) into a single request and deduplicates direct matches", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ songs: [directSong, semanticSong] }),
@@ -102,20 +102,23 @@ describe("ClientSongList semantic search behavior", () => {
 
     const { rerender } = render(<ClientSongList query="cons" />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(700);
     });
 
     rerender(<ClientSongList query="conso" />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(700);
     });
 
     rerender(<ClientSongList query="consolo" />);
-    // Still before 700ms after the last keystroke
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1400);
+    });
+    // Still before 1500ms after the last keystroke
     expect(fetchMock).not.toHaveBeenCalled();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(750);
+      await vi.advanceTimersByTimeAsync(150);
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
