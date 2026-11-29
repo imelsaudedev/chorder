@@ -2,6 +2,7 @@ import prisma from "@/prisma/client";
 import type { ClientSong } from "@/prisma/models";
 import { GoogleGenAI } from "@google/genai";
 import { createHash } from "crypto";
+import { after } from "next/server";
 
 export const SONG_EMBEDDING_MODEL = "gemini-embedding-2";
 export const SONG_EMBEDDING_DIMENSIONS = 768;
@@ -244,6 +245,26 @@ export async function syncSongEmbedding(
   });
 
   return { status: "updated" };
+}
+
+/**
+ * Agenda a sincronização do embedding sem bloquear a resposta ao usuário.
+ * Dentro de uma request do Next.js usa `after()` para garantir que a função
+ * serverless na Vercel conclua o sync; fora de request (testes/scripts), faz fallback.
+ */
+export function scheduleSongEmbeddingSync(songId: number): void {
+  const run = async () => {
+    try {
+      await syncSongEmbedding(songId);
+    } catch {
+      // Falha no embedding nunca deve impactar o salvamento da música.
+    }
+  };
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
 }
 
 export type SemanticSearchResult = {

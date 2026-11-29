@@ -9,7 +9,7 @@ import {
 } from "@/lib/permissions";
 import { summarizeServicePlan } from "@/lib/service-list";
 import { summarizeSermons } from "@/lib/sermon-summary";
-import { syncSongEmbedding } from "@/lib/song-embeddings";
+import { scheduleSongEmbeddingSync } from "@/lib/song-embeddings";
 import prisma from "./client";
 import {
   ClientArrangement,
@@ -286,7 +286,7 @@ export async function updateSongInfo(
     select: { id: true },
   });
   if (data.title !== undefined || "artist" in data || tagIds !== undefined) {
-    void syncSongEmbedding(updated.id).catch(() => {});
+    scheduleSongEmbeddingSync(updated.id);
   }
 }
 
@@ -565,7 +565,7 @@ export async function createArrangementWithSong(
     });
     await makeArrangementDefault(createdArrangement.id);
   }
-  void syncSongEmbedding(createdArrangement.song.id).catch(() => {});
+  scheduleSongEmbeddingSync(createdArrangement.song.id);
   if (!includeSong) {
     const { song, ...rest } = createdArrangement;
     return rest;
@@ -643,7 +643,7 @@ export async function updateArrangement(
     data: songData,
     select: { id: true },
   });
-  void syncSongEmbedding(updatedSong.id).catch(() => {});
+  scheduleSongEmbeddingSync(updatedSong.id);
   if (arrangement.audios !== undefined && !preserveMedia) {
     const keptIds = arrangement.audios.filter((a) => a.id).map((a) => a.id!);
     await prisma.arrangementAudio.deleteMany({
