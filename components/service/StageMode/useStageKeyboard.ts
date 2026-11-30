@@ -8,17 +8,25 @@ export type StageKeyboardHandlers = {
   onSong: (delta: -1 | 1) => void;
   /** Velocidade da rolagem automática (só no layout de rolagem): -1 mais devagar, 1 mais rápida. */
   onSpeed: (direction: -1 | 1) => void;
+  /** Liga ou pausa a rolagem automática (só no layout de rolagem). */
+  onTogglePlayback: () => void;
 };
 
 /** Teclas dentro destes elementos são deles (campos, janelas, menus), não atalhos do Palco. */
 const IGNORED_TARGETS = 'input, textarea, select, [contenteditable="true"], [role="dialog"], [data-radix-popper-content-wrapper]';
+/** Com um destes em foco, Espaço e Enter já o acionam: o Palco não age junto. */
+const ACTIVATABLE_TARGETS = 'button, a, [role="button"], [role="switch"], [role="radio"]';
+
+/** Pares que um pedal Bluetooth de dois botões pode mandar, conforme o modo dele. */
+const PREVIOUS_KEYS = ["ArrowUp", "ArrowLeft", "PageUp"];
+const NEXT_KEYS = ["ArrowDown", "ArrowRight", "PageDown"];
 
 /**
- * Atalhos de teclado do Palco (teclado, e pedal Bluetooth, que manda essas teclas):
- * - ↑ / ↓: música anterior / próxima (na rolagem salta para o início dela; na visão geral troca de tela);
- * - ← / →: rolagem automática mais devagar / mais rápida; na visão geral não há velocidade, então
- *   continuam trocando de tela, como antes;
- * - PageUp / PageDown: trocam de tela na visão geral; na rolagem seguem o comportamento do navegador.
+ * Atalhos de teclado do Palco (teclado e pedal Bluetooth):
+ * - ↑ ← PageUp: música anterior; ↓ → PageDown: próxima (na visão geral, tela anterior / próxima);
+ * - + / −: rolagem automática mais rápida / mais devagar;
+ * - Espaço ou Enter: liga e pausa a rolagem automática.
+ * Velocidade e play só existem no layout de rolagem.
  */
 export function useStageKeyboard(handlers: StageKeyboardHandlers) {
   const ref = useRef(handlers);
@@ -26,39 +34,29 @@ export function useStageKeyboard(handlers: StageKeyboardHandlers) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const { key } = event;
+      // Em muitos teclados o "+" sai com Shift.
+      const faster = key === "+" || key === "=";
+      const slower = key === "-" || key === "_";
+      if (event.shiftKey && !faster && !slower) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest?.(IGNORED_TARGETS)) return;
-      const { layout, onSong, onSpeed } = ref.current;
+      const { layout, onSong, onSpeed, onTogglePlayback } = ref.current;
+      const isScroll = layout === "scroll";
 
-      let handled = true;
-      switch (event.key) {
-        case "ArrowDown":
-          onSong(1);
-          break;
-        case "ArrowUp":
-          onSong(-1);
-          break;
-        case "ArrowRight":
-          if (layout === "overview") onSong(1);
-          else onSpeed(1);
-          break;
-        case "ArrowLeft":
-          if (layout === "overview") onSong(-1);
-          else onSpeed(-1);
-          break;
-        case "PageDown":
-          if (layout === "overview") onSong(1);
-          else handled = false;
-          break;
-        case "PageUp":
-          if (layout === "overview") onSong(-1);
-          else handled = false;
-          break;
-        default:
-          handled = false;
+      if (PREVIOUS_KEYS.includes(key) || NEXT_KEYS.includes(key)) {
+        // Pedal segurado repete a tecla: uma pisada, uma música.
+        if (!event.repeat) onSong(NEXT_KEYS.includes(key) ? 1 : -1);
+      } else if (isScroll && (faster || slower)) {
+        onSpeed(faster ? 1 : -1);
+      } else if (isScroll && (key === " " || key === "Enter")) {
+        if (target?.closest?.(ACTIVATABLE_TARGETS)) return;
+        if (!event.repeat) onTogglePlayback();
+      } else {
+        return;
       }
-      if (handled) event.preventDefault();
+      event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

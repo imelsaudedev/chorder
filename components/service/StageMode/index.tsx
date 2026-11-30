@@ -6,7 +6,7 @@ import ArrangementView from "@/components/song/ArrangementView";
 import SongMap from "@/components/song/SongMap";
 import { readStorage, useLocalStorageState, writeStorage } from "@/hooks/useLocalStorageState";
 import { ClientServiceUnit } from "@/prisma/models";
-import { X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import StageModeControls, {
   FONT_MAX,
@@ -23,6 +23,7 @@ import StageRoteiroItem, { roteiroMeta, roteiroTitle, roteiroTypeLabel } from ".
 import {
   DEFAULT_SCROLL_SPEED_MULTIPLIER,
   findSongIndex,
+  formatScrollSpeedMultiplier,
   multiplierToPxPerSecond,
   nextStopPosition,
   stepScrollSpeed,
@@ -59,6 +60,12 @@ type StageModeProps = {
    * normal voltar no mesmo ponto. */
   onExit: (currentIndex: number, transposes: number[]) => void;
 };
+
+// Dois toques: o segundo precisa vir logo e perto do primeiro.
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_DISTANCE_PX = 48;
+// Tempo em que a velocidade fica em destaque no meio da tela depois de mudar.
+const SPEED_NOTICE_MS = 1000;
 
 // Velocidade é lembrada por música (arranjo) no aparelho — ver §6.5 da spec.
 // A fonte é única pro Modo Palco inteiro: depende do aparelho e da distância
@@ -164,6 +171,18 @@ export default function StageMode({
   // (nunca liga sozinha).
   const [isScrollEnabled, setIsScrollEnabled] = useState(false);
 
+  // Onde a rolagem automática parou sozinha (fim de uma música ou item): mostra "Toque para continuar".
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
+
+  // Velocidade recém-mudada (por toque, tecla ou botão), mostrada por um instante. Objeto novo a cada
+  // mudança para o tempo recomeçar mesmo quando o valor é o mesmo (limite da escala).
+  const [speedNotice, setSpeedNotice] = useState<{ speed: number } | null>(null);
+  useEffect(() => {
+    if (!speedNotice) return;
+    const timer = setTimeout(() => setSpeedNotice(null), SPEED_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [speedNotice]);
+
   // Tom é só da sessão, elevado pelo ServiceView para sobreviver à troca
   // entre o modo normal e o Modo Palco; fonte e velocidade vêm do aparelho.
   // Sempre do tamanho das músicas: se o ServiceView mandar menos tons (ex.:
@@ -246,6 +265,7 @@ export default function StageMode({
     if (!container) return;
     const position = flowRef.current.findIndex((entry) => entry.kind === "song" && entry.songIndex === songIndex);
     container.scrollTop = getStarts()[position] ?? 0;
+    setStoppedAt(null);
     setCurrentIndex(songIndex);
     setCurrentItem(null);
   }
@@ -266,8 +286,40 @@ export default function StageMode({
     // item: entre músicas costuma haver fala, oração ou transição, e o item
     // precisa ser lido sem a rolagem passando por cima.
     getStopPosition: (scrollTop) => nextStopPosition(getStarts(), scrollTop, Number.POSITIVE_INFINITY),
-    onReachEnd: () => setIsScrollEnabled(false),
+    onReachEnd: () => {
+      setIsScrollEnabled(false);
+      const el = contentRef.current;
+      // No fim do conteúdo não há o que continuar.
+      if (el && el.scrollTop < el.scrollHeight - el.clientHeight - 1) setStoppedAt(el.scrollTop);
+    },
   });
+
+  function togglePlayback() {
+    setStoppedAt(null);
+    setIsScrollEnabled((enabled) => !enabled);
+  }
+
+  // Toques na cifra: um liga e pausa; dois na metade direita aceleram e, na esquerda, reduzem. O
+  // primeiro toque age na hora e o segundo o desfaz, então a rolagem fica como estava. Botões
+  // (minimizar bloco, etc.) ficam com a própria ação, e o toque que só fecha as Configurações não conta.
+  const wasPopoverOpen = useRef(false);
+  const lastTap = useRef<{ time: number; x: number; y: number; stoppedAt: number | null } | null>(null);
+  function onContentClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (wasPopoverOpen.current) return;
+    if ((event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="button"]')) return;
+    const { clientX: x, clientY: y, timeStamp: time } = event;
+    const previous = lastTap.current;
+    const isDouble =
+      !!previous &&
+      time - previous.time <= DOUBLE_TAP_MS &&
+      Math.hypot(x - previous.x, y - previous.y) <= DOUBLE_TAP_DISTANCE_PX;
+    lastTap.current = isDouble ? null : { time, x, y, stoppedAt };
+    togglePlayback();
+    if (!isDouble) return;
+    setStoppedAt(previous.stoppedAt);
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    changeCurrentScrollSpeed(x >= left + width / 2 ? 1 : -1);
+  }
 
   // Tela sempre ligada; se o aparelho não suporta, só avisa (discreto).
   const { isUnavailable: isWakeLockUnavailable } = useWakeLock();
@@ -331,6 +383,7 @@ export default function StageMode({
     if (previousLayout.current === layoutMode) return;
     previousLayout.current = layoutMode;
     setIsScrollEnabled(false);
+    setStoppedAt(null);
     if (layoutMode === "overview") setScreenIndex(screenOfSong(screens, currentIndexRef.current));
     else scrollToSong(overviewSongRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -360,18 +413,27 @@ export default function StageMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutMode]);
 
-  // Teclado e pedal: ↑↓ trocam de música (de tela, na visão geral), ←→ mudam a velocidade da rolagem
-  // (na visão geral trocam de tela). Ver useStageKeyboard.
+  // Teclado e pedal: trocam de música (de tela, na visão geral); + e − mudam a velocidade; Espaço e
+  // Enter ligam e pausam. Ver useStageKeyboard.
   useStageKeyboard({
     layout: isOverview ? "overview" : "scroll",
     onSong: (delta) => {
       if (isOverview) goScreen(delta);
       else {
-        const target = activeIndexRef.current + delta;
+        let target = activeIndexRef.current + delta;
+        // Com um item do roteiro no topo, vale a música que vem depois (ou antes) dele na ordem.
+        const container = contentRef.current;
+        if (currentItem && container) {
+          const position = findSongIndex(getStarts(), container.scrollTop);
+          const around = delta > 0 ? flowRef.current.slice(position + 1) : flowRef.current.slice(0, position).reverse();
+          const entry = around.find((item) => item.kind === "song");
+          target = entry?.kind === "song" ? entry.songIndex : -1;
+        }
         if (target >= 0 && target < units.length) scrollToSong(target);
       }
     },
     onSpeed: (direction) => changeCurrentScrollSpeed(direction),
+    onTogglePlayback: togglePlayback,
   });
 
   // Esconde NavBar/ServiceHeader (fora da árvore do ServiceView) via classe
@@ -394,6 +456,7 @@ export default function StageMode({
   function changeCurrentScrollSpeed(direction: 1 | -1) {
     const speed = stepScrollSpeed(scrollSpeeds[activeIndex], direction);
     writeStorage(scrollSpeedKey(units[activeIndex]), speed);
+    setSpeedNotice({ speed });
     setScrollSpeeds((prev) => prev.map((value, i) => (i === activeIndex ? speed : value)));
   }
 
@@ -466,7 +529,16 @@ export default function StageMode({
         // do cabeçalho e do rodapé fixos (que vão até a borda da janela) — a margem direita dos
         // blocos ficava maior. Sem a barra visível (a rolagem por roda/toque segue igual), as três
         // margens coincidem.
-        <div ref={contentRef} className="relative flex-1 overflow-y-auto no-scrollbar">
+        <div
+          ref={contentRef}
+          data-testid="stage-content"
+          // Antes de o Radix fechar o popover: o clique que vem depois já não o veria aberto.
+          onPointerDownCapture={() => {
+            wasPopoverOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
+          }}
+          onClick={onContentClick}
+          className="relative flex-1 touch-manipulation select-none overflow-y-auto no-scrollbar"
+        >
           <div className="px-4 sm:px-6 lg:px-8 pb-28" style={{ paddingTop: topBarHeight }}>
             {visibleFlow.map((entry, position) => {
               if (entry.kind === "item") {
@@ -513,6 +585,36 @@ export default function StageMode({
             })}
           </div>
         </div>
+      )}
+
+      {/* Moldura enquanto a rolagem anda: percebe-se de relance, sem cobrir o texto. */}
+      {isAutoScrolling && (
+        <div
+          data-testid="stage-playing-frame"
+          aria-hidden
+          style={{ top: topBarHeight, bottom: footerHeight }}
+          className="pointer-events-none fixed inset-x-0 z-40 border-4 border-secondary"
+        />
+      )}
+
+      <div role="status" className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+        {speedNotice && (
+          <span className="rounded-2xl border border-border bg-background/90 px-6 py-3 font-display text-4xl font-semibold tabular-nums shadow-md backdrop-blur-sm">
+            {formatScrollSpeedMultiplier(speedNotice.speed)}
+          </span>
+        )}
+      </div>
+
+      {!isOverview && !isScrollEnabled && stoppedAt !== null && (
+        <button
+          type="button"
+          onClick={togglePlayback}
+          style={{ bottom: footerHeight + 8 }}
+          className="fixed left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 whitespace-nowrap rounded-full border border-border bg-background/90 px-4 py-2 text-sm text-muted-foreground shadow-sm backdrop-blur-sm"
+        >
+          <Play className="size-4" aria-hidden />
+          Toque para continuar
+        </button>
       )}
 
       {isWakeLockUnavailable && !isWakeLockNoticeDismissed && (
@@ -563,7 +665,7 @@ export default function StageMode({
           onShowRoteiroChange={setShowRoteiro}
           isScrollEnabled={isScrollEnabled}
           scrollSpeedMultiplier={scrollSpeeds[activeIndex]}
-          onTogglePlayback={() => setIsScrollEnabled((enabled) => !enabled)}
+          onTogglePlayback={togglePlayback}
           onSlower={() => changeCurrentScrollSpeed(-1)}
           onFaster={() => changeCurrentScrollSpeed(1)}
           onExit={() => requestStageModeExit(() => onExit(activeIndex, transposes))}
