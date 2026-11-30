@@ -2,14 +2,9 @@
 
 import { useFetchServicesList, useFetchTemplates } from "@/app/api/api-client";
 import DatePicker from "@/components/common/DatePicker";
+import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { Button } from "@/components/ui/button";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
+import { DrawerFooter } from "@/components/ui/drawer";
 import {
   Form,
   FormControl,
@@ -202,59 +197,51 @@ export default function ServicePlanDrawer({
   const submitLabel = isNew ? t("Messages.continue") : t("Messages.save");
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} direction="right">
-      {/* overflow-x-hidden: o drawer (vaul) tem um ::after com 200% da largura para o gesto de
-          arrastar; com overflow-y-auto ele viraria rolagem horizontal. */}
-      <DrawerContent className="flex flex-col max-w-sm overflow-y-auto overflow-x-hidden">
-        <DrawerHeader>
-          <DrawerTitle>{drawerTitle}</DrawerTitle>
-        </DrawerHeader>
+    <ResponsiveModal open={open} onOpenChange={onOpenChange} title={drawerTitle}>
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(handleSubmit)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-2">
+            {isNew ? (
+              <CreationFields
+                form={form}
+                profile={profile}
+                selectedTemplate={selectedTemplate}
+                onSelectTemplate={handleTemplateSelect}
+                onTitleChange={() => {
+                  isTitleDirty.current = true;
+                }}
+                onTimeChange={() => {
+                  timeFromTemplate.current = false;
+                }}
+              />
+            ) : (
+              <EditFields form={form} profile={profile} />
+            )}
+          </div>
 
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="flex flex-col flex-1"
-          >
-            <div className="px-4 pb-2 flex-1 flex flex-col gap-5">
-              {isNew ? (
-                <CreationFields
-                  form={form}
-                  profile={profile}
-                  selectedTemplate={selectedTemplate}
-                  onSelectTemplate={handleTemplateSelect}
-                  onTitleChange={() => {
-                    isTitleDirty.current = true;
-                  }}
-                  onTimeChange={() => {
-                    timeFromTemplate.current = false;
-                  }}
-                />
+          <DrawerFooter>
+            {isNew && (!dateValue || !form.watch("startTime")) && (
+              <Hint className="text-center">Escolha a data e a hora para continuar.</Hint>
+            )}
+            <Button
+              type="submit"
+              variant="secondary"
+              className="w-full"
+              disabled={!isValid || loading}
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <EditFields form={form} profile={profile} />
+                submitLabel
               )}
-            </div>
-
-            <DrawerFooter>
-              {isNew && (!dateValue || !form.watch("startTime")) && (
-                <Hint className="text-center">Escolha a data e a hora para continuar.</Hint>
-              )}
-              <Button
-                type="submit"
-                variant="secondary"
-                className="w-full"
-                disabled={!isValid || loading}
-              >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  submitLabel
-                )}
-              </Button>
-            </DrawerFooter>
-          </form>
-        </Form>
-      </DrawerContent>
-    </Drawer>
+            </Button>
+          </DrawerFooter>
+        </form>
+      </Form>
+    </ResponsiveModal>
   );
 }
 
@@ -316,7 +303,7 @@ function TimeInput({ className, ...props }: Omit<React.ComponentProps<typeof Inp
   }
 
   return (
-    <div ref={box} className="relative w-36">
+    <div ref={box} className="relative w-full">
       <button
         type="button"
         tabIndex={-1}
@@ -409,7 +396,7 @@ function CreationFields({
       {/* Modelo: o bloco só existe quando há modelos cadastrados */}
       {profile.showTemplates && <TemplateSelector selected={selectedTemplate} onSelect={onSelectTemplate} />}
 
-      {/* Quando: sugestões (um toque) acima; data e hora lado a lado */}
+      {/* Quando: sugestões (um toque) acima; data e hora uma embaixo da outra */}
       <div className="flex flex-col gap-3">
         <Suggestions label={t("ServiceData.suggestion")}>
           <Button
@@ -440,12 +427,12 @@ function CreationFields({
           ))}
         </Suggestions>
 
-        <div className="flex items-start gap-3">
+        <div className="flex flex-col gap-3">
           <FormField
             control={form.control}
             name="date"
             render={({ field }) => (
-              <FormItem className="min-w-0 flex-1">
+              <FormItem>
                 <FormLabel>{t("ServiceData.date")}</FormLabel>
                 <FormControl>
                   <DatePicker

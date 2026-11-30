@@ -99,8 +99,8 @@ export default function SongMetaModal({
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} title={modalTitle}>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(handleSubmit)} className="flex flex-col flex-1">
-          <div className="px-4 space-y-4 pb-2 flex-1">
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-2">
             <FormField
               control={form.control}
               name="title"
@@ -112,6 +112,7 @@ export default function SongMetaModal({
                       placeholder={t("SongData.titlePlaceholder")}
                       autoFocus
                       {...field}
+                      className="h-11"
                     />
                   </FormControl>
                   <FormMessage />
@@ -129,6 +130,7 @@ export default function SongMetaModal({
                       placeholder={t("SongData.artistPlaceholder")}
                       {...field}
                       value={field.value ?? ""}
+                      className="h-11"
                     />
                   </FormControl>
                   <FormMessage />
