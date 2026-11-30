@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Mode } from "@/components/config/config";
@@ -242,7 +242,7 @@ describe("StageModeControls — modo de exibição (Convenções)", () => {
     const onModeChange = vi.fn();
     const user = await openConfig({ ...baseProps, onModeChange });
     await user.click(await screen.findByRole("radio", { name: "Convenções" }));
-    expect(onModeChange).toHaveBeenCalledWith("conventions");
+    await waitFor(() => expect(onModeChange).toHaveBeenCalledWith("conventions"));
   });
 });
 
@@ -273,7 +273,8 @@ describe("StageModeControls — o que mostrar", () => {
     await user.click(screen.getByRole("button", { name: /configurações/i }));
     expect(await screen.findByRole("radio", { name: "Cifras" })).toBeDefined();
     await user.click(screen.getByRole("radio", { name: "Tudo" }));
-    expect(onViewChange).toHaveBeenCalledWith("tudo");
+    // Aplicado depois de o seletor ser desenhado.
+    await waitFor(() => expect(onViewChange).toHaveBeenCalledWith("tudo"));
   });
 
   it("sem músicas não há o que escolher", async () => {

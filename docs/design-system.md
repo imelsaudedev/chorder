@@ -147,6 +147,18 @@ Todo elemento clicável mostra o cursor de mão (regra global em `globals.css`).
 - **Posição:** embaixo à direita, criar algo novo (`FloatingAddLink`); embaixo no centro, entrar num modo ou controlá-lo; embaixo à esquerda, voltar ao topo (`ScrollToTopButton`, à direita da barra lateral via `--content-left`; no seletor de músicas, no canto da lista). A distância do rodapé vem só de `floatingBottom()` (`components/common/floatingBottom.ts`), que considera a barra de navegação do celular (`bottomNav: false` nas telas sem ela) e a barra de mídia.
 - Não são flutuantes de ação: barra de navegação, barra de mídia, índice de letras e avisos ("A tela pode apagar").
 
+### Movimento (30/11/2026)
+Intensidade média: percebe-se, sem chamar atenção. **No Palco o movimento serve para a pessoa não se perder:** a ação responde na hora e a animação só acompanha; nada se move sozinho sobre a cifra enquanto ela rola; o que tem posição fixa não anda. Quem desligou animações no aparelho vê a troca direta.
+
+| Nome | Duração | Onde |
+|---|---|---|
+| Toque (`--motion-press`) | 100ms, escala 0,94 | todo `Button` |
+| Surgir (`--motion-appear`, `animate-motion-appear`) | 200ms, leve mola | − e + do Palco (saem de dentro do play), velocidade, avisos |
+| Trocar (`--motion-swap`, `animate-motion-swap`) | 180ms | conteúdo da pílula central (play, pausa, relógio, `n/N`) |
+| Deslizar (`--motion-slide`) | 200ms, leve mola | `Tabs`, `ToggleGroup` de escolha única, `Switch`, anel do bloco no `SongMap`, recolher bloco (só o conteúdo; o título fica parado) |
+
+Curvas: `ease-motion-spring` e `ease-motion-out`. O indicador que desliza é `components/ui/sliding-indicator.tsx`. Quando a escolha redesenha muita coisa (vista e modo do Palco), usar `useAfterSlide`: o conteúdo muda quando o indicador chega. Ainda não aplicados: Atravessar (rolagem ↔ visão geral, entrada no Palco) e o botão Salvar.
+
 ### Modo Palco (30/11/2026)
 - **Posições fixas:** embaixo, canto · lado · centro · lado · canto. Mudar de estado troca o conteúdo ou esconde (`invisible`), nunca move.
 - Parado: troca de layout · play · configurações; em cima, título, mapa e só o ✕. Rolando: `− pausa +`, o ✕ e moldura azul. Visão geral: troca de layout · `‹ n/N ›` · configurações, somem após 3s (só opacidade, `useAutoHide`) e um toque na tela os traz ou esconde.

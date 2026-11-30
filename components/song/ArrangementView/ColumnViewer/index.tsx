@@ -171,19 +171,29 @@ export default function ColumnViewer({
                   )}
                 </div>
 
-                {(isCollapsed ? [] : unit.lines).map((line, idx) => (
-                  <ChordProLine
-                    key={`unit-${unitIdx}-line-${idx}`}
-                    items={line.items as ChordProItem[]}
-                    originalKey={originalKey}
-                    transpose={transpose}
-                    enharmonicPreference={enharmonicPreference}
-                    mode={mode}
-                    density={density}
-                    commentClass={unitClasses.comment}
-
-                  />
-                ))}
+                {/* Recolher: o título fica parado e a altura do conteúdo acompanha, sem medir. */}
+                <div
+                  className={clsx(
+                    "grid transition-[grid-template-rows,visibility] duration-(--motion-slide) ease-motion-out",
+                    isCollapsed ? "invisible grid-rows-[0fr]" : "grid-rows-[1fr]"
+                  )}
+                  aria-hidden={isCollapsed || undefined}
+                >
+                  <div className="min-h-0 overflow-hidden">
+                    {unit.lines.map((line, idx) => (
+                      <ChordProLine
+                        key={`unit-${unitIdx}-line-${idx}`}
+                        items={line.items as ChordProItem[]}
+                        originalKey={originalKey}
+                        transpose={transpose}
+                        enharmonicPreference={enharmonicPreference}
+                        mode={mode}
+                        density={density}
+                        commentClass={unitClasses.comment}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
             );
           })}

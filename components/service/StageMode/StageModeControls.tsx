@@ -25,6 +25,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { useAfterSlide } from "@/hooks/useAfterSlide";
 import { Dispatch, ReactNode, SetStateAction } from "react";
 import { OVERVIEW_FONT_MIN, OverviewFit, OverviewSettings } from "./StageOverview";
 import { formatScrollSpeedMultiplier, SCROLL_SPEED_MULTIPLIERS } from "./useAutoScroll";
@@ -139,11 +140,21 @@ export default function StageModeControls({
   const speedLabel = formatScrollSpeedMultiplier(scrollSpeedMultiplier);
   const isRoteiro = view === "roteiro";
   const clock = useClock();
+  // Trocar a vista ou o modo redesenha todas as cifras: o seletor desliza primeiro.
+  const [pickedView, pickView] = useAfterSlide(view, onViewChange);
+  const [pickedMode, pickMode] = useAfterSlide(mode, onModeChange);
   // Rolando, ficam − pausa + e o sair; os cantos somem sem mudar de lugar.
   const isPlaying = !overview && isScrollEnabled;
-  const whilePaused = isPlaying ? "invisible" : "";
+  // Movimento "Surgir": some encolhendo, volta com leve mola, sem sair do lugar.
+  const surge = "duration-(--motion-appear) ease-motion-spring";
+  const away = "invisible scale-75 opacity-0";
+  const whilePaused = `${surge} ${isPlaying ? away : ""}`;
   // Os dois lados do centro: velocidade na rolagem (só enquanto anda), telas na visão geral.
-  const sideClasses = `${FLOATING} ${!overview && !isScrollEnabled ? "invisible" : ""}`;
+  // − e + saem de dentro do play: cada um volta para o lado dele.
+  const sideAway = !overview && !isScrollEnabled;
+  const sideClasses = `${FLOATING} ${surge}`;
+  const leftSide = `${sideClasses} ${sideAway ? `${away} translate-x-8` : ""}`;
+  const rightSide = `${sideClasses} ${sideAway ? `${away} -translate-x-8` : ""}`;
 
   return (
     <>
@@ -216,7 +227,8 @@ export default function StageModeControls({
               "col-start-3 cursor-default text-[1.75rem] font-semibold tabular-nums hover:bg-primary"
             )}
           >
-            {clock}
+            {/* Surge ao entrar na vista; a virada do minuto não anima. */}
+            <span className="animate-motion-swap">{clock}</span>
           </div>
         ) : overview ? (
           <>
@@ -226,7 +238,7 @@ export default function StageModeControls({
               aria-label="Tela anterior"
               onClick={overview.onPrev}
               disabled={!overview.canPrev}
-              className={sideClasses}
+              className={leftSide}
             >
               <ChevronLeft />
             </Button>
@@ -236,7 +248,9 @@ export default function StageModeControls({
                 "cursor-default font-semibold tabular-nums text-muted-foreground hover:bg-background"
               )}
             >
-              {overview.position}
+              <span key={overview.position} className="animate-motion-swap">
+                {overview.position}
+              </span>
             </div>
             <Button
               variant="floating"
@@ -244,7 +258,7 @@ export default function StageModeControls({
               aria-label="Próxima tela"
               onClick={overview.onNext}
               disabled={!overview.canNext}
-              className={sideClasses}
+              className={rightSide}
             >
               <ChevronRight />
             </Button>
@@ -257,7 +271,7 @@ export default function StageModeControls({
               aria-label="Mais devagar"
               onClick={onSlower}
               disabled={scrollSpeedMultiplier <= SCROLL_SPEED_MULTIPLIERS[0]}
-              className={sideClasses}
+              className={leftSide}
             >
               <Minus />
             </Button>
@@ -269,14 +283,16 @@ export default function StageModeControls({
               onClick={onTogglePlayback}
               className={`${FLOATING} font-semibold tabular-nums`}
             >
-              {isScrollEnabled ? (
-                <>
-                  <Pause />
-                  {speedLabel}
-                </>
-              ) : (
-                <Play />
-              )}
+              <span key={isScrollEnabled ? "pause" : "play"} className="flex animate-motion-swap items-center gap-2">
+                {isScrollEnabled ? (
+                  <>
+                    <Pause />
+                    {speedLabel}
+                  </>
+                ) : (
+                  <Play />
+                )}
+              </span>
             </Button>
             <Button
               variant="floating"
@@ -284,7 +300,7 @@ export default function StageModeControls({
               aria-label="Mais rápido"
               onClick={onFaster}
               disabled={scrollSpeedMultiplier >= SCROLL_SPEED_MULTIPLIERS[SCROLL_SPEED_MULTIPLIERS.length - 1]}
-              className={sideClasses}
+              className={rightSide}
             >
               <Plus />
             </Button>
@@ -320,9 +336,9 @@ export default function StageModeControls({
                       type="single"
                       variant="outline"
                       aria-label="Mostrar"
-                      value={view}
+                      value={pickedView}
                       onValueChange={(value) => {
-                        if (value) onViewChange(value as StageView);
+                        if (value) pickView(value as StageView);
                       }}
                       className="w-full"
                     >
@@ -339,7 +355,10 @@ export default function StageModeControls({
                   <>
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs text-muted-foreground">Modo</span>
-                      <ModeButtonSet mode={mode} setMode={onModeChange} />
+                      <ModeButtonSet
+                        mode={pickedMode}
+                        setMode={(next) => pickMode(typeof next === "function" ? next(pickedMode) : next)}
+                      />
                     </div>
 
                     <div className="flex flex-col gap-1.5">

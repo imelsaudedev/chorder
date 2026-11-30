@@ -2,6 +2,7 @@
 
 import { DRAG_DATA_TYPE, isSongUnitDragData } from "@/components/song/BlockEditor/dragData";
 import { unitColorClasses } from "@/components/song/unit-colors";
+import { SlidingIndicator, useSlidingIndicator } from "@/components/ui/sliding-indicator";
 import { computeUnitTypeShortNumbers } from "@/components/song/unit-numbering";
 import { SongUnitType } from "@/prisma/models";
 import {
@@ -72,6 +73,8 @@ export default function SongMap({
 }: SongMapProps) {
   const t = useTranslations();
   const numbers = computeUnitTypeShortNumbers(units.map((u) => u.type));
+  // O anel do bloco atual anda de um chip ao outro.
+  const { ref: ringRef, box: ring } = useSlidingIndicator('[aria-current="true"]', activeIndex !== undefined);
 
   if (units.length === 0) return null;
 
@@ -84,7 +87,8 @@ export default function SongMap({
     : `flex flex-wrap items-center ${compact ? "gap-0.5" : "gap-1"}`;
 
   return (
-    <div role="group" aria-label={t("SongMap.label")} className={`${containerClasses} ${className || ""}`}>
+    <div ref={ringRef} role="group" aria-label={t("SongMap.label")} className={`relative ${containerClasses} ${className || ""}`}>
+      <SlidingIndicator box={ring} className="z-10 rounded-md ring-2 ring-secondary" />
       {units.map((unit, index) => {
         const colorClasses = unitColorClasses[unit.type];
         const number = numbers[index];
@@ -104,6 +108,7 @@ export default function SongMap({
             fitSmall={fitSmall}
             fitLarge={fitLarge}
             active={index === activeIndex}
+            ownRing={!ring}
             onSelect={onSelectUnit}
             onMove={onMoveUnit}
           />
@@ -124,11 +129,13 @@ type ChipProps = {
   fitSmall: boolean;
   fitLarge: boolean;
   active: boolean;
+  /** Sem o anel deslizante (não medido), o próprio chip se marca. */
+  ownRing: boolean;
   onSelect?: (index: number) => void;
   onMove?: (fromIndex: number, toIndex: number) => void;
 };
 
-function Chip({ index, abbr, fullLabel, ariaLabel, colors, compact, fit, fitSmall, fitLarge, active, onSelect, onMove }: ChipProps) {
+function Chip({ index, abbr, fullLabel, ariaLabel, colors, compact, fit, fitSmall, fitLarge, active, ownRing, onSelect, onMove }: ChipProps) {
   const ref = useRef<HTMLElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [closestEdge, setClosestEdge] = useState<Edge | null>(null);
@@ -186,7 +193,7 @@ function Chip({ index, abbr, fullLabel, ariaLabel, colors, compact, fit, fitSmal
           fitSmall ? "" : "md:w-7 md:text-[10px] xl:w-8 xl:shrink-0 xl:rounded-md xl:text-xs"
         }`
       : `shrink-0 tracking-wide ${compact ? "w-6 rounded text-[11px]" : "w-8 rounded-md text-xs"}`
-  } ${colors} ${active ? "ring-2 ring-secondary" : ""}`;
+  } ${colors} ${active && ownRing ? "ring-2 ring-secondary" : ""}`;
   const current = active ? ("true" as const) : undefined;
 
   const interactive = !!onSelect || reorderable;

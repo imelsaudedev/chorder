@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import Tag from "@/components/common/Tag";
@@ -72,6 +74,7 @@ const NAV = [
   { id: "formularios", label: "Formulários" },
   { id: "cards", label: "Cards" },
   { id: "abas", label: "Abas" },
+  { id: "movimento", label: "Movimento" },
   { id: "feedback", label: "Feedback" },
   { id: "tags", label: "Tags" },
   { id: "icones", label: "Ícones" },
@@ -93,6 +96,23 @@ const BLOCK_TYPES = [
   { type: "BLOCK", label: "Bloco", dark: { bg: "#161d2e", bd: "#33405a", fg: "#cbd5e1", dot: "#94a3b8" } },
   { type: "TEXT", label: "Texto", dark: { bg: "#131a2a", bd: "#2b3650", fg: "#94a3b8", dot: "#64748b" } },
 ] as const;
+
+/* Reexecuta os três movimentos de entrada ao trocar a chave. */
+function MotionSamples() {
+  const [round, setRound] = useState(0);
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <div key={round} className="flex items-center gap-4">
+        <span className="animate-motion-appear rounded-lg border border-border px-4 py-2 text-sm">Surgir</span>
+        <span className="animate-motion-swap rounded-lg border border-border px-4 py-2 text-sm">Trocar</span>
+        <span className="animate-motion-rise rounded-lg border border-border px-4 py-2 text-sm">Subir</span>
+      </div>
+      <Button variant="outline" size="sm" onClick={() => setRound((value) => value + 1)}>
+        Repetir
+      </Button>
+    </div>
+  );
+}
 
 /* ─── page ───────────────────────────────────────────────────────────── */
 
@@ -631,6 +651,34 @@ export default function DesignSystemPage() {
                 Conteúdo da aba Áudio.
               </TabsContent>
             </Tabs>
+          </Section>
+
+          {/* ── Movimento ──────────────────────────────────────────── */}
+          <Section id="movimento" title="Movimento">
+            <div className="flex flex-col items-start gap-6">
+              <div>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Toque (100ms) e Deslizar (200ms)</p>
+                <div className="flex flex-wrap items-center gap-4">
+                  <Button variant="secondary" size="float-label">Aperte</Button>
+                  <ToggleGroup type="single" defaultValue="b" variant="outline">
+                    <ToggleGroupItem value="a" className="px-4">Roteiro</ToggleGroupItem>
+                    <ToggleGroupItem value="b" className="px-4">Cifras</ToggleGroupItem>
+                    <ToggleGroupItem value="c" className="px-4">Tudo</ToggleGroupItem>
+                  </ToggleGroup>
+                  <Switch aria-label="Exemplo de interruptor" />
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Surgir (200ms) · Trocar (180ms) · Subir</p>
+                <MotionSamples />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Variáveis em <code>app/globals.css</code>: <code>--motion-press</code>, <code>--motion-appear</code>,{" "}
+                <code>--motion-swap</code>, <code>--motion-slide</code>; classes <code>animate-motion-appear</code>,{" "}
+                <code>animate-motion-swap</code>, <code>animate-motion-rise</code>, <code>ease-motion-spring</code>. Com
+                animações desligadas no aparelho, a troca é direta.
+              </p>
+            </div>
           </Section>
 
           {/* ── Feedback ───────────────────────────────────────────── */}
