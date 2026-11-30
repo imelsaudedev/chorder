@@ -23,12 +23,22 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Flutuante secundário: superfície com borda e realce neutro (o `outline` realça em laranja).
+        floating: "border bg-background text-foreground shadow-lg hover:bg-surface-subtle",
+        // Flutuante discreto, com a semitransparência da barra de navegação (voltar ao topo).
+        "floating-subtle":
+          "border border-border/50 bg-background/80 text-foreground shadow-md backdrop-blur-lg hover:bg-surface-subtle",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
         sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
         icon: "size-9",
+        // Flutuantes: alvo de toque grande e sombra forte; encolhem em telas baixas (celular deitado).
+        float: "size-12 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-5 [@media(max-height:500px)]:size-11",
+        "float-label": "h-12 rounded-full px-6 shadow-lg has-[>svg]:px-6 [@media(max-height:500px)]:h-11",
+        "float-sm": "size-11 rounded-full [&_svg:not([class*='size-'])]:size-5",
+        pill: "h-14 w-28 rounded-full text-base shadow-lg [&_svg:not([class*='size-'])]:size-5 [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-24",
       },
     },
     defaultVariants: {

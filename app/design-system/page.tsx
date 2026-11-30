@@ -14,10 +14,7 @@ import { readableTint } from "@/lib/color-contrast";
 import Text from "@/components/common/Text";
 import { cn } from "@/lib/utils";
 import {
-  AlertCircle, ArrowLeft, Bell, BookOpen, Check, ChevronDown, ChevronRight,
-  CircleMinus, CirclePlus, Copy, Edit, ExternalLink, Eye, FileAudio,
-  Heart, Home, Info, Loader2, LogOut, Menu, Music, Pause, Play,
-  Plus, Search, Settings, Trash2, Upload, User, Volume2, X, SquarePlay, ArrowDown,
+  AlertCircle, ArrowLeft, Bell, BookOpen, Check, ChevronDown, ChevronRight, CircleMinus, CirclePlus, Minus, Copy, Edit, ExternalLink, Eye, FileAudio, Heart, Home, Info, Loader2, LogOut, Menu, Music, Pause, Play, Plus, Search, Settings, Trash2, Upload, User, Volume2, X, SquarePlay, ArrowDown, Maximize, ArrowUp,
 } from "lucide-react";
 import { unitColorClasses } from "@/components/song/unit-colors";
 
@@ -446,6 +443,35 @@ export default function DesignSystemPage() {
                   <Button size="lg">Large</Button>
                   <Button size="icon"><Plus /></Button>
                   <Button size="icon" variant="outline"><Search /></Button>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-4">Flutuantes</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button size="float" variant="secondary" aria-label="Nova"><Plus /></Button>
+                  <Button size="float-label" variant="secondary"><Maximize />Modo Palco</Button>
+                  <Button size="float-label" variant="floating"><Play />Toque para continuar</Button>
+                  <Button size="float-sm" variant="floating-subtle" aria-label="Voltar ao topo"><ArrowUp /></Button>
+                  <Button size="float" variant="floating" aria-label="Menos"><Minus /></Button>
+                  <Button size="pill" aria-label="Tocar"><Play /></Button>
+                  <Button size="pill" variant="secondary" className="font-semibold"><Pause />0.5x</Button>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  <code>float</code> (ícone, 48px) · <code>float-label</code> (com texto, 48px) · <code>pill</code> (só o play) ·
+                  variante <code>floating</code> para o que não é a ação principal; <code>float-sm</code> +{" "}
+                  <code>floating-subtle</code> (44px, semitransparente) para voltar ao topo.
+                </p>
+                <div className="relative mt-3 h-32 max-w-sm rounded-lg border border-border bg-surface-subtle">
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-dashed border-border bg-background px-3 py-1.5 text-xs text-muted-foreground">
+                    centro: modos
+                  </div>
+                  <div className="absolute left-3 bottom-14 rounded-full border border-dashed border-border bg-background/80 px-3 py-1.5 text-xs text-muted-foreground">
+                    esquerda: topo
+                  </div>
+                  <div className="absolute right-3 bottom-14 rounded-full border border-dashed border-secondary px-3 py-1.5 text-xs text-secondary">
+                    direita: criar
+                  </div>
                 </div>
               </div>
 

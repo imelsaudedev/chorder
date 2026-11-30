@@ -48,12 +48,12 @@ describe("StageModeControls — música atual", () => {
     expect(screen.getByText("Oração · Oração inicial")).toBeDefined();
   });
 
-  it("o seletor de layout fica no rodapé e troca para a visão geral", async () => {
+  it("um botão só troca o layout, mostrando o destino", async () => {
     const user = userEvent.setup();
     const onLayoutModeChange = vi.fn();
     render(<StageModeControls {...baseProps} onLayoutModeChange={onLayoutModeChange} />);
-    expect(screen.getByRole("radio", { name: /rolagem/i })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: /visão geral/i }));
+    expect(screen.queryByRole("button", { name: "Rolagem" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Visão geral" }));
     expect(onLayoutModeChange).toHaveBeenCalledWith("overview");
   });
 
@@ -133,12 +133,13 @@ describe("StageModeControls — rolagem (play separado da velocidade)", () => {
     render(
       <StageModeControls
         {...baseProps}
+        isScrollEnabled
         onTogglePlayback={onTogglePlayback}
         onSlower={onSlower}
         onFaster={onFaster}
       />
     );
-    await user.click(screen.getByRole("button", { name: /ligar rolagem/i }));
+    await user.click(screen.getByRole("button", { name: /pausar rolagem/i }));
     await user.click(screen.getByRole("button", { name: /mais devagar/i }));
     await user.click(screen.getByRole("button", { name: /mais rápido/i }));
     expect(onTogglePlayback).toHaveBeenCalledTimes(1);
@@ -146,12 +147,29 @@ describe("StageModeControls — rolagem (play separado da velocidade)", () => {
     expect(onFaster).toHaveBeenCalledTimes(1);
   });
 
+  // O jsdom não carrega o CSS: "sumir sem mudar de lugar" é a classe `invisible`.
+  const hidden = () =>
+    screen
+      .getAllByRole("button")
+      .filter((el) => el.className.split(" ").includes("invisible"))
+      .map((el) => el.getAttribute("aria-label"));
+
+  it("parado: sem − e +; configurações, layout e sair à mostra", () => {
+    render(<StageModeControls {...baseProps} />);
+    expect(hidden()).toEqual(["Mais devagar", "Mais rápido"]);
+  });
+
+  it("rolando: somem só os cantos; − pausa + e o sair ficam", () => {
+    render(<StageModeControls {...baseProps} isScrollEnabled />);
+    expect(hidden()).toEqual(["Visão geral", "Configurações"]);
+  });
+
   it("desabilita mais devagar na menor velocidade e mais rápido na maior", () => {
-    const { rerender } = render(<StageModeControls {...baseProps} scrollSpeedMultiplier={0.15} />);
+    const { rerender } = render(<StageModeControls {...baseProps} isScrollEnabled scrollSpeedMultiplier={0.15} />);
     expect(screen.getByRole("button", { name: /mais devagar/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /mais rápido/i })).toBeEnabled();
 
-    rerender(<StageModeControls {...baseProps} scrollSpeedMultiplier={1} />);
+    rerender(<StageModeControls {...baseProps} isScrollEnabled scrollSpeedMultiplier={1} />);
     expect(screen.getByRole("button", { name: /mais devagar/i })).toBeEnabled();
     expect(screen.getByRole("button", { name: /mais rápido/i })).toBeDisabled();
   });
@@ -175,7 +193,8 @@ describe("StageModeControls — visão geral", () => {
     const onPrev = vi.fn();
     const onNext = vi.fn();
     render(<StageModeControls {...baseProps} layoutMode="overview" overview={{ ...overview, onPrev, onNext }} />);
-    expect(screen.queryByRole("button", { name: /rolagem/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /ligar rolagem/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Rolagem" })).toBeDefined();
     expect(screen.getByText("2/6")).toBeDefined();
     await user.click(screen.getByRole("button", { name: /tela anterior/i }));
     await user.click(screen.getByRole("button", { name: /próxima tela/i }));
@@ -193,6 +212,14 @@ describe("StageModeControls — visão geral", () => {
     );
     expect(screen.getByRole("button", { name: /tela anterior/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /próxima tela/i })).toBeDisabled();
+  });
+});
+
+describe("StageModeControls — controles escondidos", () => {
+  it("somem os de baixo; o sair do topo fica", () => {
+    render(<StageModeControls {...baseProps} controlsHidden />);
+    expect(screen.getByTestId("stage-dock").className).toContain("invisible");
+    expect(screen.getByRole("button", { name: /sair do modo palco/i })).toBeDefined();
   });
 });
 

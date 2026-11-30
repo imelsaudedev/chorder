@@ -1,8 +1,9 @@
 "use client";
 
+import { floatingBottom } from "@/components/common/floatingBottom";
 import { Button } from "@/components/ui/button";
 import { useMediaBarOpen } from "@/hooks/useMediaBarOpen";
-import { CircleArrowUp } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -38,18 +39,21 @@ export default function ScrollToTopButton({
 
   return (
     <Button
-      variant="outline"
-      className={`fixed z-40 bg-background hover:bg-accent shadow-md left-1/2 transform -translate-x-1/2 transition-[opacity,bottom] duration-300 gap-1 ${
-        mediaBarOpen ? "bottom-44 sm:bottom-28" : "bottom-24 sm:bottom-8"
-      } ${
+      type="button"
+      variant="floating-subtle"
+      size="float-sm"
+      aria-label={t("scrollToTop")}
+      title={t("scrollToTop")}
+      // À esquerda do conteúdo (`--content-left` é a largura da barra lateral, ver ContentWrapper);
+      // `mb-0.5` centraliza com o `+` de 48px do outro lado.
+      className={`fixed z-40 mb-0.5 [@media(max-height:500px)]:mb-0 left-[calc(var(--content-left,0px)+1rem)] sm:left-[calc(var(--content-left,0px)+2rem)] transition-[opacity,bottom] duration-300 ${floatingBottom(mediaBarOpen)} ${
         isVisible
           ? "opacity-100 cursor-pointer"
           : "opacity-0 pointer-events-none"
       }`}
       onClick={scrollToTop}
     >
-      <CircleArrowUp size={20} />
-      <span>{t("scrollToTop")}</span>
+      <ArrowUp />
     </Button>
   );
 }

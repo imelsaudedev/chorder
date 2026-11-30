@@ -2,8 +2,9 @@
 
 import { Mode } from "@/components/config/config";
 import SongConfigProvider from "@/components/config/SongConfig";
-import ArrangementView from "@/components/song/ArrangementView";
+import ArrangementView, { ArrangementViewHandle } from "@/components/song/ArrangementView";
 import SongMap from "@/components/song/SongMap";
+import { Button } from "@/components/ui/button";
 import { readStorage, useLocalStorageState, writeStorage } from "@/hooks/useLocalStorageState";
 import { ClientServiceUnit } from "@/prisma/models";
 import { Play, X } from "lucide-react";
@@ -11,8 +12,6 @@ import { SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "re
 import StageModeControls, {
   FONT_MAX,
   FONT_MIN,
-  FOOTER_HEIGHT_PX,
-  FOOTER_ID,
   StageLayoutMode,
   TOP_BAR_HEIGHT_PX,
   TOP_BAR_ID,
@@ -29,6 +28,7 @@ import {
   stepScrollSpeed,
   useAutoScroll,
 } from "./useAutoScroll";
+import { useAutoHide } from "./useAutoHide";
 import { requestStageModeExit, useStageModeBack } from "./useStageModeHistory";
 import { useStageKeyboard } from "./useStageKeyboard";
 import { useWakeLock } from "./useWakeLock";
@@ -66,6 +66,8 @@ const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_DISTANCE_PX = 48;
 // Tempo em que a velocidade fica em destaque no meio da tela depois de mudar.
 const SPEED_NOTICE_MS = 1000;
+// Altura da tela, abaixo do cabeçalho, que decide qual bloco o mapa destaca.
+const ACTIVE_BLOCK_LINE = 0.25;
 
 // Velocidade é lembrada por música (arranjo) no aparelho — ver §6.5 da spec.
 // A fonte é única pro Modo Palco inteiro: depende do aparelho e da distância
@@ -234,24 +236,18 @@ export default function StageMode({
     setScreenIndex((index) => Math.min(screens.length - 1, Math.max(0, Math.min(index, screens.length - 1) + delta)));
   }
 
-  // Alturas do cabeçalho e do rodapé: medidas, porque no tablet/desktop (e na visão geral) o cabeçalho é uma linha só.
+  // Altura do cabeçalho: medida, porque no desktop ele é uma linha só.
   const [topBarHeight, setTopBarHeight] = useState(TOP_BAR_HEIGHT_PX);
   const topBarHeightRef = useRef(topBarHeight);
   topBarHeightRef.current = topBarHeight;
-  const [footerHeight, setFooterHeight] = useState(FOOTER_HEIGHT_PX);
   useEffect(() => {
     const top = document.getElementById(TOP_BAR_ID);
-    const footer = document.getElementById(FOOTER_ID);
-    if (!top || !footer) return;
-    const update = () => {
-      setTopBarHeight(top.offsetHeight);
-      setFooterHeight(footer.offsetHeight);
-    };
+    if (!top) return;
+    const update = () => setTopBarHeight(top.offsetHeight);
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(top);
-    observer.observe(footer);
     return () => observer.disconnect();
   }, []);
 
@@ -268,6 +264,20 @@ export default function StageMode({
     setStoppedAt(null);
     setCurrentIndex(songIndex);
     setCurrentItem(null);
+    setActiveBlock(0);
+  }
+
+  // Bloco que o mapa destaca: o que está um pouco abaixo do cabeçalho; no fim do conteúdo, o último.
+  const [activeBlock, setActiveBlock] = useState(0);
+  const arrangementRefs = useRef<(ArrangementViewHandle | null)[]>([]);
+  function updateActiveBlock(container: HTMLDivElement, position: number, songIndex: number) {
+    const view = arrangementRefs.current[songIndex];
+    if (!view) return;
+    const top = topBarHeightRef.current;
+    const atEnd = container.scrollTop >= container.scrollHeight - container.clientHeight - 1;
+    const movedIntoSong = container.scrollTop > (getStarts()[position] ?? 0) + 1;
+    const line = container.getBoundingClientRect().top + top + (container.clientHeight - top) * ACTIVE_BLOCK_LINE;
+    setActiveBlock(view.unitAt(atEnd && movedIntoSong ? Number.POSITIVE_INFINITY : line));
   }
 
   const onAutoScrollChangeRef = useRef(onAutoScrollChange);
@@ -294,31 +304,46 @@ export default function StageMode({
     },
   });
 
-  function togglePlayback() {
+  // Toque na cifra à espera de um possível segundo toque.
+  const pendingTap = useRef<{ time: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  function cancelPendingTap() {
+    if (pendingTap.current) clearTimeout(pendingTap.current.timer);
+    pendingTap.current = null;
+  }
+  useEffect(() => cancelPendingTap, [layoutMode]);
+
+  function setPlayback(enabled: boolean) {
+    cancelPendingTap();
     setStoppedAt(null);
-    setIsScrollEnabled((enabled) => !enabled);
+    setIsScrollEnabled(enabled);
+  }
+  function togglePlayback() {
+    setPlayback(!isScrollEnabled);
   }
 
   // Toques na cifra: um liga e pausa; dois na metade direita aceleram e, na esquerda, reduzem. O
-  // primeiro toque age na hora e o segundo o desfaz, então a rolagem fica como estava. Botões
-  // (minimizar bloco, etc.) ficam com a própria ação, e o toque que só fecha as Configurações não conta.
+  // toque simples só vale depois do tempo do segundo, para os dois toques não pausarem a rolagem no
+  // meio do caminho. Botões (minimizar bloco, etc.) ficam com a própria ação, e o toque que só fecha
+  // as Configurações não conta.
   const wasPopoverOpen = useRef(false);
-  const lastTap = useRef<{ time: number; x: number; y: number; stoppedAt: number | null } | null>(null);
   function onContentClick(event: React.MouseEvent<HTMLDivElement>) {
     if (wasPopoverOpen.current) return;
     if ((event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="button"]')) return;
     const { clientX: x, clientY: y, timeStamp: time } = event;
-    const previous = lastTap.current;
-    const isDouble =
-      !!previous &&
+    const previous = pendingTap.current;
+    cancelPendingTap();
+    if (
+      previous &&
       time - previous.time <= DOUBLE_TAP_MS &&
-      Math.hypot(x - previous.x, y - previous.y) <= DOUBLE_TAP_DISTANCE_PX;
-    lastTap.current = isDouble ? null : { time, x, y, stoppedAt };
-    togglePlayback();
-    if (!isDouble) return;
-    setStoppedAt(previous.stoppedAt);
-    const { left, width } = event.currentTarget.getBoundingClientRect();
-    changeCurrentScrollSpeed(x >= left + width / 2 ? 1 : -1);
+      Math.hypot(x - previous.x, y - previous.y) <= DOUBLE_TAP_DISTANCE_PX
+    ) {
+      const { left, width } = event.currentTarget.getBoundingClientRect();
+      changeCurrentScrollSpeed(x >= left + width / 2 ? 1 : -1);
+      return;
+    }
+    // O que o toque pede é decidido agora: se a rolagem parar sozinha durante a espera, não religa.
+    const next = !isScrollEnabled;
+    pendingTap.current = { time, x, y, timer: setTimeout(() => setPlayback(next), DOUBLE_TAP_MS) };
   }
 
   // Tela sempre ligada; se o aparelho não suporta, só avisa (discreto).
@@ -377,6 +402,15 @@ export default function StageMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showRoteiro]);
 
+  const scrollBeforeOverview = useRef<{ songIndex: number; scrollTop: number } | null>(null);
+  function changeLayout(next: StageLayoutMode) {
+    // Antes de a rolagem sair da tela.
+    if (next === "overview" && contentRef.current) {
+      scrollBeforeOverview.current = { songIndex: currentIndexRef.current, scrollTop: contentRef.current.scrollTop };
+    }
+    setLayoutMode(next);
+  }
+
   // Trocar de layout mantém a música: rolagem → visão geral abre na tela dela; visão geral → rolagem rola até ela.
   const previousLayout = useRef(layoutMode);
   useLayoutEffect(() => {
@@ -385,7 +419,14 @@ export default function StageMode({
     setIsScrollEnabled(false);
     setStoppedAt(null);
     if (layoutMode === "overview") setScreenIndex(screenOfSong(screens, currentIndexRef.current));
-    else scrollToSong(overviewSongRef.current);
+    else {
+      scrollToSong(overviewSongRef.current);
+      // Na mesma música de onde saiu, volta também ao ponto em que estava.
+      const saved = scrollBeforeOverview.current;
+      if (saved && saved.songIndex === overviewSongRef.current && contentRef.current) {
+        contentRef.current.scrollTop = saved.scrollTop;
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutMode]);
 
@@ -403,6 +444,7 @@ export default function StageMode({
       if (entry.kind === "song") {
         setCurrentIndex(entry.songIndex);
         setCurrentItem(null);
+        updateActiveBlock(container, position, entry.songIndex);
       } else {
         setCurrentIndex(nearestSongIndex(current, position));
         setCurrentItem(entry.unit);
@@ -479,7 +521,12 @@ export default function StageMode({
   let title = units[activeIndex] ? songDisplayTitle(units[activeIndex]) : "";
   let headerMap: React.ReactNode =
     currentArrangement?.units && currentArrangement.units.length > 0 ? (
-      <SongMap fit units={currentArrangement.units} />
+      <SongMap
+        fit
+        fitLarge
+        units={currentArrangement.units}
+        activeIndex={isOverview ? undefined : activeBlock}
+      />
     ) : null;
   if (activeItems && activeItems.length > 0) {
     indexLabel = null;
@@ -503,12 +550,27 @@ export default function StageMode({
     }
   }
 
+  // Visão geral: os controles de baixo somem sozinhos (a música ganha a tela) e um toque os traz de
+  // volta. Com as Configurações abertas ficam.
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const controls = useAutoHide(isOverview && !isConfigOpen);
+  function onOverviewClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (wasPopoverOpen.current) return;
+    if ((event.target as HTMLElement).closest('button, a, [role="button"]')) return;
+    if (controls.hidden) controls.show();
+    else controls.hide();
+  }
+  function rememberPopover() {
+    wasPopoverOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
+  }
+
   return (
     // Visual claro por enquanto — o tratamento escuro fica pra quando o
     // design system tratar dark mode em todas as telas, não só aqui.
     <div className="fixed inset-0 h-dvh bg-background flex flex-col">
       {isOverview ? (
         screen && (
+          <div data-testid="stage-overview" onPointerDownCapture={rememberPopover} onClick={onOverviewClick}>
           <StageOverview
             key={screen.kind === "song" ? `song-${screen.songIndex}` : `items-${screen.units.map((u) => u.clientId).join(",")}`}
             screenKey={screen.kind === "song" ? `song-${screen.songIndex}` : `items-${screen.units.map((u) => u.clientId).join(",")}`}
@@ -519,10 +581,11 @@ export default function StageMode({
             settings={screen.kind === "song" ? (overviewSettings[screen.songIndex] ?? DEFAULT_OVERVIEW_SETTINGS) : DEFAULT_OVERVIEW_SETTINGS}
             maxFontSize={fontSize}
             topInset={topBarHeight}
-            bottomInset={footerHeight}
+            bottomInset={0}
             onFit={setOverviewFit}
             onSwipe={goScreen}
           />
+          </div>
         )
       ) : (
         // no-scrollbar: no desktop a barra de rolagem ocupava largura da área dos blocos, mas não
@@ -533,9 +596,7 @@ export default function StageMode({
           ref={contentRef}
           data-testid="stage-content"
           // Antes de o Radix fechar o popover: o clique que vem depois já não o veria aberto.
-          onPointerDownCapture={() => {
-            wasPopoverOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
-          }}
+          onPointerDownCapture={rememberPopover}
           onClick={onContentClick}
           className="relative flex-1 touch-manipulation select-none overflow-y-auto no-scrollbar"
         >
@@ -578,7 +639,13 @@ export default function StageMode({
                     <div className="h-px flex-1 bg-border" />
                   </div>
                   <SongConfigProvider transpose={transposes[entry.songIndex] ?? 0} columns={1} fontSize={fontSize} mode={mode}>
-                    <ArrangementView arrangement={arrangement} collapsible />
+                    <ArrangementView
+                      ref={(view) => {
+                        arrangementRefs.current[entry.songIndex] = view;
+                      }}
+                      arrangement={arrangement}
+                      collapsible
+                    />
                   </SongConfigProvider>
                 </section>
               );
@@ -592,8 +659,7 @@ export default function StageMode({
         <div
           data-testid="stage-playing-frame"
           aria-hidden
-          style={{ top: topBarHeight, bottom: footerHeight }}
-          className="pointer-events-none fixed inset-x-0 z-40 border-4 border-secondary"
+          className="pointer-events-none fixed inset-0 z-[55] border-4 border-secondary"
         />
       )}
 
@@ -606,15 +672,17 @@ export default function StageMode({
       </div>
 
       {!isOverview && !isScrollEnabled && stoppedAt !== null && (
-        <button
+        <Button
           type="button"
+          variant="floating"
+          size="float-label"
           onClick={togglePlayback}
-          style={{ bottom: footerHeight + 8 }}
-          className="fixed left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 whitespace-nowrap rounded-full border border-border bg-background/90 px-4 py-2 text-sm text-muted-foreground shadow-sm backdrop-blur-sm"
+          style={{ bottom: "calc(max(14px, env(safe-area-inset-bottom)) + 68px)" }}
+          className="fixed left-1/2 -translate-x-1/2 z-40"
         >
-          <Play className="size-4" aria-hidden />
+          <Play aria-hidden />
           Toque para continuar
-        </button>
+        </Button>
       )}
 
       {isWakeLockUnavailable && !isWakeLockNoticeDismissed && (
@@ -637,7 +705,10 @@ export default function StageMode({
           title={title}
           map={headerMap}
           layoutMode={layoutMode}
-          onLayoutModeChange={setLayoutMode}
+          onLayoutModeChange={changeLayout}
+          controlsHidden={controls.hidden}
+          onActivity={controls.show}
+          onConfigOpenChange={setIsConfigOpen}
           overview={
             isOverview
               ? {

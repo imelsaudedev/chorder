@@ -9,7 +9,12 @@ export default function ContentWrapper({ children }: { children: React.ReactNode
     (pathname.startsWith("/admin/templates/") && pathParts.length > 3);
   const isListPage = pathParts.length === 2 || pathname.startsWith("/songs/categoria/");
 
-  const marginClass = isFullPage ? "" : isListPage ? "sm:ml-20 pb-14 sm:pb-0" : "lg:ml-20";
+  // `--content-left` repete a margem para os elementos `fixed` (voltar ao topo) não ficarem sob a barra lateral.
+  const marginClass = isFullPage
+    ? ""
+    : isListPage
+      ? "sm:ml-20 sm:[--content-left:5rem] pb-14 sm:pb-0"
+      : "lg:ml-20 lg:[--content-left:5rem]";
 
   return (
     <div className={`flex flex-col grow max-w-full ${marginClass}`}>

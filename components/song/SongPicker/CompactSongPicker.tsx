@@ -228,17 +228,17 @@ export default function CompactSongPicker({
         {/* Voltar ao topo da lista (a lista rola num contêiner, não na janela) */}
         <Button
           type="button"
-          variant="outline"
-          size="icon"
+          variant="floating-subtle"
+          size="float-sm"
           onClick={backToTop}
           aria-label="Voltar ao topo da lista"
           aria-hidden={!showTop}
           tabIndex={showTop ? 0 : -1}
-          className={`absolute bottom-3 right-3 size-11 rounded-full bg-background shadow-md transition-opacity duration-200 motion-reduce:transition-none ${
+          className={`absolute bottom-3 left-3 transition-opacity duration-200 motion-reduce:transition-none ${
             showTop ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          <ArrowUp className="w-5 h-5" />
+          <ArrowUp />
         </Button>
       </div>
     </div>
