@@ -1,6 +1,8 @@
 "use client";
 
-import StageMode, { StageFlowEntry } from "@/components/service/StageMode";
+import StageMode, { StageFlowEntry, StageRoteiroEntry } from "@/components/service/StageMode";
+import StageEntryButton from "@/components/service/StageMode/StageEntryButton";
+import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
 import { useAudioPlayer } from "@/components/common/AudioPlayer/context";
 import { useYoutubePlayer } from "@/components/common/YoutubePlayer/context";
 import { useServiceConfig } from "@/components/config/ServiceConfig";
@@ -14,12 +16,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { floatingBottom } from "@/components/common/floatingBottom";
 import { Button } from "@/components/ui/button";
 import { useAutoRevalidate } from "@/hooks/useAutoRevalidate";
 import { useMediaBarOpen } from "@/hooks/useMediaBarOpen";
 import { ClientService, ClientServiceUnit } from "@/prisma/models";
-import { Maximize } from "lucide-react";
 import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeHistory";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +30,10 @@ import { useServiceTransposes } from "./useServiceTransposes";
 
 type ServiceViewProps = {
   service: ClientService | null;
+  /** Pedido da aba Roteiro: abre o Palco direto, sem cifras. */
+  openStageAsRoteiro?: boolean;
+  /** Saiu do Palco aberto pela aba Roteiro. */
+  onRoteiroStageExit?: () => void;
 };
 
 type SongEntry = {
@@ -45,7 +49,7 @@ type SectionBlock = {
   entries: SongEntry[];
 };
 
-export default function ServiceView({ service }: ServiceViewProps) {
+export default function ServiceView({ service, openStageAsRoteiro = false, onRoteiroStageExit }: ServiceViewProps) {
   const t = useTranslations("Messages");
   const { density, fontSize } = useServiceConfig();
   const { isOpen: isAudioOpen, close: closeAudio } = useAudioPlayer();
@@ -81,9 +85,20 @@ export default function ServiceView({ service }: ServiceViewProps) {
     (key) => !!service && isServiceKey(key, service),
     { enabled: !!service && !unsavedEdits.some(Boolean) && !isStageScrolling }
   );
+  // Horários previstos, os mesmos da aba Roteiro (início do culto + durações).
+  const timings = useServiceTimeline(service ?? ({ plan: null, date: new Date() } as ClientService));
   // Indexado pela posição entre as músicas.
   const songRefs = useRef<(HTMLDivElement | null)[]>([]);
   const shouldRestoreScroll = useRef(false);
+
+  // Em efeito, e não no estado inicial: o tom guardado no aparelho já precisa ter sido lido.
+  useEffect(() => {
+    if (!openStageAsRoteiro) return;
+    closeAudio();
+    closeYoutube();
+    setIsStageMode(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openStageAsRoteiro]);
 
   useEffect(() => {
     if (isStageMode || !shouldRestoreScroll.current) return;
@@ -129,24 +144,47 @@ export default function ServiceView({ service }: ServiceViewProps) {
   // Ordem completa do culto pro Modo Palco: as músicas (mesma regra de casamento
   // acima) e, entre elas, os itens que não são música (fala, oração, leitura,
   // avisos, sermão) — o conteúdo deles vive no plano, não nas unidades planas.
-  // O Palco só mostra os itens quando "Exibir roteiro" está ligado.
+  // O Palco mostra os itens nas vistas "Roteiro" e "Tudo".
   const stageFlow: StageFlowEntry[] = [];
+  const stageRoteiro: StageRoteiroEntry[] = [];
   if (sections.length === 0) {
-    songUnits.forEach((_, songIndex) => stageFlow.push({ kind: "song", songIndex }));
+    songUnits.forEach((unit, songIndex) => {
+      stageFlow.push({ kind: "song", songIndex });
+      stageRoteiro.push({ unit, songIndex });
+    });
   } else {
     let flowCursor = 0;
     sections.forEach((section) => {
       (section.units ?? []).forEach((planUnit) => {
         if (planUnit.type === "SONG") {
-          if (!planUnit.arrangement?.song || !songUnits[flowCursor]) return;
+          const flat = songUnits[flowCursor];
+          // Música ainda sem arranjo: não tem cifra, mas faz parte do roteiro.
+          if (!planUnit.arrangement?.song || !flat) {
+            stageRoteiro.push({ unit: planUnit });
+            return;
+          }
           stageFlow.push({ kind: "song", songIndex: flowCursor });
+          // Arranjo e tom vêm da música do culto; duração e comentário, do plano.
+          stageRoteiro.push({
+            unit: { ...planUnit, arrangement: flat.arrangement, semitoneTranspose: flat.semitoneTranspose },
+            songIndex: flowCursor,
+          });
           flowCursor += 1;
         } else {
           stageFlow.push({ kind: "item", unit: planUnit });
+          stageRoteiro.push({ unit: planUnit });
         }
       });
     });
   }
+
+  const stageTimes: Record<string, string> = {};
+  sections.forEach((section, si) => {
+    (section.units ?? []).forEach((planUnit, ui) => {
+      const timing = timings[si]?.units[ui];
+      if (timing) stageTimes[planUnit.clientId] = formatTime(timing.startTime);
+    });
+  });
 
   function doEnterStageMode() {
     // Primeira música cujo fim ainda está na tela.
@@ -176,7 +214,10 @@ export default function ServiceView({ service }: ServiceViewProps) {
       <StageMode
         units={songUnits}
         flow={stageFlow}
-        initialIndex={stageIndex}
+        roteiro={stageRoteiro}
+        times={stageTimes}
+        entry={openStageAsRoteiro ? "roteiro" : "cifras"}
+        initialIndex={openStageAsRoteiro ? 0 : stageIndex}
         initialFontSize={fontSize}
         initialTransposes={transposes}
         onTransposeChange={setTranspose}
@@ -185,6 +226,7 @@ export default function ServiceView({ service }: ServiceViewProps) {
           setStageIndex(index);
           shouldRestoreScroll.current = true;
           setIsStageMode(false);
+          if (openStageAsRoteiro) onRoteiroStageExit?.();
         }}
       />
     );
@@ -237,23 +279,7 @@ export default function ServiceView({ service }: ServiceViewProps) {
         ))}
       </div>
 
-      {/* Centralizado embaixo; sobe acima da barra de mídia (vídeo ou áudio — as duas usam a mesma
-          barra full-width no rodapé, ver MediaPlayerBar) em vez de disputar o mesmo espaço (M2). */}
-      <div
-        className={`pointer-events-none fixed inset-x-0 z-50 flex justify-center transition-[bottom] ${floatingBottom(isMediaOpen, { bottomNav: false })}`}
-      >
-        <Button
-          // secondary = o azul de base do sistema (--secondary).
-          variant="secondary"
-          size="float-label"
-          aria-label="Entrar no Modo Palco"
-          onClick={enterStageMode}
-          className="pointer-events-auto"
-        >
-          <Maximize />
-          Modo Palco
-        </Button>
-      </div>
+      <StageEntryButton onClick={enterStageMode} />
 
       {/* Mesmo texto/padrão do ConfirmDiscardDialog (D11), mas controlado
           aqui em vez de via trigger — a decisão de perguntar ou não

@@ -18,8 +18,8 @@ const baseProps = {
   map: null,
   layoutMode: "scroll" as const,
   onLayoutModeChange: vi.fn(),
-  showRoteiro: false,
-  onShowRoteiroChange: vi.fn(),
+  view: "cifras" as const,
+  onViewChange: vi.fn(),
   originalKey: "C",
   transpose: 0,
   setTranspose: vi.fn(),
@@ -233,7 +233,7 @@ describe("StageModeControls — modo de exibição (Convenções)", () => {
 
   it("a bandeja de configurações mostra os quatro modos, com o atual marcado", async () => {
     await openConfig({ ...baseProps, mode: "conventions" });
-    const radios = await screen.findAllByRole("radio", { name: /cifra|letra|convenções|texto/i });
+    const radios = await screen.findAllByRole("radio", { name: /^(cifra|letra|convenções|texto)$/i });
     expect(radios.map((el) => el.textContent)).toEqual(["Cifra", "Letra", "Convenções", "Texto"]);
     expect(screen.getByRole("radio", { name: "Convenções" })).toHaveAttribute("data-state", "on");
   });
@@ -265,14 +265,42 @@ describe("StageModeControls — tom do culto", () => {
   });
 });
 
-describe("StageModeControls — exibir roteiro", () => {
-  it("o interruptor nas configurações liga o roteiro", async () => {
+describe("StageModeControls — o que mostrar", () => {
+  it("as configurações oferecem Roteiro, Cifras e Tudo", async () => {
     const user = userEvent.setup();
-    const onShowRoteiroChange = vi.fn();
-    render(<StageModeControls {...baseProps} onShowRoteiroChange={onShowRoteiroChange} />);
+    const onViewChange = vi.fn();
+    render(<StageModeControls {...baseProps} onViewChange={onViewChange} />);
     await user.click(screen.getByRole("button", { name: /configurações/i }));
-    await user.click(await screen.findByRole("switch", { name: /exibir roteiro/i }));
-    expect(onShowRoteiroChange).toHaveBeenCalledWith(true);
+    expect(await screen.findByRole("radio", { name: "Cifras" })).toBeDefined();
+    await user.click(screen.getByRole("radio", { name: "Tudo" }));
+    expect(onViewChange).toHaveBeenCalledWith("tudo");
+  });
+
+  it("sem músicas não há o que escolher", async () => {
+    const user = userEvent.setup();
+    render(<StageModeControls {...baseProps} view="roteiro" hasSongs={false} />);
+    await user.click(screen.getByRole("button", { name: /configurações/i }));
+    await screen.findByText("Tamanho da fonte");
+    expect(screen.queryByRole("radio", { name: "Roteiro" })).toBeNull();
+  });
+
+  it("no roteiro, o relógio ocupa o lugar do play e não há troca de layout", () => {
+    render(<StageModeControls {...baseProps} view="roteiro" />);
+    expect(screen.getByRole("timer", { name: "Hora atual" }).textContent).toMatch(/^\d{2}:\d{2}$/);
+    expect(screen.queryByRole("button", { name: /ligar rolagem/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Visão geral" })).toBeNull();
+    expect(screen.getByRole("button", { name: /sair do modo palco/i })).toBeDefined();
+  });
+
+  it("no roteiro, ao sumirem os controles o relógio continua", () => {
+    render(<StageModeControls {...baseProps} view="roteiro" controlsHidden />);
+    expect(screen.getByTestId("stage-dock").className).not.toMatch(/invisible/);
+    expect(screen.getByRole("button", { name: /configurações/i }).parentElement!.className).toMatch(/invisible/);
+  });
+
+  it("fora do roteiro não há relógio", () => {
+    render(<StageModeControls {...baseProps} view="tudo" />);
+    expect(screen.queryByRole("timer")).toBeNull();
   });
 });
 

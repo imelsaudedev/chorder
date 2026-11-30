@@ -38,7 +38,7 @@ const buttonVariants = cva(
         float: "size-12 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-5 [@media(max-height:500px)]:size-11",
         "float-label": "h-12 rounded-full px-6 shadow-lg has-[>svg]:px-6 [@media(max-height:500px)]:h-11",
         "float-sm": "size-11 rounded-full [&_svg:not([class*='size-'])]:size-5",
-        pill: "h-14 w-28 rounded-full text-base shadow-lg [&_svg:not([class*='size-'])]:size-5 [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-24",
+        pill: "h-12 w-28 rounded-full text-base shadow-lg [&_svg:not([class*='size-'])]:size-5 [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:w-24",
       },
     },
     defaultVariants: {

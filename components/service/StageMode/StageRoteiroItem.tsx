@@ -3,8 +3,11 @@
 import { ServiceUnitTypeValue, UNIT_CONFIG } from "@/components/service/ServicePlanEditor/unitConfig";
 import { summarizeUnit } from "@/components/service/ServicePlanEditor/unitSummary";
 import { ClientServiceUnit } from "@/prisma/models";
+import { useContext } from "react";
+import { RoteiroTimesContext } from "./roteiroTimes";
 
 const TYPE_LABELS: Record<string, string> = {
+  SONG: "Música",
   FALA: "Fala",
   ORACAO: "Oração",
   LEITURA: "Leitura",
@@ -22,11 +25,13 @@ export function roteiroTitle(unit: ClientServiceUnit): string {
   return summarizeUnit(unit, roteiroTypeLabel(unit)).title ?? roteiroTypeLabel(unit);
 }
 
+// Espaço que não quebra: "3" e "min" ficam juntos.
+const duration = (unit: ClientServiceUnit) => (unit.durationMin ? `${unit.durationMin}\u00a0min` : null);
+
 /** "Ana · 3 min" — responsável (ou versão, pregador...) e duração, o que existir. */
 export function roteiroMeta(unit: ClientServiceUnit): string {
   const summary = summarizeUnit(unit, roteiroTypeLabel(unit));
-  const mins = unit.durationMin ? `${unit.durationMin} min` : null;
-  return [summary.subtitle, mins].filter(Boolean).join(" · ");
+  return [summary.subtitle, duration(unit)].filter(Boolean).join(" · ");
 }
 
 type StageRoteiroItemProps = {
@@ -38,62 +43,69 @@ type StageRoteiroItemProps = {
   spaceBefore?: boolean;
   /** Último item de um conjunto logo antes de uma música: vão maior embaixo (rolagem). */
   spaceAfter?: boolean;
+  /** Vista "Roteiro" (leitura no púlpito): título maior que o texto, entrelinha aberta e margem com teto. */
+  reading?: boolean;
 };
 
-// Tamanho do tipo (ícone + rótulo) e da linha de responsável/duração: cresce com a tela.
-const TYPE_SIZE = "text-[0.75em] md:text-[0.85em] xl:text-[0.95em]";
+// Tamanho do tipo (ícone + rótulo) e do horário/duração: cresce com a tela.
+// Com teto: com a fonte de leitura grande, o tipo e o horário não precisam crescer junto e a
+// primeira linha continua numa linha só.
+const TYPE_SIZE =
+  "text-[length:min(0.75em,1.25rem)] md:text-[length:min(0.85em,1.5rem)] xl:text-[length:min(0.95em,1.75rem)]";
+// Na leitura o horário é um degrau acima do tipo: é o que o dirigente procura de relance.
+const READING_TIME_SIZE = "text-[length:min(0.85em,1.5rem)]";
 
 /**
- * Item do roteiro que não é música (fala, oração, leitura, avisos, sermão),
- * mostrado no Modo Palco entre as músicas quando "Exibir roteiro" está ligado.
+ * Item do roteiro no Modo Palco: na primeira linha, só o que é curto (tipo à esquerda, horário
+ * previsto · duração à direita); depois o título dado ao item, quem faz (linha própria, porque pode
+ * ser longo) e o conteúdo. O que não existe não ocupa linha. Na vista "Roteiro" as músicas também
+ * aparecem assim (versão e tom no lugar de quem faz).
  * Visual dos blocos de música: cantos `rounded-lg` e borda, só que em cinza bem
- * claro (a mesma escala -50 / -200 dos blocos coloridos). O tipo leva o ícone e a
- * cor do editor do culto (UNIT_CONFIG). Sem conteúdo vira uma linha compacta.
+ * claro. O tipo leva o ícone e a cor do editor do culto (UNIT_CONFIG).
  */
-export default function StageRoteiroItem({ unit, fontSize, spaceBefore = false, spaceAfter = false }: StageRoteiroItemProps) {
+export default function StageRoteiroItem({
+  unit,
+  fontSize,
+  spaceBefore = false,
+  spaceAfter = false,
+  reading = false,
+}: StageRoteiroItemProps) {
   const type = roteiroTypeLabel(unit);
   const summary = summarizeUnit(unit, type);
   const title = summary.title ?? type;
-  const meta = roteiroMeta(unit);
-  const hasBody = !!summary.detail || summary.bullets.length > 0;
+  const startTime = useContext(RoteiroTimesContext)[unit.clientId];
+  const timing = [startTime, duration(unit)].filter(Boolean).join(" · ");
+  // Nos avisos o complemento é só a contagem, que a própria lista já mostra.
+  const who = unit.type === "AVISOS" ? null : summary.subtitle;
   const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
   const Icon = config?.icon;
 
   const style = fontSize ? { fontSize } : undefined;
   // Em um conjunto de itens o vão é pequeno; entre uma música e o conjunto, 2em.
   const spacing = `${spaceBefore ? "mt-[2em]" : "mt-3"} ${spaceAfter ? "mb-[2em]" : "mb-3"}`;
-  const box = `rounded-lg border border-border bg-surface-subtle px-[1em] leading-snug ${spacing}`;
-
-  const typeLabel = (
-    <span className={`flex shrink-0 items-center gap-[0.4em] font-bold uppercase tracking-wider ${TYPE_SIZE} ${config?.color ?? "text-muted-foreground"}`}>
-      {Icon && <Icon className="size-[1.25em] shrink-0" aria-hidden />}
-      {type}
-    </span>
-  );
-  const metaLabel = meta && (
-    <span className={`font-semibold text-muted-foreground ${TYPE_SIZE}`}>{meta}</span>
-  );
-
-  if (!hasBody) {
-    return (
-      <div style={style} className={`${box} flex items-center gap-[0.6em] py-[0.6em]`}>
-        {typeLabel}
-        <span className="min-w-0 flex-1 font-semibold">{title}</span>
-        {metaLabel}
-      </div>
-    );
-  }
+  // Com a fonte grande, margem proporcional roubaria palavras da linha: na leitura para em 16px.
+  const inner = reading ? "px-[min(0.75em,1rem)] py-[min(0.75em,1rem)] leading-normal" : "px-[1em] py-[0.75em] leading-snug";
+  const box = `rounded-lg border border-border bg-surface-subtle ${inner} ${spacing}`;
 
   return (
-    <div style={style} className={`${box} py-[0.75em]`}>
-      <div className="flex items-center justify-between gap-2">
-        {typeLabel}
-        {metaLabel}
+    <div style={style} className={box}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span className={`flex shrink-0 items-center gap-[0.4em] font-bold uppercase tracking-wider ${TYPE_SIZE} ${config?.color ?? "text-muted-foreground"}`}>
+          {Icon && <Icon className="size-[1.25em] shrink-0" aria-hidden />}
+          {type}
+        </span>
+        {timing && (
+          <span className={`ml-auto whitespace-nowrap font-semibold tabular-nums text-muted-foreground ${reading ? READING_TIME_SIZE : TYPE_SIZE}`}>{timing}</span>
+        )}
       </div>
-      <p className="mt-[0.3em] font-semibold">{title}</p>
-      {summary.detail && <p className="mt-[0.25em] whitespace-pre-line">{summary.detail}</p>}
+      {/* Sem título próprio, o título é o próprio tipo: não repete. */}
+      {title !== type && (
+        <p className={`mt-[0.3em] font-semibold ${reading ? "text-[1.15em] leading-snug" : ""}`}>{title}</p>
+      )}
+      {who && <p className="text-[0.85em] text-muted-foreground">{who}</p>}
+      {summary.detail && <p className="mt-[0.5em] whitespace-pre-line">{summary.detail}</p>}
       {summary.bullets.length > 0 && (
-        <ul className="mt-[0.25em] list-disc pl-[1.1em]">
+        <ul className="mt-[0.5em] list-disc pl-[1.1em]">
           {summary.bullets.map((bullet, index) => (
             <li key={index}>{bullet}</li>
           ))}

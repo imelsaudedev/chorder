@@ -9,9 +9,7 @@ import ModeButtonSet from "@/components/config/ModeButtonSet";
 import ServiceKeyNotice from "@/components/config/KeySelectorButton/ServiceKeyNotice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   ChevronLeft,
@@ -30,6 +28,7 @@ import {
 import { Dispatch, ReactNode, SetStateAction } from "react";
 import { OVERVIEW_FONT_MIN, OverviewFit, OverviewSettings } from "./StageOverview";
 import { formatScrollSpeedMultiplier, SCROLL_SPEED_MULTIPLIERS } from "./useAutoScroll";
+import { useClock } from "./useClock";
 
 export const FONT_MIN = 16;
 export const FONT_MAX = 40;
@@ -43,6 +42,15 @@ export const TOP_BAR_HEIGHT_PX = 90;
 export const TOP_BAR_ID = "stage-top-bar";
 
 export type StageLayoutMode = "scroll" | "overview";
+
+/** O que o Palco mostra: só o roteiro (sem cifras), só as cifras, ou os dois. */
+export type StageView = "roteiro" | "cifras" | "tudo";
+
+const VIEW_OPTIONS: { value: StageView; label: string }[] = [
+  { value: "roteiro", label: "Roteiro" },
+  { value: "cifras", label: "Cifras" },
+  { value: "tudo", label: "Tudo" },
+];
 
 /** Só existe na visão geral. */
 export type StageOverviewControls = {
@@ -79,8 +87,10 @@ type StageModeControlsProps = {
   onModeChange: Dispatch<SetStateAction<Mode>>;
   fontSize: number;
   onFontSizeChange: (size: number) => void;
-  showRoteiro: boolean;
-  onShowRoteiroChange: (show: boolean) => void;
+  view: StageView;
+  onViewChange: (view: StageView) => void;
+  /** Sem músicas só existe o roteiro: a escolha some. */
+  hasSongs?: boolean;
   isScrollEnabled: boolean;
   scrollSpeedMultiplier: number;
   onTogglePlayback: () => void;
@@ -113,8 +123,9 @@ export default function StageModeControls({
   onModeChange,
   fontSize,
   onFontSizeChange,
-  showRoteiro,
-  onShowRoteiroChange,
+  view,
+  onViewChange,
+  hasSongs = true,
   isScrollEnabled,
   scrollSpeedMultiplier,
   onTogglePlayback,
@@ -126,6 +137,8 @@ export default function StageModeControls({
   onConfigOpenChange,
 }: StageModeControlsProps) {
   const speedLabel = formatScrollSpeedMultiplier(scrollSpeedMultiplier);
+  const isRoteiro = view === "roteiro";
+  const clock = useClock();
   // Rolando, ficam − pausa + e o sair; os cantos somem sem mudar de lugar.
   const isPlaying = !overview && isScrollEnabled;
   const whilePaused = isPlaying ? "invisible" : "";
@@ -145,13 +158,16 @@ export default function StageModeControls({
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{indexLabel}</span>
           )}
           {/* Mesmo título do cabeçalho da liturgia quando preso: heading-lg, só com o corpo menor. */}
-          <Text variant="heading-lg" as="span" size="base" className="truncate">
+          <Text variant="heading-lg" as="span" size={isRoteiro ? "lg" : "base"} className="truncate">
             {title}
           </Text>
         </div>
-        <div className="col-span-2 row-start-2 flex h-9 min-w-0 items-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-end">
-          {map}
-        </div>
+        {/* No roteiro não há mapa nem segunda linha: sobra tela para o texto. */}
+        {!isRoteiro && (
+          <div className="col-span-2 row-start-2 flex h-9 min-w-0 items-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-end">
+            {map}
+          </div>
+        )}
         <Button
           variant="ghost"
           size="icon"
@@ -171,7 +187,8 @@ export default function StageModeControls({
         onPointerDownCapture={onActivity}
         onKeyDownCapture={onActivity}
         className={`pointer-events-none fixed inset-x-0 z-50 mx-auto grid max-w-[430px] grid-cols-[1fr_auto_auto_auto_1fr] items-center gap-2 px-2.5 transition-[opacity,visibility] duration-300 ${
-          controlsHidden ? "invisible opacity-0" : "opacity-100"
+          // No roteiro o relógio fica; só as configurações somem.
+          controlsHidden && !isRoteiro ? "invisible opacity-0" : "opacity-100"
         }`}
         style={{ bottom: "max(14px, env(safe-area-inset-bottom))" }}
       >
@@ -179,6 +196,7 @@ export default function StageModeControls({
           <Button
             variant="floating"
             size="float"
+            hidden={isRoteiro}
             aria-label={overview ? "Rolagem" : "Visão geral"}
             title={overview ? "Rolagem" : "Visão geral"}
             onClick={() => onLayoutModeChange(layoutMode === "overview" ? "scroll" : "overview")}
@@ -188,7 +206,19 @@ export default function StageModeControls({
           </Button>
         </div>
 
-        {overview ? (
+        {isRoteiro ? (
+          // Relógio no lugar do play: mesma posição e tamanho.
+          <div
+            role="timer"
+            aria-label="Hora atual"
+            className={cn(
+              buttonVariants({ size: "pill" }),
+              "col-start-3 cursor-default text-[1.75rem] font-semibold tabular-nums hover:bg-primary"
+            )}
+          >
+            {clock}
+          </div>
+        ) : overview ? (
           <>
             <Button
               variant="floating"
@@ -261,7 +291,11 @@ export default function StageModeControls({
           </>
         )}
 
-        <div className="flex justify-end">
+        <div
+          className={`col-start-5 flex justify-end transition-[opacity,visibility] duration-300 ${
+            controlsHidden && isRoteiro ? "invisible opacity-0" : ""
+          }`}
+        >
           {/* Mesmo padrão do ServiceConfig (tela do culto): Popover, título em
               text-primary e grupos de rótulo text-xs text-muted-foreground. */}
           <Popover onOpenChange={onConfigOpenChange}>
@@ -279,30 +313,49 @@ export default function StageModeControls({
               <div className="flex flex-col gap-4">
                 <p className="text-sm font-semibold text-primary">Configurações</p>
 
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="stage-show-roteiro" className="text-xs font-normal text-muted-foreground">
-                    Exibir roteiro
-                  </Label>
-                  <Switch id="stage-show-roteiro" checked={showRoteiro} onCheckedChange={onShowRoteiroChange} />
-                </div>
+                {hasSongs && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs text-muted-foreground">Mostrar</span>
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      aria-label="Mostrar"
+                      value={view}
+                      onValueChange={(value) => {
+                        if (value) onViewChange(value as StageView);
+                      }}
+                      className="w-full"
+                    >
+                      {VIEW_OPTIONS.map((option) => (
+                        <ToggleGroupItem key={option.value} value={option.value} className="flex-1">
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                )}
 
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">Modo</span>
-                  <ModeButtonSet mode={mode} setMode={onModeChange} />
-                </div>
+                {!isRoteiro && (
+                  <>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs text-muted-foreground">Modo</span>
+                      <ModeButtonSet mode={mode} setMode={onModeChange} />
+                    </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">Tom</span>
-                  <KeyButtonSet originalKey={originalKey} transpose={transpose} setTranspose={setTranspose} />
-                  {cultoTranspose !== undefined && (
-                    <ServiceKeyNotice
-                      originalKey={originalKey}
-                      transpose={transpose}
-                      cultoTranspose={cultoTranspose}
-                      onReset={() => setTranspose(cultoTranspose)}
-                    />
-                  )}
-                </div>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs text-muted-foreground">Tom</span>
+                      <KeyButtonSet originalKey={originalKey} transpose={transpose} setTranspose={setTranspose} />
+                      {cultoTranspose !== undefined && (
+                        <ServiceKeyNotice
+                          originalKey={originalKey}
+                          transpose={transpose}
+                          cultoTranspose={cultoTranspose}
+                          onReset={() => setTranspose(cultoTranspose)}
+                        />
+                      )}
+                    </div>
+                  </>
+                )}
 
                 {overview ? (
                   <>
