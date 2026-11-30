@@ -98,7 +98,7 @@ type StageModeControlsProps = {
   onSlower: () => void;
   onFaster: () => void;
   onExit: () => void;
-  /** Visão geral: os controles de baixo somem sozinhos; `onActivity` os mantém na tela. */
+  /** Roteiro: as configurações somem sozinhas; `onActivity` as mantém na tela. */
   controlsHidden?: boolean;
   onActivity?: () => void;
   onConfigOpenChange?: (open: boolean) => void;
@@ -106,6 +106,10 @@ type StageModeControlsProps = {
 
 // O contêiner dos controles deixa o toque passar para a cifra; os botões o recebem de volta.
 const FLOATING = "pointer-events-auto";
+// Cantos: no celular só o ícone; do tablet em diante, com rótulo, cada um num lado da tela.
+// `!w-auto` vence a largura fixa do tamanho `float`, também em telas baixas.
+const CORNER = `${FLOATING} md:!w-auto md:gap-2 md:px-5`;
+const CORNER_LABEL = "hidden md:inline";
 
 const DENSITY_LABELS: Record<string, string> = { normal: "normal", compact: "compacta" };
 
@@ -197,23 +201,21 @@ export default function StageModeControls({
         data-testid="stage-dock"
         onPointerDownCapture={onActivity}
         onKeyDownCapture={onActivity}
-        className={`pointer-events-none fixed inset-x-0 z-50 mx-auto grid max-w-[430px] grid-cols-[1fr_auto_auto_auto_1fr] items-center gap-2 px-2.5 transition-[opacity,visibility] duration-300 ${
-          // No roteiro o relógio fica; só as configurações somem.
-          controlsHidden && !isRoteiro ? "invisible opacity-0" : "opacity-100"
-        }`}
-        style={{ bottom: "max(14px, env(safe-area-inset-bottom))" }}
+        // Mesma distância do rodapé dos flutuantes fora do Palco: 16px no celular, 32px dali em diante.
+        className={`pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto grid max-w-[430px] grid-cols-[1fr_auto_auto_auto_1fr] items-center gap-2 px-2.5 sm:bottom-[max(2rem,env(safe-area-inset-bottom))] md:max-w-none md:px-6 lg:px-8`}
       >
         <div className="flex justify-start">
           <Button
             variant="floating"
             size="float"
             hidden={isRoteiro}
-            aria-label={overview ? "Rolagem" : "Visão geral"}
-            title={overview ? "Rolagem" : "Visão geral"}
+            aria-label={overview ? "Rolagem" : "Cifra inteira"}
+            title={overview ? "Rolagem" : "Cifra inteira"}
             onClick={() => onLayoutModeChange(layoutMode === "overview" ? "scroll" : "overview")}
-            className={`${FLOATING} ${whilePaused}`}
+            className={`${CORNER} ${whilePaused}`}
           >
             {overview ? <MoveVertical /> : <Columns3 />}
+            <span className={CORNER_LABEL}>{overview ? "Rolagem" : "Cifra inteira"}</span>
           </Button>
         </div>
 
@@ -320,9 +322,10 @@ export default function StageModeControls({
                 variant="floating"
                 size="float"
                 aria-label="Configurações"
-                className={`${FLOATING} ${whilePaused}`}
+                className={`${CORNER} ${whilePaused}`}
               >
                 <SlidersHorizontal />
+                <span className={CORNER_LABEL}>Configurações</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent side="top" align="end" className="max-h-[70vh] w-72 overflow-y-auto">

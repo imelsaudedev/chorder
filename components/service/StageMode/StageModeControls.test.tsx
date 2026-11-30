@@ -53,7 +53,7 @@ describe("StageModeControls — música atual", () => {
     const onLayoutModeChange = vi.fn();
     render(<StageModeControls {...baseProps} onLayoutModeChange={onLayoutModeChange} />);
     expect(screen.queryByRole("button", { name: "Rolagem" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Visão geral" }));
+    await user.click(screen.getByRole("button", { name: "Cifra inteira" }));
     expect(onLayoutModeChange).toHaveBeenCalledWith("overview");
   });
 
@@ -161,7 +161,7 @@ describe("StageModeControls — rolagem (play separado da velocidade)", () => {
 
   it("rolando: somem só os cantos; − pausa + e o sair ficam", () => {
     render(<StageModeControls {...baseProps} isScrollEnabled />);
-    expect(hidden()).toEqual(["Visão geral", "Configurações"]);
+    expect(hidden()).toEqual(["Cifra inteira", "Configurações"]);
   });
 
   it("desabilita mais devagar na menor velocidade e mais rápido na maior", () => {
@@ -212,14 +212,6 @@ describe("StageModeControls — visão geral", () => {
     );
     expect(screen.getByRole("button", { name: /tela anterior/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /próxima tela/i })).toBeDisabled();
-  });
-});
-
-describe("StageModeControls — controles escondidos", () => {
-  it("somem os de baixo; o sair do topo fica", () => {
-    render(<StageModeControls {...baseProps} controlsHidden />);
-    expect(screen.getByTestId("stage-dock").className).toContain("invisible");
-    expect(screen.getByRole("button", { name: /sair do modo palco/i })).toBeDefined();
   });
 });
 
@@ -289,14 +281,15 @@ describe("StageModeControls — o que mostrar", () => {
     render(<StageModeControls {...baseProps} view="roteiro" />);
     expect(screen.getByRole("timer", { name: "Hora atual" }).textContent).toMatch(/^\d{2}:\d{2}$/);
     expect(screen.queryByRole("button", { name: /ligar rolagem/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Visão geral" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cifra inteira" })).toBeNull();
     expect(screen.getByRole("button", { name: /sair do modo palco/i })).toBeDefined();
   });
 
-  it("no roteiro, ao sumirem os controles o relógio continua", () => {
+  it("no roteiro, somem só as configurações: o relógio e o sair continuam", () => {
     render(<StageModeControls {...baseProps} view="roteiro" controlsHidden />);
     expect(screen.getByTestId("stage-dock").className).not.toMatch(/invisible/);
     expect(screen.getByRole("button", { name: /configurações/i }).parentElement!.className).toMatch(/invisible/);
+    expect(screen.getByRole("button", { name: /sair do modo palco/i })).toBeDefined();
   });
 
   it("fora do roteiro não há relógio", () => {
