@@ -122,6 +122,15 @@ export default function PeopleField({
   const itemValues = [...shown.map((p) => `pessoa-${p.id}`), ...(canAddFree ? ["adicionar-sem-conta"] : [])];
   const markedValue = itemValues.includes(active) ? active : firstValue;
 
+  // A lista abre abaixo do campo e, no fim de um formulário rolável (gaveta no celular), ficaria
+  // escondida atrás do rodapé: rola o mínimo para campo e lista aparecerem. Espera a rolagem do foco.
+  const listShown = open && !hasSingleValue && !full;
+  useEffect(() => {
+    if (!listShown) return;
+    const timer = setTimeout(() => rootRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), 350);
+    return () => clearTimeout(timer);
+  }, [listShown, itemValues.length]);
+
   function add(entry: ServiceLeaderEntry) {
     onChange(single ? [entry] : [...value, entry]);
     setAnnouncement(t("peopleAdded", { name: entry.name }));
@@ -253,7 +262,7 @@ export default function PeopleField({
           )}
         </div>
 
-        {open && !hasSingleValue && !full && (
+        {listShown && (
           <Command.List
             label={t("peopleList")}
             // mouseDown no item não pode tirar o foco do campo (a lista fecharia antes do clique)
