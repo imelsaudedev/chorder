@@ -93,6 +93,8 @@ const SHOW_ROTEIRO_KEY = "modo-palco:showRoteiro";
 // Fonte de leitura da vista "Roteiro", separada da das cifras (celular sobre o púlpito).
 const ROTEIRO_FONT_SIZE_KEY = "modo-palco:fontSizeRoteiro";
 const ROTEIRO_FONT_SIZE_DEFAULT = 21;
+// Respiro entre o fim da música e a barra de controles na visão geral.
+const DOCK_GAP_PX = 8;
 const NO_TIMES: Record<string, string> = {};
 // Quanto da tela uma tecla ou pisada rola na vista "Roteiro".
 const ROTEIRO_PAGE = 0.7;
@@ -290,6 +292,21 @@ export default function StageMode({
     observer.observe(top);
     return () => observer.disconnect();
   }, []);
+
+  // Visão geral: a música encaixa acima da barra de controles, que fica sempre na tela. Medida,
+  // porque a distância do rodapé muda com a largura e com a área segura do aparelho.
+  const [dockInset, setDockInset] = useState(0);
+  useEffect(() => {
+    if (!isOverview) return;
+    const update = () => {
+      const dock = document.querySelector('[data-testid="stage-dock"]');
+      const top = dock?.getBoundingClientRect().top;
+      if (top) setDockInset(Math.max(0, window.innerHeight - top + DOCK_GAP_PX));
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [isOverview]);
 
   // Início (scrollTop) de cada entrada visível — músicas e itens —, em ordem. (Rolagem.)
   function getStarts(): number[] {
@@ -607,15 +624,14 @@ export default function StageMode({
     }
   }
 
-  // Visão geral: os controles de baixo somem sozinhos (a música ganha a tela) e um toque os traz de
-  // volta. Com as Configurações abertas ficam.
+  // No roteiro as configurações somem sozinhas (o texto ganha a tela) e um toque as traz de volta.
+  // Na visão geral os controles ficam: tocar na metade esquerda volta e na direita avança.
   const [isConfigOpen, setIsConfigOpen] = useState(false);
-  const controls = useAutoHide((isOverview || isRoteiro) && !isConfigOpen);
+  const controls = useAutoHide(isRoteiro && !isConfigOpen);
   function onOverviewClick(event: React.MouseEvent<HTMLDivElement>) {
     if (wasPopoverOpen.current) return;
     if ((event.target as HTMLElement).closest('button, a, [role="button"]')) return;
-    if (controls.hidden) controls.show();
-    else controls.hide();
+    goScreen(event.clientX < window.innerWidth / 2 ? -1 : 1);
   }
   function rememberPopover() {
     wasPopoverOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
@@ -639,7 +655,7 @@ export default function StageMode({
             settings={screen.kind === "song" ? (overviewSettings[screen.songIndex] ?? DEFAULT_OVERVIEW_SETTINGS) : DEFAULT_OVERVIEW_SETTINGS}
             maxFontSize={fontSize}
             topInset={topBarHeight}
-            bottomInset={0}
+            bottomInset={dockInset}
             onFit={setOverviewFit}
             onSwipe={goScreen}
           />
@@ -736,8 +752,8 @@ export default function StageMode({
           variant="floating"
           size="float-label"
           onClick={togglePlayback}
-          style={{ bottom: "calc(max(14px, env(safe-area-inset-bottom)) + 60px)" }}
-          className="fixed left-1/2 -translate-x-1/2 z-40 animate-motion-rise"
+          // 60px acima da barra de controles (altura dela mais um respiro).
+          className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)] left-1/2 z-40 -translate-x-1/2 animate-motion-rise sm:bottom-[calc(max(2rem,env(safe-area-inset-bottom))+3.75rem)]"
         >
           <Play aria-hidden />
           Toque para continuar

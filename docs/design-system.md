@@ -160,8 +160,10 @@ Intensidade média: percebe-se, sem chamar atenção. **No Palco o movimento ser
 Curvas: `ease-motion-spring` e `ease-motion-out`. O indicador que desliza é `components/ui/sliding-indicator.tsx`. Quando a escolha redesenha muita coisa (vista e modo do Palco), usar `useAfterSlide`: o conteúdo muda quando o indicador chega. Ainda não aplicados: Atravessar (rolagem ↔ visão geral, entrada no Palco) e o botão Salvar.
 
 ### Modo Palco (30/11/2026)
+- **Distância do rodapé** igual à dos flutuantes fora do Palco: 16px no celular, 32px a partir de `sm`.
+- Do `md` em diante, os cantos vão para as bordas da tela e ganham rótulo ("Cifra inteira"/"Rolagem" à esquerda, "Configurações" à direita); o centro continua no meio.
 - **Posições fixas:** embaixo, canto · lado · centro · lado · canto. Mudar de estado troca o conteúdo ou esconde (`invisible`), nunca move.
-- Parado: troca de layout · play · configurações; em cima, título, mapa e só o ✕. Rolando: `− pausa +`, o ✕ e moldura azul. Visão geral: troca de layout · `‹ n/N ›` · configurações, somem após 3s (só opacidade, `useAutoHide`) e um toque na tela os traz ou esconde.
+- Parado: troca de layout · play · configurações; em cima, título, mapa e só o ✕. Rolando: `− pausa +`, o ✕ e moldura azul. Visão geral: troca de layout · `‹ n/N ›` · configurações, ficam sempre na tela, e a música encaixa acima deles. Tocar na metade esquerda volta e na direita avança.
 - **Mapa no Palco:** `SongMap fit fitLarge` (chips de 32px, letra de 12px), com anel azul no bloco atual (`activeIndex`).
 - Entrada na liturgia: `secondary` `float-label` "Modo Palco", centralizado embaixo, nas abas Roteiro e Cifras.
 - **Vista Roteiro** (leitura no púlpito): cabeçalho só com título e ✕; embaixo, relógio na pílula central (mesmo lugar e tamanho do play) e ⚙ à direita. Fonte de leitura a partir de 21px (F). Título do item 1,15F; texto F com entrelinha 1,5; quem faz 0,85F; tipo 0,75F (até 20px) e horário 0,85F (até 24px); margem interna da caixa até 16px. Cabeçalho 18px, relógio 28px.
