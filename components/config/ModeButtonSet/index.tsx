@@ -35,7 +35,6 @@ export default function ModeButtonSet({
       type="single"
       onValueChange={handleValueChange}
       value={mode}
-      variant="outline"
     >
       {MODES.map((value) => (
         <ToggleGroupItem key={value} value={value} aria-label={t(value)} className={ITEM_CLASS}>

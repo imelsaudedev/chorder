@@ -660,7 +660,7 @@ export default function DesignSystemPage() {
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Toque (100ms) e Deslizar (200ms)</p>
                 <div className="flex flex-wrap items-center gap-4">
                   <Button variant="secondary" size="float-label">Aperte</Button>
-                  <ToggleGroup type="single" defaultValue="b" variant="outline">
+                  <ToggleGroup type="single" defaultValue="b">
                     <ToggleGroupItem value="a" className="px-4">Roteiro</ToggleGroupItem>
                     <ToggleGroupItem value="b" className="px-4">Cifras</ToggleGroupItem>
                     <ToggleGroupItem value="c" className="px-4">Tudo</ToggleGroupItem>

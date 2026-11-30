@@ -23,7 +23,6 @@ export default function DensityButtonSet({
     <ToggleGroup
       id={id}
       type="single"
-      variant="outline"
       value={density}
       onValueChange={handleChange}
     >

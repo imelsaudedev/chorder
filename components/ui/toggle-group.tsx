@@ -5,11 +5,12 @@ import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group"
 import { type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
+import { SEGMENT_ITEM, SEGMENT_PILL, SEGMENT_TRACK } from "@/components/ui/segmented"
 import { toggleVariants } from "@/components/ui/toggle"
 import { SlidingIndicator, useSlidingIndicator } from "@/components/ui/sliding-indicator"
 
 const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants>
+  VariantProps<typeof toggleVariants> & { segmented?: boolean }
 >({
   size: "default",
   variant: "default",
@@ -34,12 +35,14 @@ function ToggleGroup({
       data-size={size}
       className={cn(
         "group/toggle-group relative flex w-fit items-center rounded-md data-[variant=outline]:shadow-xs",
+        // Escolha única tem o desenho de seletor segmentado.
+        props.type === "single" && SEGMENT_TRACK,
         className
       )}
       {...props}
     >
-      <SlidingIndicator box={box} className="rounded-md bg-accent" />
-      <ToggleGroupContext.Provider value={{ variant, size }}>
+      <SlidingIndicator box={box} className={SEGMENT_PILL} />
+      <ToggleGroupContext.Provider value={{ variant, size, segmented: props.type === "single" }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive.Root>
@@ -67,7 +70,15 @@ function ToggleGroupItem({
           size: context.size || size,
         }),
         "min-w-0 flex-1 shrink-0 rounded-none shadow-none first:rounded-l-md last:rounded-r-md focus:z-10 focus-visible:z-10 data-[variant=outline]:border-l-0 data-[variant=outline]:first:border-l",
-        "relative group-data-[indicator]/toggle-group:data-[state=on]:bg-transparent",
+        "relative",
+        context.segmented && [
+          SEGMENT_ITEM,
+          // Largura mínima igual à altura: opção só com ícone fica quadrada; com texto, a do texto.
+          "min-w-9 flex-none data-[size=sm]:min-w-8 data-[size=lg]:min-w-10",
+          "first:rounded-l-md last:rounded-r-md data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm",
+          // Com o indicador deslizante, a pílula é dele.
+          "group-data-[indicator]/toggle-group:data-[state=on]:!bg-transparent group-data-[indicator]/toggle-group:data-[state=on]:shadow-none",
+        ],
         className
       )}
       {...props}

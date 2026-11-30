@@ -22,7 +22,6 @@ export default function ColumnButtons({
   return (
     <ToggleGroup
       id={id}
-      variant="outline"
       type="single"
       onValueChange={handleValueChange}
       value={columns.toString()}

@@ -1,7 +1,10 @@
 import { useSongConfig } from "@/components/config/SongConfig";
 import { Button } from "@/components/ui/button";
+import { SEGMENT_ITEM, SEGMENT_ON, SEGMENT_PILL, SEGMENT_TRACK } from "@/components/ui/segmented";
+import { SlidingIndicator, useSlidingIndicator } from "@/components/ui/sliding-indicator";
 import { cn } from "@/lib/utils";
-import { Dispatch, SetStateAction, useEffect, useRef } from "react";
+import { SLIDE_MS } from "@/hooks/useAfterSlide";
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from "react";
 import {
   Accidental,
   currentRoot,
@@ -18,6 +21,8 @@ type KeyButtonSetProps = {
   transpose: number;
   setTranspose: Dispatch<SetStateAction<number>>;
   size?: "default" | "sm";
+  /** Modo Palco: o tom muda quando a pílula chega (redesenhar a cifra antes a deixava parada). */
+  applyAfterSlide?: boolean;
 };
 
 /**
@@ -26,7 +31,7 @@ type KeyButtonSetProps = {
  * original (m, 9…) é mantido. O resultado vira um deslocamento em semitons sobre o tom original, que
  * é o que o resto do sistema guarda e usa.
  */
-export default function KeyButtonSet({ originalKey, transpose, setTranspose, size = "default" }: KeyButtonSetProps) {
+export default function KeyButtonSet({ originalKey, transpose, setTranspose, size = "default", applyAfterSlide = false }: KeyButtonSetProps) {
   const { enharmonicPreference, setEnharmonicPreference } = useSongConfig();
 
   // Trocar o tom por outro caminho (ex.: "Voltar ao do culto") limpa a preferência de grafia; as trocas
@@ -40,10 +45,29 @@ export default function KeyButtonSet({ originalKey, transpose, setTranspose, siz
     setEnharmonicPreference(null);
   }, [transpose, originalKey, setEnharmonicPreference]);
 
-  const root = currentRoot(originalKey, transpose, enharmonicPreference);
+  // A pílula anda até a nota (e entre ♭ e ♯) escolhida.
+  const notes = useSlidingIndicator('[aria-pressed="true"]');
+  const accidentals = useSlidingIndicator('[aria-pressed="true"]');
+  const appliedRoot = currentRoot(originalKey, transpose, enharmonicPreference);
+  // Escolha já marcada na tela, ainda não aplicada.
+  const [pending, setPending] = useState<{ letter: NaturalNote; accidental: Accidental } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const root = appliedRoot && pending ? { ...appliedRoot, ...pending } : appliedRoot;
   if (!root) return null;
 
   function choose(letter: NaturalNote, accidental: Accidental) {
+    if (!applyAfterSlide) return apply(letter, accidental);
+    if (shiftToRoot(originalKey, letter, accidental) === null) return;
+    setPending({ letter, accidental });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      apply(letter, accidental);
+      setPending(null);
+    }, SLIDE_MS);
+  }
+
+  function apply(letter: NaturalNote, accidental: Accidental) {
     const shift = shiftToRoot(originalKey, letter, accidental);
     if (shift === null) return;
     const preference = accidental === "#" ? "sharp" : accidental === "b" ? "flat" : null;
@@ -60,22 +84,20 @@ export default function KeyButtonSet({ originalKey, transpose, setTranspose, siz
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label="Nota do tom" className="flex">
+      <div ref={notes.ref} role="group" aria-label="Nota do tom" className={cn("relative flex", SEGMENT_TRACK)}>
+        <SlidingIndicator box={notes.box} className={SEGMENT_PILL} />
         {NATURAL_NOTES.map((letter) => {
           const highlighted = root.letter === letter;
           return (
             <Button
               key={letter}
               type="button"
-              variant={highlighted ? "default" : "outline"}
+              variant="ghost"
               size={buttonSize}
               aria-pressed={highlighted}
               aria-label={`Nota ${letter}`}
               onClick={() => choose(letter, "")}
-              className={cn(
-                "min-w-9 flex-1 rounded-none px-0 font-semibold first:rounded-l-md last:rounded-r-md [&:not(:first-child)]:-ml-px",
-                cell
-              )}
+              className={cn(SEGMENT_ITEM, "min-w-8 flex-1 px-0 font-semibold", highlighted && (notes.box ? "hover:bg-transparent" : SEGMENT_ON), "relative", cell)}
             >
               {letter}
             </Button>
@@ -84,23 +106,24 @@ export default function KeyButtonSet({ originalKey, transpose, setTranspose, siz
       </div>
 
       <div className="flex items-center gap-3">
-        <div role="group" aria-label="Acidente" className="flex">
+        <div ref={accidentals.ref} role="group" aria-label="Acidente" className={cn("relative flex", SEGMENT_TRACK)}>
+          <SlidingIndicator box={accidentals.box} className={SEGMENT_PILL} />
           {([
             { accidental: "b", glyph: "♭", label: "Bemol" },
             { accidental: "#", glyph: "♯", label: "Sustenido" },
-          ] as const).map(({ accidental, glyph, label }, i) => {
+          ] as const).map(({ accidental, glyph, label }) => {
             const active = root.accidental === accidental;
             return (
               <Button
                 key={accidental}
                 type="button"
-                variant={active ? "default" : "outline"}
+                variant="ghost"
                 size={buttonSize}
                 aria-pressed={active}
                 aria-label={label}
                 disabled={!active && !isAccidentalAllowed(root.letter, accidental)}
                 onClick={() => choose(root.letter, active ? "" : accidental)}
-                className={cn("w-11 px-0 text-base font-semibold", i === 0 ? "rounded-r-none" : "-ml-px rounded-l-none", cell)}
+                className={cn(SEGMENT_ITEM, size === "sm" ? "w-8" : "w-9", "px-0 text-base font-semibold", active && (accidentals.box ? "hover:bg-transparent" : SEGMENT_ON), "relative", cell)}
               >
                 {glyph}
               </Button>
