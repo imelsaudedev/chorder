@@ -718,13 +718,13 @@ export default function StageMode({
         <div
           data-testid="stage-playing-frame"
           aria-hidden
-          className="pointer-events-none fixed inset-0 z-[55] border-4 border-secondary"
+          className="pointer-events-none fixed inset-0 z-[55] animate-in border-4 border-secondary fade-in duration-(--motion-appear)"
         />
       )}
 
       <div role="status" className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
         {speedNotice && (
-          <span className="rounded-2xl border border-border bg-background/90 px-6 py-3 font-display text-4xl font-semibold tabular-nums shadow-md backdrop-blur-sm">
+          <span className="animate-motion-appear rounded-2xl border border-border bg-background/90 px-6 py-3 font-display text-4xl font-semibold tabular-nums shadow-md backdrop-blur-sm">
             {formatScrollSpeedMultiplier(speedNotice.speed)}
           </span>
         )}
@@ -737,7 +737,7 @@ export default function StageMode({
           size="float-label"
           onClick={togglePlayback}
           style={{ bottom: "calc(max(14px, env(safe-area-inset-bottom)) + 60px)" }}
-          className="fixed left-1/2 -translate-x-1/2 z-40"
+          className="fixed left-1/2 -translate-x-1/2 z-40 animate-motion-rise"
         >
           <Play aria-hidden />
           Toque para continuar

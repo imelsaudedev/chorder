@@ -46,10 +46,10 @@ export default function ScrollToTopButton({
       title={t("scrollToTop")}
       // À esquerda do conteúdo (`--content-left` é a largura da barra lateral, ver ContentWrapper);
       // `mb-0.5` centraliza com o `+` de 48px do outro lado.
-      className={`fixed z-40 mb-0.5 [@media(max-height:500px)]:mb-0 left-[calc(var(--content-left,0px)+1rem)] sm:left-[calc(var(--content-left,0px)+2rem)] transition-[opacity,bottom] duration-300 ${floatingBottom(mediaBarOpen)} ${
+      className={`fixed z-40 mb-0.5 [@media(max-height:500px)]:mb-0 left-[calc(var(--content-left,0px)+1rem)] sm:left-[calc(var(--content-left,0px)+2rem)] transition-[opacity,bottom,translate,scale] duration-(--motion-appear) ease-motion-spring ${floatingBottom(mediaBarOpen)} ${
         isVisible
           ? "opacity-100 cursor-pointer"
-          : "opacity-0 pointer-events-none"
+          : "translate-y-4 opacity-0 pointer-events-none"
       }`}
       onClick={scrollToTop}
     >
