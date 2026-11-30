@@ -119,4 +119,10 @@ describe("SongMap — fit pequeno (cabeçalho fixo da liturgia)", () => {
     expect(className).toContain("w-6");
     expect(className).not.toMatch(/(md|xl):w-/);
   });
+
+  it("marca só o bloco atual", () => {
+    render(<SongMap fit fitLarge activeIndex={1} units={[{ type: "VERSE" }, { type: "CHORUS" }]} />);
+    expect(screen.getByLabelText(/Refrão/)).toHaveAttribute("aria-current", "true");
+    expect(screen.getByLabelText(/Verso/)).not.toHaveAttribute("aria-current");
+  });
 });

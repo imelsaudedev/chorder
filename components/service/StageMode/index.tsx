@@ -2,18 +2,18 @@
 
 import { Mode } from "@/components/config/config";
 import SongConfigProvider from "@/components/config/SongConfig";
-import ArrangementView from "@/components/song/ArrangementView";
+import ArrangementView, { ArrangementViewHandle } from "@/components/song/ArrangementView";
 import SongMap from "@/components/song/SongMap";
+import { Button } from "@/components/ui/button";
 import { readStorage, useLocalStorageState, writeStorage } from "@/hooks/useLocalStorageState";
 import { ClientServiceUnit } from "@/prisma/models";
-import { X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import StageModeControls, {
   FONT_MAX,
   FONT_MIN,
-  FOOTER_HEIGHT_PX,
-  FOOTER_ID,
   StageLayoutMode,
+  StageView,
   TOP_BAR_HEIGHT_PX,
   TOP_BAR_ID,
 } from "./StageModeControls";
@@ -23,25 +23,40 @@ import StageRoteiroItem, { roteiroMeta, roteiroTitle, roteiroTypeLabel } from ".
 import {
   DEFAULT_SCROLL_SPEED_MULTIPLIER,
   findSongIndex,
+  formatScrollSpeedMultiplier,
   multiplierToPxPerSecond,
   nextStopPosition,
   stepScrollSpeed,
   useAutoScroll,
 } from "./useAutoScroll";
+import { RoteiroTimesContext } from "./roteiroTimes";
+import { useAutoHide } from "./useAutoHide";
 import { requestStageModeExit, useStageModeBack } from "./useStageModeHistory";
 import { useStageKeyboard } from "./useStageKeyboard";
 import { useWakeLock } from "./useWakeLock";
 
-/** Ordem do culto no Palco: músicas (índice entre as músicas) e, quando "Exibir roteiro" está ligado, os demais itens. */
+/**
+ * Ordem do culto no Palco: músicas com cifra (índice entre as músicas) e itens do roteiro. Na vista
+ * "Roteiro" tudo é item, e `songIndex` marca qual deles é uma música.
+ */
 export type StageFlowEntry =
   | { kind: "song"; songIndex: number }
-  | { kind: "item"; unit: ClientServiceUnit };
+  | { kind: "item"; unit: ClientServiceUnit; songIndex?: number };
+
+/** Item da vista "Roteiro": todos os itens do plano, na ordem. */
+export type StageRoteiroEntry = { unit: ClientServiceUnit; songIndex?: number };
 
 type StageModeProps = {
   /** Só as músicas — tom e velocidade são indexados por elas. */
   units: ClientServiceUnit[];
   /** Ordem completa do culto (músicas + itens do roteiro). Sem ela, o Palco mostra só as músicas. */
   flow?: StageFlowEntry[];
+  /** Todos os itens do culto, para a vista "Roteiro" (sem cifras). */
+  roteiro?: StageRoteiroEntry[];
+  /** Horário previsto de cada item, pelo `clientId`. */
+  times?: Record<string, string>;
+  /** Aba da liturgia de onde se entrou: "roteiro" abre sem cifras. */
+  entry?: "roteiro" | "cifras";
   /** Música em que o Modo Palco abre (a que estava visível na tela normal). */
   initialIndex: number;
   /** Fonte que o usuário já usa na tela normal — ponto de partida do Modo
@@ -60,12 +75,27 @@ type StageModeProps = {
   onExit: (currentIndex: number, transposes: number[]) => void;
 };
 
+// Dois toques: o segundo precisa vir logo e perto do primeiro.
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_DISTANCE_PX = 48;
+// Tempo em que a velocidade fica em destaque no meio da tela depois de mudar.
+const SPEED_NOTICE_MS = 1000;
+// Altura da tela, abaixo do cabeçalho, que decide qual bloco o mapa destaca.
+const ACTIVE_BLOCK_LINE = 0.25;
+
 // Velocidade é lembrada por música (arranjo) no aparelho — ver §6.5 da spec.
 // A fonte é única pro Modo Palco inteiro: depende do aparelho e da distância
 // até a tela, e assim a letra não muda de tamanho de uma música pra outra.
 const FONT_SIZE_KEY = "modo-palco:fontSize";
-// "Exibir roteiro" também é do aparelho; desligado por padrão.
+// Cifras ou Tudo (com os itens do roteiro) é do aparelho; "Roteiro" não é guardado, quem decide é a
+// aba de onde se entra. O nome da chave vem do antigo "Exibir roteiro".
 const SHOW_ROTEIRO_KEY = "modo-palco:showRoteiro";
+// Fonte de leitura da vista "Roteiro", separada da das cifras (celular sobre o púlpito).
+const ROTEIRO_FONT_SIZE_KEY = "modo-palco:fontSizeRoteiro";
+const ROTEIRO_FONT_SIZE_DEFAULT = 21;
+const NO_TIMES: Record<string, string> = {};
+// Quanto da tela uma tecla ou pisada rola na vista "Roteiro".
+const ROTEIRO_PAGE = 0.7;
 // Layout do Palco: "scroll" (rolagem, 1 coluna) ou "overview" (visão geral: a música inteira numa tela).
 const LAYOUT_KEY = "modo-palco:layout";
 // Modo de exibição (cifra, letra, convenções, texto): único pro Palco inteiro e do aparelho, como a fonte —
@@ -125,12 +155,12 @@ function nearestSongOfScreen(screens: Screen[], position: number): number {
 /** Música "mais próxima" de uma posição do fluxo (a anterior; se não houver, a seguinte). */
 function nearestSongIndex(flow: StageFlowEntry[], position: number): number {
   for (let i = position; i >= 0; i--) {
-    const entry = flow[i];
-    if (entry?.kind === "song") return entry.songIndex;
+    const songIndex = flow[i]?.songIndex;
+    if (songIndex !== undefined) return songIndex;
   }
   for (let i = position; i < flow.length; i++) {
-    const entry = flow[i];
-    if (entry?.kind === "song") return entry.songIndex;
+    const songIndex = flow[i]?.songIndex;
+    if (songIndex !== undefined) return songIndex;
   }
   return 0;
 }
@@ -146,6 +176,9 @@ function nearestSongIndex(flow: StageFlowEntry[], position: number): number {
 export default function StageMode({
   units,
   flow,
+  roteiro,
+  entry: entryTab = "cifras",
+  times = NO_TIMES,
   initialIndex,
   initialFontSize,
   initialTransposes,
@@ -164,6 +197,18 @@ export default function StageMode({
   // (nunca liga sozinha).
   const [isScrollEnabled, setIsScrollEnabled] = useState(false);
 
+  // Onde a rolagem automática parou sozinha (fim de uma música ou item): mostra "Toque para continuar".
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
+
+  // Velocidade recém-mudada (por toque, tecla ou botão), mostrada por um instante. Objeto novo a cada
+  // mudança para o tempo recomeçar mesmo quando o valor é o mesmo (limite da escala).
+  const [speedNotice, setSpeedNotice] = useState<{ speed: number } | null>(null);
+  useEffect(() => {
+    if (!speedNotice) return;
+    const timer = setTimeout(() => setSpeedNotice(null), SPEED_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [speedNotice]);
+
   // Tom é só da sessão, elevado pelo ServiceView para sobreviver à troca
   // entre o modo normal e o Modo Palco; fonte e velocidade vêm do aparelho.
   // Sempre do tamanho das músicas: se o ServiceView mandar menos tons (ex.:
@@ -173,12 +218,23 @@ export default function StageMode({
     FONT_SIZE_KEY,
     Math.min(FONT_MAX, Math.max(FONT_MIN, initialFontSize))
   );
-  const [showRoteiro, setShowRoteiro] = useLocalStorageState(SHOW_ROTEIRO_KEY, false);
+  const hasSongs = units.length > 0;
+  const [view, setView] = useState<StageView>(() => {
+    if (!hasSongs || entryTab === "roteiro") return "roteiro";
+    return readStorage(SHOW_ROTEIRO_KEY, false) ? "tudo" : "cifras";
+  });
+  const isRoteiro = view === "roteiro";
+  function changeView(next: StageView) {
+    if (next !== "roteiro") writeStorage(SHOW_ROTEIRO_KEY, next === "tudo");
+    setView(next);
+  }
+  const [roteiroFontSize, setRoteiroFontSize] = useLocalStorageState(ROTEIRO_FONT_SIZE_KEY, ROTEIRO_FONT_SIZE_DEFAULT);
   const [layoutMode, setLayoutMode] = useLocalStorageState<StageLayoutMode>(LAYOUT_KEY, "scroll");
   const [storedMode, setMode] = useLocalStorageState<Mode>(MODE_KEY, "chords");
   // Valor salvo que não é um modo conhecido (edição manual, versão antiga) volta ao padrão.
   const mode: Mode = STAGE_MODES.includes(storedMode) ? storedMode : "chords";
-  const isOverview = layoutMode === "overview";
+  // A visão geral é da cifra: no roteiro vale sempre a rolagem.
+  const isOverview = !isRoteiro && layoutMode === "overview";
   const [scrollSpeeds, setScrollSpeeds] = useState(() =>
     units.map((unit) => readStorage(scrollSpeedKey(unit), DEFAULT_SCROLL_SPEED_MULTIPLIER))
   );
@@ -187,9 +243,14 @@ export default function StageMode({
   );
   const [overviewFit, setOverviewFit] = useState<OverviewFit | null>(null);
 
-  // Fluxo visível: com o roteiro desligado, só as músicas (comportamento de sempre).
+  // Fluxo visível: só as músicas ("Cifras"), músicas e itens ("Tudo") ou todos os itens ("Roteiro").
   const fullFlow: StageFlowEntry[] = flow ?? units.map((_, songIndex) => ({ kind: "song", songIndex }));
-  const visibleFlow = showRoteiro ? fullFlow : fullFlow.filter((entry) => entry.kind === "song");
+  const roteiroFlow: StageFlowEntry[] = (roteiro ?? []).map((item) => ({ kind: "item", ...item }));
+  const visibleFlow = isRoteiro
+    ? roteiroFlow
+    : view === "tudo"
+      ? fullFlow
+      : fullFlow.filter((entry) => entry.kind === "song");
   const flowRef = useRef(visibleFlow);
   flowRef.current = visibleFlow;
 
@@ -215,24 +276,18 @@ export default function StageMode({
     setScreenIndex((index) => Math.min(screens.length - 1, Math.max(0, Math.min(index, screens.length - 1) + delta)));
   }
 
-  // Alturas do cabeçalho e do rodapé: medidas, porque no tablet/desktop (e na visão geral) o cabeçalho é uma linha só.
+  // Altura do cabeçalho: medida, porque no desktop ele é uma linha só.
   const [topBarHeight, setTopBarHeight] = useState(TOP_BAR_HEIGHT_PX);
   const topBarHeightRef = useRef(topBarHeight);
   topBarHeightRef.current = topBarHeight;
-  const [footerHeight, setFooterHeight] = useState(FOOTER_HEIGHT_PX);
   useEffect(() => {
     const top = document.getElementById(TOP_BAR_ID);
-    const footer = document.getElementById(FOOTER_ID);
-    if (!top || !footer) return;
-    const update = () => {
-      setTopBarHeight(top.offsetHeight);
-      setFooterHeight(footer.offsetHeight);
-    };
+    if (!top) return;
+    const update = () => setTopBarHeight(top.offsetHeight);
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(top);
-    observer.observe(footer);
     return () => observer.disconnect();
   }, []);
 
@@ -246,13 +301,28 @@ export default function StageMode({
     if (!container) return;
     const position = flowRef.current.findIndex((entry) => entry.kind === "song" && entry.songIndex === songIndex);
     container.scrollTop = getStarts()[position] ?? 0;
+    setStoppedAt(null);
     setCurrentIndex(songIndex);
     setCurrentItem(null);
+    setActiveBlock(0);
+  }
+
+  // Bloco que o mapa destaca: o que está um pouco abaixo do cabeçalho; no fim do conteúdo, o último.
+  const [activeBlock, setActiveBlock] = useState(0);
+  const arrangementRefs = useRef<(ArrangementViewHandle | null)[]>([]);
+  function updateActiveBlock(container: HTMLDivElement, position: number, songIndex: number) {
+    const view = arrangementRefs.current[songIndex];
+    if (!view) return;
+    const top = topBarHeightRef.current;
+    const atEnd = container.scrollTop >= container.scrollHeight - container.clientHeight - 1;
+    const movedIntoSong = container.scrollTop > (getStarts()[position] ?? 0) + 1;
+    const line = container.getBoundingClientRect().top + top + (container.clientHeight - top) * ACTIVE_BLOCK_LINE;
+    setActiveBlock(view.unitAt(atEnd && movedIntoSong ? Number.POSITIVE_INFINITY : line));
   }
 
   const onAutoScrollChangeRef = useRef(onAutoScrollChange);
   onAutoScrollChangeRef.current = onAutoScrollChange;
-  const isAutoScrolling = isScrollEnabled && !isOverview;
+  const isAutoScrolling = isScrollEnabled && !isOverview && !isRoteiro;
   useEffect(() => {
     onAutoScrollChangeRef.current?.(isAutoScrolling);
     return () => onAutoScrollChangeRef.current?.(false);
@@ -260,14 +330,67 @@ export default function StageMode({
 
   useAutoScroll({
     containerRef: contentRef,
-    isEnabled: isScrollEnabled && !isOverview,
-    speedPxPerSecond: multiplierToPxPerSecond(scrollSpeeds[activeIndex]),
+    isEnabled: isAutoScrolling,
+    speedPxPerSecond: multiplierToPxPerSecond(scrollSpeeds[activeIndex] ?? DEFAULT_SCROLL_SPEED_MULTIPLIER),
     // Para no início da próxima música ou, com o roteiro ligado, do próximo
     // item: entre músicas costuma haver fala, oração ou transição, e o item
     // precisa ser lido sem a rolagem passando por cima.
     getStopPosition: (scrollTop) => nextStopPosition(getStarts(), scrollTop, Number.POSITIVE_INFINITY),
-    onReachEnd: () => setIsScrollEnabled(false),
+    onReachEnd: () => {
+      setIsScrollEnabled(false);
+      const el = contentRef.current;
+      // No fim do conteúdo não há o que continuar.
+      if (el && el.scrollTop < el.scrollHeight - el.clientHeight - 1) setStoppedAt(el.scrollTop);
+    },
   });
+
+  // Toque na cifra à espera de um possível segundo toque.
+  const pendingTap = useRef<{ time: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  function cancelPendingTap() {
+    if (pendingTap.current) clearTimeout(pendingTap.current.timer);
+    pendingTap.current = null;
+  }
+  useEffect(() => cancelPendingTap, [layoutMode, view]);
+
+  function setPlayback(enabled: boolean) {
+    cancelPendingTap();
+    setStoppedAt(null);
+    setIsScrollEnabled(enabled);
+  }
+  function togglePlayback() {
+    setPlayback(!isScrollEnabled);
+  }
+
+  // Toques na cifra: um liga e pausa; dois na metade direita aceleram e, na esquerda, reduzem. O
+  // toque simples só vale depois do tempo do segundo, para os dois toques não pausarem a rolagem no
+  // meio do caminho. Botões (minimizar bloco, etc.) ficam com a própria ação, e o toque que só fecha
+  // as Configurações não conta.
+  const wasPopoverOpen = useRef(false);
+  function onContentClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (wasPopoverOpen.current) return;
+    if ((event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="button"]')) return;
+    // No roteiro não há rolagem automática: o toque mostra ou esconde as configurações.
+    if (isRoteiro) {
+      if (controls.hidden) controls.show();
+      else controls.hide();
+      return;
+    }
+    const { clientX: x, clientY: y, timeStamp: time } = event;
+    const previous = pendingTap.current;
+    cancelPendingTap();
+    if (
+      previous &&
+      time - previous.time <= DOUBLE_TAP_MS &&
+      Math.hypot(x - previous.x, y - previous.y) <= DOUBLE_TAP_DISTANCE_PX
+    ) {
+      const { left, width } = event.currentTarget.getBoundingClientRect();
+      changeCurrentScrollSpeed(x >= left + width / 2 ? 1 : -1);
+      return;
+    }
+    // O que o toque pede é decidido agora: se a rolagem parar sozinha durante a espera, não religa.
+    const next = !isScrollEnabled;
+    pendingTap.current = { time, x, y, timer: setTimeout(() => setPlayback(next), DOUBLE_TAP_MS) };
+  }
 
   // Tela sempre ligada; se o aparelho não suporta, só avisa (discreto).
   const { isUnavailable: isWakeLockUnavailable } = useWakeLock();
@@ -313,17 +436,32 @@ export default function StageMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Ligar/desligar o roteiro muda o conteúdo: volta pra música atual.
-  const isFirstRoteiroRender = useRef(true);
+  // Trocar o que se mostra muda o conteúdo: volta pra música atual.
+  const previousView = useRef(view);
   useLayoutEffect(() => {
-    if (isFirstRoteiroRender.current) {
-      isFirstRoteiroRender.current = false;
-      return;
+    if (previousView.current === view) return;
+    previousView.current = view;
+    setIsScrollEnabled(false);
+    setStoppedAt(null);
+    if (isOverview) setScreenIndex(screenOfSong(screens, currentIndexRef.current));
+    else if (view !== "roteiro") scrollToSong(currentIndexRef.current);
+    else if (contentRef.current) {
+      const position = flowRef.current.findIndex((entry) => entry.songIndex === currentIndexRef.current);
+      contentRef.current.scrollTop = getStarts()[position] ?? 0;
+      const entry = flowRef.current[position];
+      setCurrentItem(entry?.kind === "item" ? entry.unit : null);
     }
-    if (isOverview) setScreenIndex(screenOfSong(screens, activeIndexRef.current));
-    else scrollToSong(currentIndexRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showRoteiro]);
+  }, [view]);
+
+  const scrollBeforeOverview = useRef<{ songIndex: number; scrollTop: number } | null>(null);
+  function changeLayout(next: StageLayoutMode) {
+    // Antes de a rolagem sair da tela.
+    if (next === "overview" && contentRef.current) {
+      scrollBeforeOverview.current = { songIndex: currentIndexRef.current, scrollTop: contentRef.current.scrollTop };
+    }
+    setLayoutMode(next);
+  }
 
   // Trocar de layout mantém a música: rolagem → visão geral abre na tela dela; visão geral → rolagem rola até ela.
   const previousLayout = useRef(layoutMode);
@@ -331,8 +469,16 @@ export default function StageMode({
     if (previousLayout.current === layoutMode) return;
     previousLayout.current = layoutMode;
     setIsScrollEnabled(false);
+    setStoppedAt(null);
     if (layoutMode === "overview") setScreenIndex(screenOfSong(screens, currentIndexRef.current));
-    else scrollToSong(overviewSongRef.current);
+    else {
+      scrollToSong(overviewSongRef.current);
+      // Na mesma música de onde saiu, volta também ao ponto em que estava.
+      const saved = scrollBeforeOverview.current;
+      if (saved && saved.songIndex === overviewSongRef.current && contentRef.current) {
+        contentRef.current.scrollTop = saved.scrollTop;
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutMode]);
 
@@ -350,6 +496,7 @@ export default function StageMode({
       if (entry.kind === "song") {
         setCurrentIndex(entry.songIndex);
         setCurrentItem(null);
+        updateActiveBlock(container, position, entry.songIndex);
       } else {
         setCurrentIndex(nearestSongIndex(current, position));
         setCurrentItem(entry.unit);
@@ -358,20 +505,32 @@ export default function StageMode({
     container.addEventListener("scroll", onScroll, { passive: true });
     return () => container.removeEventListener("scroll", onScroll);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layoutMode]);
+  }, [isOverview]);
 
-  // Teclado e pedal: ↑↓ trocam de música (de tela, na visão geral), ←→ mudam a velocidade da rolagem
-  // (na visão geral trocam de tela). Ver useStageKeyboard.
+  // Teclado e pedal: trocam de música (de tela, na visão geral); + e − mudam a velocidade; Espaço e
+  // Enter ligam e pausam. Ver useStageKeyboard.
   useStageKeyboard({
-    layout: isOverview ? "overview" : "scroll",
+    // No roteiro, como na visão geral, não há velocidade nem play.
+    layout: isOverview || isRoteiro ? "overview" : "scroll",
     onSong: (delta) => {
-      if (isOverview) goScreen(delta);
+      const page = contentRef.current;
+      if (isRoteiro) page?.scrollBy?.({ top: delta * page.clientHeight * ROTEIRO_PAGE, behavior: "smooth" });
+      else if (isOverview) goScreen(delta);
       else {
-        const target = activeIndexRef.current + delta;
+        let target = activeIndexRef.current + delta;
+        // Com um item do roteiro no topo, vale a música que vem depois (ou antes) dele na ordem.
+        const container = contentRef.current;
+        if (currentItem && container) {
+          const position = findSongIndex(getStarts(), container.scrollTop);
+          const around = delta > 0 ? flowRef.current.slice(position + 1) : flowRef.current.slice(0, position).reverse();
+          const entry = around.find((item) => item.kind === "song");
+          target = entry?.kind === "song" ? entry.songIndex : -1;
+        }
         if (target >= 0 && target < units.length) scrollToSong(target);
       }
     },
     onSpeed: (direction) => changeCurrentScrollSpeed(direction),
+    onTogglePlayback: togglePlayback,
   });
 
   // Esconde NavBar/ServiceHeader (fora da árvore do ServiceView) via classe
@@ -394,6 +553,7 @@ export default function StageMode({
   function changeCurrentScrollSpeed(direction: 1 | -1) {
     const speed = stepScrollSpeed(scrollSpeeds[activeIndex], direction);
     writeStorage(scrollSpeedKey(units[activeIndex]), speed);
+    setSpeedNotice({ speed });
     setScrollSpeeds((prev) => prev.map((value, i) => (i === activeIndex ? speed : value)));
   }
 
@@ -407,8 +567,10 @@ export default function StageMode({
   const currentArrangement = units[activeIndex]?.arrangement;
 
   // Itens do roteiro na tela: na rolagem, o do topo; na visão geral, os da tela (seguidos ficam juntos).
+  // No roteiro sempre há um item no cabeçalho, inclusive antes da primeira rolagem.
+  const topItem = currentItem ?? (isRoteiro ? (roteiro?.[0]?.unit ?? null) : null);
   const activeItems: ClientServiceUnit[] | null =
-    isOverview ? (screen?.kind === "items" ? screen.units : null) : currentItem ? [currentItem] : null;
+    isOverview ? (screen?.kind === "items" ? screen.units : null) : topItem ? [topItem] : null;
 
   // Cabeçalho: música (posição, título e mapa) ou item(ns) do roteiro (tipo · título
   // e, na segunda linha, responsável · duração — a altura nunca muda).
@@ -416,7 +578,12 @@ export default function StageMode({
   let title = units[activeIndex] ? songDisplayTitle(units[activeIndex]) : "";
   let headerMap: React.ReactNode =
     currentArrangement?.units && currentArrangement.units.length > 0 ? (
-      <SongMap fit units={currentArrangement.units} />
+      <SongMap
+        fit
+        fitLarge
+        units={currentArrangement.units}
+        activeIndex={isOverview ? undefined : activeBlock}
+      />
     ) : null;
   if (activeItems && activeItems.length > 0) {
     indexLabel = null;
@@ -440,12 +607,28 @@ export default function StageMode({
     }
   }
 
+  // Visão geral: os controles de baixo somem sozinhos (a música ganha a tela) e um toque os traz de
+  // volta. Com as Configurações abertas ficam.
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const controls = useAutoHide((isOverview || isRoteiro) && !isConfigOpen);
+  function onOverviewClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (wasPopoverOpen.current) return;
+    if ((event.target as HTMLElement).closest('button, a, [role="button"]')) return;
+    if (controls.hidden) controls.show();
+    else controls.hide();
+  }
+  function rememberPopover() {
+    wasPopoverOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
+  }
+
   return (
     // Visual claro por enquanto — o tratamento escuro fica pra quando o
     // design system tratar dark mode em todas as telas, não só aqui.
+    <RoteiroTimesContext.Provider value={times}>
     <div className="fixed inset-0 h-dvh bg-background flex flex-col">
       {isOverview ? (
         screen && (
+          <div data-testid="stage-overview" onPointerDownCapture={rememberPopover} onClick={onOverviewClick}>
           <StageOverview
             key={screen.kind === "song" ? `song-${screen.songIndex}` : `items-${screen.units.map((u) => u.clientId).join(",")}`}
             screenKey={screen.kind === "song" ? `song-${screen.songIndex}` : `items-${screen.units.map((u) => u.clientId).join(",")}`}
@@ -456,17 +639,25 @@ export default function StageMode({
             settings={screen.kind === "song" ? (overviewSettings[screen.songIndex] ?? DEFAULT_OVERVIEW_SETTINGS) : DEFAULT_OVERVIEW_SETTINGS}
             maxFontSize={fontSize}
             topInset={topBarHeight}
-            bottomInset={footerHeight}
+            bottomInset={0}
             onFit={setOverviewFit}
             onSwipe={goScreen}
           />
+          </div>
         )
       ) : (
         // no-scrollbar: no desktop a barra de rolagem ocupava largura da área dos blocos, mas não
         // do cabeçalho e do rodapé fixos (que vão até a borda da janela) — a margem direita dos
         // blocos ficava maior. Sem a barra visível (a rolagem por roda/toque segue igual), as três
         // margens coincidem.
-        <div ref={contentRef} className="relative flex-1 overflow-y-auto no-scrollbar">
+        <div
+          ref={contentRef}
+          data-testid="stage-content"
+          // Antes de o Radix fechar o popover: o clique que vem depois já não o veria aberto.
+          onPointerDownCapture={rememberPopover}
+          onClick={onContentClick}
+          className="relative flex-1 touch-manipulation select-none overflow-y-auto no-scrollbar"
+        >
           <div className="px-4 sm:px-6 lg:px-8 pb-28" style={{ paddingTop: topBarHeight }}>
             {visibleFlow.map((entry, position) => {
               if (entry.kind === "item") {
@@ -479,7 +670,8 @@ export default function StageMode({
                   >
                     <StageRoteiroItem
                       unit={entry.unit}
-                      fontSize={fontSize}
+                      fontSize={isRoteiro ? roteiroFontSize : fontSize}
+                      reading={isRoteiro}
                       // Vão maior entre uma música e um conjunto de itens (só na rolagem).
                       spaceBefore={visibleFlow[position - 1]?.kind === "song"}
                       spaceAfter={visibleFlow[position + 1]?.kind === "song"}
@@ -506,13 +698,50 @@ export default function StageMode({
                     <div className="h-px flex-1 bg-border" />
                   </div>
                   <SongConfigProvider transpose={transposes[entry.songIndex] ?? 0} columns={1} fontSize={fontSize} mode={mode}>
-                    <ArrangementView arrangement={arrangement} collapsible />
+                    <ArrangementView
+                      ref={(view) => {
+                        arrangementRefs.current[entry.songIndex] = view;
+                      }}
+                      arrangement={arrangement}
+                      collapsible
+                    />
                   </SongConfigProvider>
                 </section>
               );
             })}
           </div>
         </div>
+      )}
+
+      {/* Moldura enquanto a rolagem anda: percebe-se de relance, sem cobrir o texto. */}
+      {isAutoScrolling && (
+        <div
+          data-testid="stage-playing-frame"
+          aria-hidden
+          className="pointer-events-none fixed inset-0 z-[55] border-4 border-secondary"
+        />
+      )}
+
+      <div role="status" className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+        {speedNotice && (
+          <span className="rounded-2xl border border-border bg-background/90 px-6 py-3 font-display text-4xl font-semibold tabular-nums shadow-md backdrop-blur-sm">
+            {formatScrollSpeedMultiplier(speedNotice.speed)}
+          </span>
+        )}
+      </div>
+
+      {!isOverview && !isRoteiro && !isScrollEnabled && stoppedAt !== null && (
+        <Button
+          type="button"
+          variant="floating"
+          size="float-label"
+          onClick={togglePlayback}
+          style={{ bottom: "calc(max(14px, env(safe-area-inset-bottom)) + 60px)" }}
+          className="fixed left-1/2 -translate-x-1/2 z-40"
+        >
+          <Play aria-hidden />
+          Toque para continuar
+        </Button>
       )}
 
       {isWakeLockUnavailable && !isWakeLockNoticeDismissed && (
@@ -534,8 +763,11 @@ export default function StageMode({
           indexLabel={indexLabel}
           title={title}
           map={headerMap}
-          layoutMode={layoutMode}
-          onLayoutModeChange={setLayoutMode}
+          layoutMode={isOverview ? "overview" : "scroll"}
+          onLayoutModeChange={changeLayout}
+          controlsHidden={controls.hidden}
+          onActivity={controls.show}
+          onConfigOpenChange={setIsConfigOpen}
           overview={
             isOverview
               ? {
@@ -557,18 +789,20 @@ export default function StageMode({
           cultoTranspose={units[activeIndex]?.semitoneTranspose ?? 0}
           mode={mode}
           onModeChange={setMode}
-          fontSize={fontSize}
-          onFontSizeChange={setFontSize}
-          showRoteiro={showRoteiro}
-          onShowRoteiroChange={setShowRoteiro}
+          fontSize={isRoteiro ? roteiroFontSize : fontSize}
+          onFontSizeChange={isRoteiro ? setRoteiroFontSize : setFontSize}
+          view={view}
+          onViewChange={changeView}
+          hasSongs={hasSongs}
           isScrollEnabled={isScrollEnabled}
-          scrollSpeedMultiplier={scrollSpeeds[activeIndex]}
-          onTogglePlayback={() => setIsScrollEnabled((enabled) => !enabled)}
+          scrollSpeedMultiplier={scrollSpeeds[activeIndex] ?? DEFAULT_SCROLL_SPEED_MULTIPLIER}
+          onTogglePlayback={togglePlayback}
           onSlower={() => changeCurrentScrollSpeed(-1)}
           onFaster={() => changeCurrentScrollSpeed(1)}
           onExit={() => requestStageModeExit(() => onExit(activeIndex, transposes))}
         />
       </SongConfigProvider>
     </div>
+    </RoteiroTimesContext.Provider>
   );
 }

@@ -19,6 +19,8 @@ type ArrangementViewProps = {
 export type ArrangementViewHandle = {
   /** Rola até o bloco `index` (ordem global dos blocos) e o destaca brevemente. */
   selectUnit: (index: number) => void;
+  /** Último bloco que começa acima de `clientY` (coordenada da janela); 0 antes do primeiro. */
+  unitAt: (clientY: number) => number;
 };
 
 const ArrangementView = forwardRef<ArrangementViewHandle, ArrangementViewProps>(function ArrangementView(
@@ -46,7 +48,15 @@ const ArrangementView = forwardRef<ArrangementViewHandle, ArrangementViewProps>(
     el.classList.add("scroll-target-flash");
   }
 
-  useImperativeHandle(ref, () => ({ selectUnit }), []);
+  function unitAt(clientY: number) {
+    let found = 0;
+    unitRefs.current.forEach((el, index) => {
+      if (el && el.getBoundingClientRect().top <= clientY) found = index;
+    });
+    return found;
+  }
+
+  useImperativeHandle(ref, () => ({ selectUnit, unitAt }), []);
 
   if (!arrangement) {
     return <Skeleton density={density} />;

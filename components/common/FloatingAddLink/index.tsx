@@ -1,5 +1,6 @@
 "use client";
 
+import { floatingBottom } from "@/components/common/floatingBottom";
 import { Button } from "@/components/ui/button";
 import { useMediaBarOpen } from "@/hooks/useMediaBarOpen";
 import { Plus } from "lucide-react";
@@ -27,7 +28,7 @@ export default function FloatingAddLink({
 
   const mobile =
     href && !disabled ? (
-      <Button asChild variant="secondary" size="icon" className="shadow-lg rounded-full sm:hidden">
+      <Button asChild variant="secondary" size="float" className="sm:hidden">
         <Link href={href}>
           <Plus />
         </Link>
@@ -35,8 +36,8 @@ export default function FloatingAddLink({
     ) : (
       <Button
         variant="secondary"
-        size="icon"
-        className="shadow-lg rounded-full sm:hidden"
+        size="float"
+        className="sm:hidden"
         onClick={onClick}
         disabled={disabled}
         title={disabled ? disabledReason : label}
@@ -48,7 +49,7 @@ export default function FloatingAddLink({
 
   const desktop =
     href && !disabled ? (
-      <Button asChild variant="secondary" size="lg" className="shadow-lg hidden sm:flex">
+      <Button asChild variant="secondary" size="float-label" className="hidden sm:flex">
         <Link href={href}>
           <Plus />
           {label}
@@ -57,8 +58,8 @@ export default function FloatingAddLink({
     ) : (
       <Button
         variant="secondary"
-        size="lg"
-        className="shadow-lg hidden sm:flex"
+        size="float-label"
+        className="hidden sm:flex"
         onClick={onClick}
         disabled={disabled}
         title={disabled ? disabledReason : undefined}
@@ -70,9 +71,7 @@ export default function FloatingAddLink({
 
   return (
     <div
-      className={`fixed right-4 sm:right-8 z-50 transition-[bottom] ${
-        mediaBarOpen ? "bottom-44 sm:bottom-28" : "bottom-24 sm:bottom-8"
-      }`}
+      className={`fixed right-4 sm:right-8 z-50 transition-[bottom] ${floatingBottom(mediaBarOpen)}`}
     >
       {mobile}
       {!mobileOnly && desktop}

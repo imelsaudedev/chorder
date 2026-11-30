@@ -9,12 +9,14 @@ import ServiceActionsBar from "@/components/service/ServiceActionsBar";
 import ServiceHeader from "@/components/service/ServiceHeader";
 import ServiceLiturgyView from "@/components/service/ServiceLiturgyView";
 import ServiceView from "@/components/service/ServiceView";
+import StageEntryButton from "@/components/service/StageMode/StageEntryButton";
+import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeHistory";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
 import { ListOrdered, Loader2, Lock, Music } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 
@@ -39,6 +41,28 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
     setView(nextView);
     writeStorage(VIEW_STORAGE_KEY, nextView);
   }
+
+  // Modo Palco pela aba Roteiro: o Palco vive na aba Cifras, então vai até lá sem guardar a troca e
+  // volta ao mesmo ponto na saída.
+  const [roteiroStage, setRoteiroStage] = useState(false);
+  const roteiroScroll = useRef<number | null>(null);
+  function enterRoteiroStage() {
+    roteiroScroll.current = window.scrollY;
+    pushStageModeEntry();
+    setRoteiroStage(true);
+    setView("cifras");
+  }
+  function leaveRoteiroStage() {
+    setRoteiroStage(false);
+    setView("liturgia");
+  }
+  useEffect(() => {
+    if (view !== "liturgia" || roteiroStage || roteiroScroll.current === null) return;
+    const top = roteiroScroll.current;
+    roteiroScroll.current = null;
+    requestAnimationFrame(() => window.scrollTo({ top }));
+  }, [view, roteiroStage]);
+  const hasRoteiro = !!service?.plan?.sections?.some((section) => (section.units ?? []).length > 0);
 
   async function handlePublish() {
     if (!service) return;
@@ -115,13 +139,21 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
 
         <TabsContent value="liturgia" className="mt-0">
           <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
-            <ServiceLiturgyView service={service} />
+            {/* Folga no fim para o botão flutuante não cobrir a última linha. */}
+            <div className={hasRoteiro ? "pb-20" : undefined}>
+              <ServiceLiturgyView service={service} />
+            </div>
+            {hasRoteiro && <StageEntryButton onClick={enterRoteiroStage} />}
           </Main>
         </TabsContent>
 
         <TabsContent value="cifras" className="mt-0">
           <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
-            <ServiceView service={service ?? null} />
+            <ServiceView
+              service={service ?? null}
+              openStageAsRoteiro={roteiroStage}
+              onRoteiroStageExit={leaveRoteiroStage}
+            />
           </Main>
         </TabsContent>
       </Tabs>

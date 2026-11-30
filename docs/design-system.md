@@ -131,8 +131,29 @@ Oração (pink-500), Avisos (orange-500), Sermão (violet-600), **Outro (slate-5
 próprio e comentário só naquela liturgia (`metadata.title` e `metadata.comment`); o comentário aparece abaixo do tom, como os sub-itens.
 
 ### Botões
-`variant`: `default` (preto, `primary`), `secondary` (**ação principal, azul**), `outline`, `soft` (chips e seletores do sistema, fundo `muted/[.22]`), `ghost`, `destructive`, `link`. Alturas: `default` h-9, `sm` h-8, `lg` h-10.
+`variant`: `default` (preto, `primary`), `secondary` (**ação principal, azul**), `outline`, `soft` (chips e seletores do sistema, fundo `muted/[.22]`), `ghost`, `destructive`, `link`. Alturas: `default` h-9, `sm` h-8, `lg` h-10. Flutuantes: variantes `floating` e `floating-subtle`, tamanhos `float`, `float-label`, `float-sm` e `pill` (ver "Botões flutuantes").
 Todo elemento clicável mostra o cursor de mão (regra global em `globals.css`). Botão dentro de `<form>` leva `type="button"`.
+
+### Botões flutuantes (30/11/2026)
+| `size` | Medida | Uso |
+|---|---|---|
+| `float` | círculo de 48px | ação só com ícone (`+` das listas no celular, − e +, configurações) |
+| `float-label` | pílula de 48px com texto | ação com nome ("Modo Palco", "Novo modelo", "Toque para continuar") |
+| `float-sm` | círculo de 44px | voltar ao topo, sempre com `floating-subtle` |
+| `pill` | 112×48 | só o play |
+
+- Em telas baixas (até 500px de altura): `float` e `float-label` com 44px, `pill` com 96×44. A sombra vem no tamanho (`shadow-lg`) ou na variante `floating-subtle` (`shadow-md`); não repetir na tela.
+- Cor: `secondary` para a ação principal; **`floating`** (superfície, borda, realce neutro) para o resto. **`floating-subtle`** é a superfície semitransparente da barra de navegação (`bg-background/80`, `backdrop-blur-lg`, borda `border/50`), para apoio que não deve competir com o conteúdo. Não usar `outline` em flutuante: o realce dele é laranja.
+- **Posição:** embaixo à direita, criar algo novo (`FloatingAddLink`); embaixo no centro, entrar num modo ou controlá-lo; embaixo à esquerda, voltar ao topo (`ScrollToTopButton`, à direita da barra lateral via `--content-left`; no seletor de músicas, no canto da lista). A distância do rodapé vem só de `floatingBottom()` (`components/common/floatingBottom.ts`), que considera a barra de navegação do celular (`bottomNav: false` nas telas sem ela) e a barra de mídia.
+- Não são flutuantes de ação: barra de navegação, barra de mídia, índice de letras e avisos ("A tela pode apagar").
+
+### Modo Palco (30/11/2026)
+- **Posições fixas:** embaixo, canto · lado · centro · lado · canto. Mudar de estado troca o conteúdo ou esconde (`invisible`), nunca move.
+- Parado: troca de layout · play · configurações; em cima, título, mapa e só o ✕. Rolando: `− pausa +`, o ✕ e moldura azul. Visão geral: troca de layout · `‹ n/N ›` · configurações, somem após 3s (só opacidade, `useAutoHide`) e um toque na tela os traz ou esconde.
+- **Mapa no Palco:** `SongMap fit fitLarge` (chips de 32px, letra de 12px), com anel azul no bloco atual (`activeIndex`).
+- Entrada na liturgia: `secondary` `float-label` "Modo Palco", centralizado embaixo, nas abas Roteiro e Cifras.
+- **Vista Roteiro** (leitura no púlpito): cabeçalho só com título e ✕; embaixo, relógio na pílula central (mesmo lugar e tamanho do play) e ⚙ à direita. Fonte de leitura a partir de 21px (F). Título do item 1,15F; texto F com entrelinha 1,5; quem faz 0,85F; tipo 0,75F (até 20px) e horário 0,85F (até 24px); margem interna da caixa até 16px. Cabeçalho 18px, relógio 28px.
+- **Item do roteiro** (`StageRoteiroItem`): caixa `surface-subtle`. Primeira linha só com o que é curto: ícone e tipo (cor do `UNIT_CONFIG`) à esquerda, horário previsto · duração à direita. Depois título, quem faz (cinza, linha própria) e conteúdo.
 
 ### Escolha de pessoas: `PeopleField`
 Dirigente (várias pessoas) na gaveta da liturgia; o pregador, no item Sermão (uma pessoa, `max={1}`). O campo segue o `Input` do sistema (borda `input`, fundo, `shadow-xs`, foco com anel de 3px, erro em `destructive`, texto `text-base md:text-sm`) e tem duas alturas: `size="lg"` (44px, como os campos `h-11` da gaveta) e `default` (36px, como o `Input` padrão). Todos os formulários de dados da liturgia usam `lg`: **"Editar dados" da lista abre a mesma gaveta da edição do roteiro** (`ServicePlanDrawer`, `isNew={false}`), com título, data, hora, dirigente e pregador a 44px (`h-11`) e vão de 20px (`gap-5`) entre os campos. Pessoas escolhidas viram chips com iniciais/foto e botão de remover (pílula `h-8`, a mesma altura dos chips `soft` `sm`, fundo `secondary/10`; avatar de 30px encostado na borda; nome sem conta com borda tracejada; X com área de toque de 44px); o campo busca em `/api/people` (só id, nome e foto) e oferece "Adicionar "nome" (sem conta)" para convidado. A lista de sugestões é **inline**, sem Popover/portal, porque dentro de gaveta (vaul) os portais perdem os eventos. Enter adiciona sem enviar o formulário; Backspace no campo vazio remove o último.

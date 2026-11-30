@@ -41,6 +41,11 @@ type SongMapProps = {
   // como no celular. Sem isto, crescem com a tela (28px no tablet, 32px no desktop), que é o que
   // o cabeçalho do Modo Palco usa.
   fitSmall?: boolean;
+  // Com `fit`: chips de 32px com letra de 12px (encolhem se não couberem). É o do cabeçalho do Modo
+  // Palco, onde o mapa é lido de longe enquanto se toca.
+  fitLarge?: boolean;
+  // Bloco que está sendo visto agora: ganha um anel azul (a cor do tipo continua).
+  activeIndex?: number;
   className?: string;
 };
 
@@ -61,6 +66,8 @@ export default function SongMap({
   compact = false,
   fit = false,
   fitSmall = false,
+  fitLarge = false,
+  activeIndex,
   className,
 }: SongMapProps) {
   const t = useTranslations();
@@ -68,7 +75,9 @@ export default function SongMap({
 
   if (units.length === 0) return null;
 
-  const containerClasses = fit
+  const containerClasses = fit && fitLarge
+    ? "flex flex-nowrap w-full items-center gap-1 p-0.5 no-scrollbar xl:w-auto xl:max-w-full xl:overflow-x-auto xl:overflow-y-hidden"
+    : fit
     ? `flex flex-nowrap w-full items-center gap-0.5 no-scrollbar ${
         fitSmall ? "" : "xl:w-auto xl:max-w-full xl:gap-1 xl:overflow-x-auto xl:overflow-y-hidden"
       }`
@@ -93,6 +102,8 @@ export default function SongMap({
             compact={compact}
             fit={fit}
             fitSmall={fitSmall}
+            fitLarge={fitLarge}
+            active={index === activeIndex}
             onSelect={onSelectUnit}
             onMove={onMoveUnit}
           />
@@ -111,11 +122,13 @@ type ChipProps = {
   compact: boolean;
   fit: boolean;
   fitSmall: boolean;
+  fitLarge: boolean;
+  active: boolean;
   onSelect?: (index: number) => void;
   onMove?: (fromIndex: number, toIndex: number) => void;
 };
 
-function Chip({ index, abbr, fullLabel, ariaLabel, colors, compact, fit, fitSmall, onSelect, onMove }: ChipProps) {
+function Chip({ index, abbr, fullLabel, ariaLabel, colors, compact, fit, fitSmall, fitLarge, active, onSelect, onMove }: ChipProps) {
   const ref = useRef<HTMLElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [closestEdge, setClosestEdge] = useState<Edge | null>(null);
@@ -166,17 +179,20 @@ function Chip({ index, abbr, fullLabel, ariaLabel, colors, compact, fit, fitSmal
   //   isso `shrink min-w-0`), tablet 28px, desktop 32px (tamanho normal, sem encolher).
   // - normal: 32px (compacto 24px), sem encolher, quebrando em linhas.
   const chipClasses = `flex aspect-square items-center justify-center whitespace-nowrap border font-semibold uppercase leading-none ${
-    fit
+    fit && fitLarge
+      ? "min-w-0 w-8 shrink overflow-hidden rounded-md text-xs xl:shrink-0"
+      : fit
       ? `min-w-0 w-6 shrink overflow-hidden rounded-sm text-[9px] ${
           fitSmall ? "" : "md:w-7 md:text-[10px] xl:w-8 xl:shrink-0 xl:rounded-md xl:text-xs"
         }`
       : `shrink-0 tracking-wide ${compact ? "w-6 rounded text-[11px]" : "w-8 rounded-md text-xs"}`
-  } ${colors}`;
+  } ${colors} ${active ? "ring-2 ring-secondary" : ""}`;
+  const current = active ? ("true" as const) : undefined;
 
   const interactive = !!onSelect || reorderable;
   if (!interactive) {
     return (
-      <span title={fullLabel} aria-label={ariaLabel} className={chipClasses}>
+      <span title={fullLabel} aria-label={ariaLabel} aria-current={current} className={chipClasses}>
         {abbr}
       </span>
     );
