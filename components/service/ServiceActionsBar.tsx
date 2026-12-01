@@ -2,46 +2,16 @@
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ClientService } from "@/prisma/models";
-import { Pencil, SlidersHorizontal } from "lucide-react";
-import Link from "next/link";
+import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { usePathname } from "next/navigation";
 import ServiceConfig from "./ServiceHeader/ServiceConfig";
 
 // No celular só o ícone (quadrado); a partir de sm, ícone + rótulo.
 const RESPONSIVE = "max-sm:w-9 max-sm:px-0";
 
-type ServiceActionsBarProps = {
-  service: ClientService;
-  view: "liturgia" | "cifras";
-};
-
-/** Ações contextuais da aba ativa, na linha do toggle Roteiro/Cifras. */
-export default function ServiceActionsBar({ service, view }: ServiceActionsBarProps) {
-  return (
-    <div className="flex items-center gap-2">
-      {view === "liturgia" ? (
-        service.canEdit !== false && <EditPlanButton />
-      ) : (
-        // (o Holyrics saiu daqui: agora é um ícone no topo, ao lado das setinhas — ServiceHeader)
-        <ConfigButton />
-      )}
-    </div>
-  );
-}
-
-function EditPlanButton() {
-  const t = useTranslations("Messages");
-  const pathname = usePathname();
-  return (
-    <Button asChild aria-label={t("editPlan")} className={RESPONSIVE}>
-      <Link href={`${pathname}/edit`}>
-        <Pencil aria-hidden="true" />
-        <span className="hidden sm:inline">{t("editPlan")}</span>
-      </Link>
-    </Button>
-  );
+/** Ações da aba Cifras, na linha do toggle (Editar e Holyrics ficam no cabeçalho). */
+export default function ServiceActionsBar() {
+  return <ConfigButton />;
 }
 
 function ConfigButton() {

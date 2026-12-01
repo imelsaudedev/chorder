@@ -8,7 +8,7 @@ import {
   canViewChurchServices,
 } from "@/lib/permissions";
 import { summarizeServicePlan } from "@/lib/service-list";
-import { summarizeSermons } from "@/lib/sermon-summary";
+import { summarizeSermons, sermonPreachers } from "@/lib/sermon-summary";
 import { scheduleSongEmbeddingSync } from "@/lib/song-embeddings";
 import prisma from "./client";
 import {
@@ -1160,6 +1160,13 @@ export async function retrieveService(
     .filter((unit) => unit.type === "SONG" && unit.arrangement != null)
     .map((unit) => ({ ...unit, order: order++ }));
 
+  // Foto de quem prega: só para quem tem conta (o nome vem do item Sermão).
+  const preachers = sermonPreachers(plan);
+  const preacherIds = preachers.flatMap((p) => (p.userId ? [p.userId] : []));
+  const preacherAccounts = preacherIds.length
+    ? await prisma.user.findMany({ where: { id: { in: preacherIds } }, select: { id: true, image: true } })
+    : [];
+
   const { shares: _shares, shareToken, leaders: leaderRows, ...serviceFields } = service;
   return {
     ...serviceFields,
@@ -1170,6 +1177,10 @@ export async function retrieveService(
         ? [{ userId: null, name: service.worshipLeader.trim() }]
         : [],
     leaderPeople: leaderRows.map((l) => ({ userId: l.userId, name: l.name, image: l.user?.image ?? null })),
+    preacherPeople: preachers.map((p) => ({
+      ...p,
+      image: preacherAccounts.find((account) => account.id === p.userId)?.image ?? null,
+    })),
     shareToken: canManageShareLink ? shareToken : null,
     isOwner,
     canEdit,

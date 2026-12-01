@@ -1,4 +1,5 @@
-import { requireAdmin, requireSongEditor } from "@/lib/auth-guard";
+import { requireAdmin, requirePermission, requireSongEditor } from "@/lib/auth-guard";
+import { canEditSongs, canUseHolyrics } from "@/lib/permissions";
 import { archiveSong, restoreSong, retrieveSong, updateSongInfo } from "@/prisma/data";
 import { NextRequest } from "next/server";
 
@@ -42,7 +43,11 @@ export async function PATCH(
     return Response.json({ success: true });
   }
 
-  const guard = await requireSongEditor();
+  // Vincular ou desvincular do Holyrics, sozinho, também é da equipe de Mídia.
+  const onlyHolyricsLink = Object.keys(body).join() === "holyricsId";
+  const guard = onlyHolyricsLink
+    ? await requirePermission((roles) => canEditSongs(roles) || canUseHolyrics(roles))
+    : await requireSongEditor();
   if (!guard.ok) return guard.response;
 
   if (body.title !== undefined || "artist" in body || Array.isArray(body.tagIds) || "holyricsId" in body) {

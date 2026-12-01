@@ -7,16 +7,15 @@ import { ClientService } from "@/prisma/models";
 import { CheckCircle2, Circle, Loader2, Radio, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { headerActionClass } from "./headerAction";
 
 type Connection = "checking" | "ok" | { error: string };
 
 type Props = {
   service: ClientService;
-  /** Só o ícone, no estilo das setinhas do topo (ghost, quadrado). Sem isso: botão com rótulo. */
-  iconOnly?: boolean;
 };
 
-export default function HolyricsSetlistButton({ service, iconOnly = false }: Props) {
+export default function HolyricsSetlistButton({ service }: Props) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [sendError, setSendError] = useState("");
@@ -80,25 +79,29 @@ export default function HolyricsSetlistButton({ service, iconOnly = false }: Pro
   }
 
   const triggerIcon = sending
-    ? <Loader2 size={18} className="animate-spin" />
+    ? <Loader2 className="animate-spin" />
     : sent
-      ? <CheckCircle2 size={18} className="text-success" />
-      : <Radio size={18} className={!allLinked ? "text-warning" : ""} />;
+      ? <CheckCircle2 className="text-success" />
+      : <Radio />;
 
   return (
     <Popover onOpenChange={(open) => { setSent(false); setSendError(""); if (open) checkConnection(); }}>
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={iconOnly ? "ghost" : "outline"}
-          size={iconOnly ? "icon" : undefined}
+          variant="ghost"
           disabled={sending}
-          aria-label="Holyrics"
+          aria-label={allLinked ? "Holyrics" : "Holyrics: há música sem vínculo"}
           title="Holyrics"
-          className={iconOnly ? undefined : "max-sm:w-9 max-sm:px-0"}
+          className={headerActionClass}
         >
-          {triggerIcon}
-          {!iconOnly && <span className="hidden sm:inline">Holyrics</span>}
+          <span className="relative inline-flex">
+            {triggerIcon}
+            {!allLinked && (
+              <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-warning" aria-hidden="true" />
+            )}
+          </span>
+          <span className="hidden sm:inline">Holyrics</span>
         </Button>
       </PopoverTrigger>
 

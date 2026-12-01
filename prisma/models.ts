@@ -179,6 +179,8 @@ export type ClientService = Omit<
   leaders?: ServiceLeaderEntry[];
   /** Os mesmos dirigentes, com a foto da conta, só para exibir (não vai no salvamento). */
   leaderPeople?: { userId: string | null; name: string; image: string | null }[];
+  /** Quem prega (itens Sermão), com a foto da conta, só para exibir. */
+  preacherPeople?: { userId: string | null; name: string; image: string | null }[];
   // Presente em cultos já salvos — o client manda de volta o valor que carregou
   // pra detectar se alguém mais salvou o mesmo culto nesse meio tempo (ver
   // syncPlanArrangements/createOrUpdateService em prisma/data.ts).

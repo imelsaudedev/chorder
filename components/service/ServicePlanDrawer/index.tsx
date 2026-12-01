@@ -1,8 +1,10 @@
 "use client";
 
 import { useFetchServicesList, useFetchTemplates } from "@/app/api/api-client";
+import ConfirmDeleteAlert from "@/components/common/ConfirmDeleteAlert";
 import DatePicker from "@/components/common/DatePicker";
 import ResponsiveModal from "@/components/common/ResponsiveModal";
+import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DrawerFooter } from "@/components/ui/drawer";
 import {
@@ -28,7 +30,7 @@ import { ClientServiceSection, ClientServiceTemplate } from "@/prisma/models";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Check, Clock, Loader2 } from "lucide-react";
+import { Check, Clock, Loader2, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
@@ -71,6 +73,9 @@ type ServicePlanDrawerProps = {
   };
   loading?: boolean;
   onSave: (config: ServicePlanConfig) => void | false;
+  /** Só na edição de uma liturgia salva, para quem pode apagar. */
+  onDelete?: () => void;
+  deleting?: boolean;
 };
 
 function timeFromDate(date: Date): string {
@@ -96,6 +101,8 @@ export default function ServicePlanDrawer({
   defaultValues,
   loading = false,
   onSave,
+  onDelete,
+  deleting = false,
 }: ServicePlanDrawerProps) {
   const t = useTranslations();
   const profile = serviceProfile(isPersonal ? "PERSONAL" : "CHURCH");
@@ -238,6 +245,28 @@ export default function ServicePlanDrawer({
                 submitLabel
               )}
             </Button>
+            {!isNew && onDelete && (
+              <div className="mt-1 border-t border-border pt-3">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-11 w-full text-danger-text hover:bg-danger-subtle hover:text-danger-text"
+                      disabled={deleting}
+                    >
+                      {deleting ? <Loader2 className="animate-spin" /> : <Trash2 aria-hidden="true" />}
+                      {t("Messages.deleteService")}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <ConfirmDeleteAlert
+                    alertTitle={t("ServiceForm.confirmDeleteTitle")}
+                    alertDescription={t("ServiceForm.confirmDelete")}
+                    onDelete={onDelete}
+                  />
+                </AlertDialog>
+              </div>
+            )}
           </DrawerFooter>
         </form>
       </Form>

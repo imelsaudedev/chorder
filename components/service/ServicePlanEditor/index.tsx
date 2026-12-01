@@ -1,6 +1,6 @@
 "use client";
 
-import { ServiceSaveError } from "@/app/api/api-client";
+import { ServiceSaveError, useDeleteService } from "@/app/api/api-client";
 import ConfirmDiscardDialog from "@/components/common/ConfirmDiscardDialog";
 import FormFooter from "@/components/common/FormFooter";
 import ServicePlanDrawer, { ServicePlanConfig } from "@/components/service/ServicePlanDrawer";
@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { useSWRConfig } from "swr";
 import { DrawerState, findUnitByClientId, usePlanEditor } from "./hooks/usePlanEditor";
 import DraftRecoveryDialog from "./DraftRecoveryDialog";
 import { usePlanDraft } from "./hooks/usePlanDraft";
@@ -25,8 +26,10 @@ import { UnitFormHandle } from "./ServiceItemForms";
 import ServicePlanHeader from "./ServicePlanHeader";
 import ServiceTimeline from "./ServiceTimeline";
 
-// Rolagem mínima restante (px) para o cabeçalho poder encolher sem oscilar.
-const COMPACT_HEADER_MIN_OVERFLOW = 110;
+// Altura do cabeçalho encolhido e folga (px). A lista só faz o cabeçalho encolher se sobrar mais
+// rolagem do que a altura que ele libera; senão ele voltaria a abrir e ficaria piscando.
+const COMPACT_HEADER_HEIGHT = 56;
+const COMPACT_HEADER_SLACK = 24;
 
 type ServicePlanEditorProps = {
   service: ClientService;
@@ -41,6 +44,19 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
 
   const editor = usePlanEditor(service);
   const draft = usePlanDraft(service, editor.service, editor.isDirty);
+  const { mutate } = useSWRConfig();
+  const { deleteService, isMutating: isDeleting } = useDeleteService(service.id ?? 0);
+
+  async function handleDelete() {
+    try {
+      await deleteService();
+      draft.clear();
+      await mutate("/api/services?view=list");
+      router.replace("/services");
+    } catch {
+      toast.error("Não foi possível apagar a liturgia.", { description: "Tente novamente em instantes." });
+    }
+  }
   const [metaDrawerOpen, setMetaDrawerOpen] = useState(false);
   // Filtros por tag do seletor de músicas: duram enquanto o editor está aberto,
   // para adicionar várias músicas seguidas do mesmo tipo sem refazer o filtro.
@@ -70,13 +86,14 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
   // só volta perto do topo) evita pisca-pisca no limite, e só encolhe se ainda
   // sobrar rolagem depois de a lista ganhar a altura que o cabeçalho libera.
   const [compactHeader, setCompactHeader] = useState(false);
+  const headerRef = useRef<HTMLDivElement>(null);
   function handleScroll(e: React.UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
     const top = el.scrollTop;
     const overflow = el.scrollHeight - el.clientHeight;
-    setCompactHeader((compact) =>
-      compact ? top > 8 : top > 40 && overflow > COMPACT_HEADER_MIN_OVERFLOW
-    );
+    // Medida aberto; com o cabeçalho já encolhido este valor não é usado.
+    const released = (headerRef.current?.offsetHeight ?? 0) - COMPACT_HEADER_HEIGHT;
+    setCompactHeader((compact) => (compact ? top > 8 : top > 40 && overflow > released + COMPACT_HEADER_SLACK));
   }
 
   const pendingUnits = listPendingUnits(sections);
@@ -161,18 +178,20 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
     <ServiceProfileProvider value={profile}>
     <div className="flex flex-col h-dvh">
       {/* Header — read-only, click to edit */}
-      <ServicePlanHeader
-        service={editor.service}
-        onEdit={() => setMetaDrawerOpen(true)}
-        compact={compactHeader}
-      />
+      <div ref={headerRef} className="shrink-0">
+        <ServicePlanHeader
+          service={editor.service}
+          onEdit={() => setMetaDrawerOpen(true)}
+          compact={compactHeader}
+        />
+      </div>
 
       {/* Timeline (rola) + painel de edição ao lado, quando visível. O painel fica
           fora da área que rola: a altura dele é a da própria faixa entre o
           cabeçalho e o rodapé, então nunca passa por baixo do rodapé. */}
       <div className="flex min-h-0 flex-1">
         <div
-          className="min-w-0 flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8"
+          className="min-w-0 flex-1 overflow-y-auto px-page"
           onScroll={handleScroll}
         >
           <ServiceTimeline
@@ -191,7 +210,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
         </div>
 
         {showDockedPanel && (
-          <aside className="flex shrink-0 py-4 pr-4 sm:pr-6 lg:pr-8">
+          <aside className="flex shrink-0 py-4 pr-[var(--page-x)]">
             {editor.drawer.type === "add-song" && (
               <SongFlow
                 key={`add-${editor.drawer.sectionIndex}-${editor.drawer.index ?? "fim"}`}
@@ -235,6 +254,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
       </div>
 
       <FormFooter
+        className="px-page sm:px-page lg:px-page"
         disabled={
           !hasSections ||
           (isNewOrDraft && canPublishDraft
@@ -356,6 +376,8 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
           date: new Date(editor.service.date),
         }}
         onSave={handleMetaSave}
+        onDelete={service.id && service.canDelete !== false ? handleDelete : undefined}
+        deleting={isDeleting}
       />
     </div>
     </ServiceProfileProvider>

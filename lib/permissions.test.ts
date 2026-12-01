@@ -5,6 +5,7 @@ import {
   canEditChurchServices,
   canEditSongs,
   canSeeUsageStats,
+  canUseHolyrics,
   canManageChurchServices,
   canViewChurchServices,
   hasRole,
@@ -69,5 +70,13 @@ describe("lib/permissions", () => {
     expect(canSeeUsageStats(mediaUser)).toBe(true);
     expect(canSeeUsageStats(worshipUser)).toBe(true);
     expect(canSeeUsageStats(adminUser)).toBe(true);
+  });
+
+  it("Holyrics é de Mídia e Admin", () => {
+    expect(canUseHolyrics(mediaUser)).toBe(true);
+    expect(canUseHolyrics(adminUser)).toBe(true);
+    expect(canUseHolyrics(worshipUser)).toBe(false);
+    expect(canUseHolyrics(regularUser)).toBe(false);
+    expect(canUseHolyrics(unauthenticated)).toBe(false);
   });
 });

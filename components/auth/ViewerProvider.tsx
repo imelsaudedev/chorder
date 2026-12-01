@@ -4,6 +4,7 @@ import {
   canAccessAdmin,
   canEditSongs,
   canSeeUsageStats,
+  canUseHolyrics,
   canViewChurchServices,
 } from "@/lib/permissions";
 import type { UserRole } from "@prisma/client";
@@ -23,6 +24,8 @@ export type Viewer = {
   canEditSongs: boolean;
   /** Abre os cultos da igreja sem link (Mídia, Louvor, Admin). */
   canViewChurchServices: boolean;
+  /** Envia a setlist e vincula músicas ao Holyrics. */
+  canUseHolyrics: boolean;
   /** Vê o uso das músicas em liturgias. */
   canSeeUsageStats: boolean;
 };
@@ -35,6 +38,7 @@ export function buildViewer(authenticated: boolean, roles: readonly UserRole[] |
     isAdmin: canAccessAdmin(safeRoles),
     canEditSongs: canEditSongs(safeRoles),
     canViewChurchServices: canViewChurchServices(safeRoles),
+    canUseHolyrics: canUseHolyrics(safeRoles),
     canSeeUsageStats: canSeeUsageStats(safeRoles),
   };
 }

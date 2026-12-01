@@ -178,6 +178,23 @@ export default function DesignSystemPage() {
               </div>
 
               <div>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Estados: fundo suave, borda e texto (faixas e selos)</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { uso: "aviso (rascunho)", cls: "bg-warning-subtle border-warning-border text-warning-text", token: "warning" },
+                    { uso: "erro", cls: "bg-danger-subtle border-danger-border text-danger-text", token: "danger" },
+                    { uso: "sucesso", cls: "bg-success-subtle border-success-border text-success-text", token: "success" },
+                    { uso: "informação", cls: "bg-info-subtle border-info-border text-info-text", token: "info" },
+                  ].map((s) => (
+                    <div key={s.token} className={`rounded-lg border px-3 py-2 text-sm font-medium ${s.cls}`}>
+                      {s.uso}
+                      <code className="block text-[11px] font-normal">{s.token}-subtle · -border · -text</code>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Azul da marca — transparências usadas no app</p>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                   {[
@@ -315,6 +332,23 @@ export default function DesignSystemPage() {
           {/* ── Layout e listas ─────────────────────────────────────── */}
           <Section id="layout" title="Layout e listas">
             <div className="flex flex-col gap-8">
+
+              <div>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Cabeçalho da liturgia (consulta e edição)</p>
+                <ol className="flex flex-col gap-1 text-sm text-zinc-600">
+                  <li><b>Voltar e ações</b> (36px) · no celular só ícones; do tablet em diante, com rótulo</li>
+                  <li className="text-zinc-400">↓ 6 / 8</li>
+                  <li><b>Título</b> inteiro · <code>heading-xl</code> 28 / 32 / 40</li>
+                  <li className="text-zinc-400">↓ 12</li>
+                  <li><b>Data e nomes</b> · 14 / 16, marca de 20px; no celular uma por linha (4), do tablet em diante numa linha se couber (16)</li>
+                  <li className="text-zinc-400">↓ 16 / 24 · <code>--space-title-bottom</code></li>
+                  <li><b>Rascunho</b> em uma linha, quando houver · depois as abas</li>
+                  <li className="text-zinc-400">↓ 24 até a primeira seção</li>
+                </ol>
+                <p className="mt-3 text-xs text-zinc-500">
+                  Na edição o fundo é <code>bg-muted/30</code>; ao rolar, encolhe para uma linha de 56px. Apagar fica em &quot;Editar dados&quot;.
+                </p>
+              </div>
 
               <div>
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Ritmo vertical de uma tela de lista</p>

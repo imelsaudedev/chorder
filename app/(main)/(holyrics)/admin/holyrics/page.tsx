@@ -1,10 +1,19 @@
 export const dynamic = "force-dynamic";
 
+import AccessDeniedView from "@/components/auth/AccessDeniedView";
 import Main from "@/components/common/Main";
+import { getLiveUserAuth } from "@/lib/auth-guard";
+import { canUseHolyrics } from "@/lib/permissions";
 import prisma from "@/prisma/client";
 import HolyricsAdminClient from "./HolyricsAdminClient";
 
+// Fica fora do grupo `admin/` (que é só de Admin) porque a equipe de Mídia também usa.
 export default async function AdminHolyricsPage() {
+  const live = await getLiveUserAuth();
+  if (!live.authenticated || !canUseHolyrics(live.roles)) {
+    return <AccessDeniedView />;
+  }
+
   const songs = await prisma.song.findMany({
       where: { isDeleted: false },
       orderBy: { title: "asc" },
