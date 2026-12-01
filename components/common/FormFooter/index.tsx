@@ -1,8 +1,10 @@
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 type FormFooterProps = {
+  className?: string;
   disabled?: boolean;
   loading?: boolean;
   label?: string;
@@ -15,6 +17,7 @@ type FormFooterProps = {
 };
 
 export default function FormFooter({
+  className,
   disabled = false,
   loading = false,
   label,
@@ -26,7 +29,7 @@ export default function FormFooter({
   const t = useTranslations("Messages");
 
   return (
-    <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-3 bg-background shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+    <div className={cn("shrink-0 px-4 sm:px-6 lg:px-8 py-3 bg-background shadow-[0_-2px_8px_rgba(0,0,0,0.06)]", className)}>
       {status && (
         <div role="status" aria-live="polite" className="mb-2 text-xs text-muted-foreground sm:mb-0 sm:float-left sm:mt-2.5">
           {status}

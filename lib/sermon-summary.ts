@@ -1,6 +1,8 @@
 import { joinLeaderNames } from "@/lib/service-leaders";
 import type { ServicePlan } from "@/prisma/models";
 
+export type Preacher = { userId: string | null; name: string };
+
 /**
  * Pregador, tema e texto de uma liturgia. Não são da liturgia: vivem no item Sermão do roteiro
  * (`metadata.preacher`, `label` = tema, `metadata.reference`). Culto sem item Sermão (só canções)
@@ -17,19 +19,29 @@ export type SermonSummary = {
 
 const clean = (value: string | null | undefined) => value?.trim() || null;
 
-export function summarizeSermons(plan: ServicePlan | null | undefined): SermonSummary {
-  const sermons = [...(plan?.sections ?? [])]
+function sermonUnits(plan: ServicePlan | null | undefined) {
+  return [...(plan?.sections ?? [])]
     .sort((a, b) => a.order - b.order)
     .flatMap((section) => [...section.units].sort((a, b) => a.order - b.order))
     .filter((unit) => unit.type === "SERMAO");
+}
 
-  const preachers: string[] = [];
-  for (const unit of sermons) {
-    const name = clean((unit.metadata as { preacher?: string | null } | null)?.preacher);
-    if (name && !preachers.some((p) => p.localeCompare(name, "pt-BR", { sensitivity: "base" }) === 0)) {
-      preachers.push(name);
+/** Quem prega, na ordem do roteiro e sem repetir; `userId` quando o nome tem conta. */
+export function sermonPreachers(plan: ServicePlan | null | undefined): Preacher[] {
+  const preachers: Preacher[] = [];
+  for (const unit of sermonUnits(plan)) {
+    const metadata = unit.metadata as { preacher?: string | null; preacherId?: string | null } | null;
+    const name = clean(metadata?.preacher);
+    if (name && !preachers.some((p) => p.name.localeCompare(name, "pt-BR", { sensitivity: "base" }) === 0)) {
+      preachers.push({ userId: metadata?.preacherId ?? null, name });
     }
   }
+  return preachers;
+}
+
+export function summarizeSermons(plan: ServicePlan | null | undefined): SermonSummary {
+  const sermons = sermonUnits(plan);
+  const preachers = sermonPreachers(plan).map((p) => p.name);
 
   const theme = clean(sermons.map((u) => clean(u.label)).find(Boolean));
   const reference = sermons

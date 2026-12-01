@@ -88,18 +88,17 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
 
   return (
     <ServiceConfigProvider>
-      {/* Cabeçalho branco na consulta: sobrepõe o fundo do PageHeader sem alterar o componente compartilhado. */}
-      <div className="stage-mode-hidden [&>div]:bg-background">
+      <div className="stage-mode-hidden">
         <ServiceHeader service={service} />
       </div>
 
       {service?.status === "DRAFT" && (
-        <div className="stage-mode-hidden px-page pb-3">
+        <div className="stage-mode-hidden px-page pb-[var(--space-title-bottom)]">
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-bg px-4 py-2.5 text-sm text-warning-text"
+            className="flex items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-bg py-2 pr-2 pl-3 text-sm font-medium text-warning-text"
           >
-            <span className="inline-flex items-center gap-2 font-medium">
+            <span className="inline-flex min-h-8 min-w-0 items-center gap-2">
               <Lock className="size-4 shrink-0" aria-hidden="true" />
               {t("draftBannerText")}
             </span>
@@ -134,7 +133,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
               Cifras
             </TabsTrigger>
           </TabsList>
-          {service && <ServiceActionsBar service={service} view={view} />}
+          {service && view === "cifras" && <ServiceActionsBar />}
         </div>
 
         <TabsContent value="liturgia" className="mt-0">

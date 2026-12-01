@@ -65,6 +65,15 @@ export function canEditSongs(
 }
 
 /**
+ * Quem usa o Holyrics (botão na liturgia, página de integração e vínculo das músicas): Mídia e Admin.
+ */
+export function canUseHolyrics(
+  roles: readonly UserRole[] | null | undefined
+): boolean {
+  return hasRole(roles, "ADMIN") || hasRole(roles, "MEDIA");
+}
+
+/**
  * Quem vê o uso das músicas em liturgias (última vez, quantidade, "Uso em liturgias"):
  * a equipe que monta e usa os cultos (MEDIA, WORSHIP, ADMIN). Visitantes e usuários comuns não.
  */

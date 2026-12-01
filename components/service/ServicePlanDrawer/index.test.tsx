@@ -74,4 +74,18 @@ describe("ServicePlanDrawer (editar dados)", () => {
     expect(config[0].date.getHours()).toBe(10);
     expect(config[0].date.getMinutes()).toBe(30);
   });
+
+  it("apagar liturgia fica aqui e pede confirmação", () => {
+    const onDelete = vi.fn();
+    renderDrawer({ onDelete });
+    fireEvent.click(screen.getByRole("button", { name: "Apagar liturgia" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    expect(onDelete).toHaveBeenCalled();
+  });
+
+  it("sem permissão (onDelete ausente), não há como apagar", () => {
+    renderDrawer();
+    expect(screen.queryByRole("button", { name: "Apagar liturgia" })).toBeNull();
+  });
 });

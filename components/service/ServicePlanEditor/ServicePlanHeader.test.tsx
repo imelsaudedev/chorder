@@ -1,8 +1,8 @@
 import messages from "@/i18n/messages/pt-BR.json";
 import type { ClientService } from "@/prisma/models";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import ServicePlanHeader from "./ServicePlanHeader";
 
 const base: ClientService = {
@@ -50,5 +50,19 @@ describe("ServicePlanHeader (edição do roteiro)", () => {
     renderHeader({ ...base, worshipLeader: "Rafael", leaders: [{ userId: null, name: "Rafael" }], leaderPeople: [] });
     expect(screen.getByText("Rafael")).toBeInTheDocument();
     expect(screen.queryByText("R")).toBeNull();
+  });
+
+  it("'Editar dados' é um botão; compacto, mantém título, progresso e o botão", () => {
+    const onEdit = vi.fn();
+    const view = render(
+      <NextIntlClientProvider locale="pt-BR" messages={messages} timeZone="America/Sao_Paulo">
+        <ServicePlanHeader service={base} onEdit={onEdit} compact />
+      </NextIntlClientProvider>
+    );
+    // o botão de cima fica invisível quando recolhido; sobra o da linha do título
+    const buttons = screen.getAllByRole("button", { name: "Editar dados" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(onEdit).toHaveBeenCalled();
+    expect(view.getByRole("heading", { level: 1 })).toHaveTextContent("Culto");
   });
 });

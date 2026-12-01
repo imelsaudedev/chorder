@@ -102,6 +102,17 @@ Título (h1) com **ações na mesma linha**, à direita. A ação principal (`Bu
 "Nova liturgia") aparece a partir do tablet; **no celular vale o botão flutuante** (`FloatingAddLink mobileOnly`).
 Ação secundária (ex.: "Modelos") é `outline`, só o ícone no celular.
 
+### Cabeçalho da liturgia (30/11/2026): consulta e edição
+Mesma estrutura em `ServiceHeader` e `ServicePlanHeader`; o bloco de data e nomes é `ServiceMetaLines`.
+
+- **Linha de cima** (36px): voltar à esquerda; ações à direita (`ghost` com realce neutro `bg-muted/30`, vão de 4px): Holyrics (só Mídia e Admin, culto da igreja; ponto laranja quando há música sem vínculo), Compartilhar e Editar. No celular só o ícone (quadrado de 36px); do tablet em diante, ícone e rótulo. Sem setas de culto anterior e próximo.
+- **Título** inteiro (`heading-xl`: 28 / 32 / 40), quebrando em linhas.
+- **Data, "Dirigido por" e "Sermão por"**: `caption` 14px (linha 20), 16px (linha 24) a partir do tablet; nomes em 500. Marca de 20px (calendário num círculo; fotos de quem dirige e prega), 8px até o texto, 4px entre linhas. Sem a informação, a linha não aparece.
+- **Espaços:** topo 16 / 20; ações → título 6 / 8; título → data 4 / 8; depois do bloco, `--space-title-bottom` (16 / 24); abas → primeira seção 24.
+- **Rascunho:** uma linha (cadeado, "Rascunho · não publicado", Publicar `sm`), `py-2 pl-3 pr-2`.
+- **Edição:** fundo `bg-muted/30`, "Editando roteiro" no lugar do voltar (sair é o Cancelar do rodapé), botão **Editar dados**, selo "Rascunho" (12px) e progresso. Ao rolar a lista encolhe para uma linha de 56px (título em `heading-md` 16 / 17 / 18, "n de n" e o lápis); só quando a rolagem que sobra é maior que a altura liberada.
+- **Apagar liturgia** fica no fim da gaveta "Editar dados", com confirmação.
+
 ### Seção: `Section`
 `mt-[--space-section]`, h2 (`heading-lg`), descrição opcional (`mt-1`, caption), conteúdo com `mt-4`.
 
@@ -173,7 +184,7 @@ Curvas: `ease-motion-spring` e `ease-motion-out`. O indicador que desliza é `co
 - **Item do roteiro** (`StageRoteiroItem`): caixa `surface-subtle`. Primeira linha só com o que é curto: ícone e tipo (cor do `UNIT_CONFIG`) à esquerda, horário previsto · duração à direita. Depois título, quem faz (cinza, linha própria) e conteúdo.
 
 ### Escolha de pessoas: `PeopleField`
-Dirigente (várias pessoas) na gaveta da liturgia; o pregador, no item Sermão (uma pessoa, `max={1}`). O campo segue o `Input` do sistema (borda `input`, fundo, `shadow-xs`, foco com anel de 3px, erro em `destructive`, texto `text-base md:text-sm`) e tem duas alturas: `size="lg"` (44px, como os campos `h-11` da gaveta) e `default` (36px, como o `Input` padrão). Todos os formulários de dados da liturgia usam `lg`: **"Editar dados" da lista abre a mesma gaveta da edição do roteiro** (`ServicePlanDrawer`, `isNew={false}`), com título, data, hora, dirigente e pregador a 44px (`h-11`) e vão de 20px (`gap-5`) entre os campos. Pessoas escolhidas viram chips com iniciais/foto e botão de remover (pílula `h-8`, a mesma altura dos chips `soft` `sm`, fundo `secondary/10`; avatar de 30px encostado na borda; nome sem conta com borda tracejada; X com área de toque de 44px); o campo busca em `/api/people` (só id, nome e foto) e oferece "Adicionar "nome" (sem conta)" para convidado. A lista de sugestões é **inline**, sem Popover/portal, porque dentro de gaveta (vaul) os portais perdem os eventos. Enter adiciona sem enviar o formulário; Backspace no campo vazio remove o último.
+Dirigente (várias pessoas) na gaveta da liturgia; o pregador, no item Sermão (uma pessoa, `max={1}`). O campo segue o `Input` do sistema (borda `input`, fundo, `shadow-xs`, foco com anel de 3px, erro em `destructive`, texto `text-base md:text-sm`) e tem duas alturas: `size="lg"` (44px, como os campos `h-11` da gaveta) e `default` (36px, como o `Input` padrão). Todos os formulários de dados da liturgia usam `lg`: **"Editar dados" da lista abre a mesma gaveta da edição do roteiro** (`ServicePlanDrawer`, `isNew={false}`), com título, data, hora e dirigente a 44px (`h-11`) e vão de 20px (`gap-5`) entre os campos. Pessoas escolhidas viram chips com iniciais/foto e botão de remover (pílula `h-8`, a mesma altura dos chips `soft` `sm`, fundo `secondary/10`; avatar de 30px encostado na borda; nome sem conta com borda tracejada; X com área de toque de 44px); o campo busca em `/api/people` (só id, nome e foto) e oferece "Adicionar "nome" (sem conta)" para convidado. A lista de sugestões é **inline**, sem Popover/portal, porque dentro de gaveta (vaul) os portais perdem os eventos. Enter adiciona sem enviar o formulário; Backspace no campo vazio remove o último.
 
 **Gaveta de formulário (30/11/2026):** todo formulário em gaveta usa `components/common/ResponsiveModal`: sobe **de baixo**, em largura cheia, abaixo de 640px, e abre **pela direita** dali em diante. Não montar `Drawer` à parte. O corpo rola (`min-h-0 flex-1 overflow-y-auto`) e o `DrawerFooter` com a ação fica fixo. Campos um embaixo do outro, em largura cheia e com 44px (`h-11`), inclusive data e hora. Valem para liturgia e música.
 

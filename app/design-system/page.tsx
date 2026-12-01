@@ -317,6 +317,23 @@ export default function DesignSystemPage() {
             <div className="flex flex-col gap-8">
 
               <div>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Cabeçalho da liturgia (consulta e edição)</p>
+                <ol className="flex flex-col gap-1 text-sm text-zinc-600">
+                  <li><b>Voltar e ações</b> (36px) · no celular só ícones; do tablet em diante, com rótulo</li>
+                  <li className="text-zinc-400">↓ 6 / 8</li>
+                  <li><b>Título</b> inteiro · <code>heading-xl</code> 28 / 32 / 40</li>
+                  <li className="text-zinc-400">↓ 4 / 8</li>
+                  <li><b>Data e nomes</b> · 14 / 16, marca de 20px, 4px entre linhas</li>
+                  <li className="text-zinc-400">↓ 16 / 24 · <code>--space-title-bottom</code></li>
+                  <li><b>Rascunho</b> em uma linha, quando houver · depois as abas</li>
+                  <li className="text-zinc-400">↓ 24 até a primeira seção</li>
+                </ol>
+                <p className="mt-3 text-xs text-zinc-500">
+                  Na edição o fundo é <code>bg-muted/30</code>; ao rolar, encolhe para uma linha de 56px. Apagar fica em "Editar dados".
+                </p>
+              </div>
+
+              <div>
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Ritmo vertical de uma tela de lista</p>
                 <ol className="flex flex-col gap-1 text-sm text-zinc-600">
                   <li><b>Título</b> (h1, ações na mesma linha) · posição fixa, 64px do topo no desktop</li>
