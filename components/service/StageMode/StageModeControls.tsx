@@ -337,7 +337,6 @@ export default function StageModeControls({
                     <span className="text-xs text-muted-foreground">Mostrar</span>
                     <ToggleGroup
                       type="single"
-                      variant="outline"
                       aria-label="Mostrar"
                       value={pickedView}
                       onValueChange={(value) => {
@@ -366,7 +365,12 @@ export default function StageModeControls({
 
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs text-muted-foreground">Tom</span>
-                      <KeyButtonSet originalKey={originalKey} transpose={transpose} setTranspose={setTranspose} />
+                      <KeyButtonSet
+                        originalKey={originalKey}
+                        transpose={transpose}
+                        setTranspose={setTranspose}
+                        applyAfterSlide
+                      />
                       {cultoTranspose !== undefined && (
                         <ServiceKeyNotice
                           originalKey={originalKey}
@@ -430,7 +434,6 @@ export default function StageModeControls({
                       <span className="text-xs text-muted-foreground">Densidade</span>
                       <ToggleGroup
                         type="single"
-                        variant="outline"
                         value={overview.settings.density}
                         onValueChange={(value) => {
                           if (value) overview.onChange({ density: value as OverviewSettings["density"] });

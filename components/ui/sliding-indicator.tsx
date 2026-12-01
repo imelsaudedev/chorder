@@ -34,7 +34,7 @@ export function useSlidingIndicator(selector: string, enabled = true) {
     }
     update()
     const mutations = new MutationObserver(update)
-    mutations.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "aria-current"] })
+    mutations.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "aria-current", "aria-pressed"] })
     const resizes = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
     resizes?.observe(node)
     return () => {

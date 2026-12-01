@@ -134,6 +134,9 @@ próprio e comentário só naquela liturgia (`metadata.title` e `metadata.commen
 `variant`: `default` (preto, `primary`), `secondary` (**ação principal, azul**), `outline`, `soft` (chips e seletores do sistema, fundo `muted/[.22]`), `ghost`, `destructive`, `link`. Alturas: `default` h-9, `sm` h-8, `lg` h-10. Flutuantes: variantes `floating` e `floating-subtle`, tamanhos `float`, `float-label`, `float-sm` e `pill` (ver "Botões flutuantes").
 Todo elemento clicável mostra o cursor de mão (regra global em `globals.css`). Botão dentro de `<form>` leva `type="button"`.
 
+### Escolher uma opção (30/11/2026)
+Um desenho só: **trilho cinza (`bg-muted/50`, 3px de folga) com pílula branca** na opção marcada. Vale para `Tabs` (trocar de vista) e para o seletor segmentado (`ToggleGroup` de escolha única e o seletor de tom, classes em `components/ui/segmented.ts`). Sem laranja (`--accent` é destaque raro) nem preto para marcar. Opção só com ícone ou um símbolo é quadrada (largura mínima igual à altura). Os três deslizam. No hover, o fundo da opção entra esmaecendo (`SEGMENT_HOVER`).
+
 ### Botões flutuantes (30/11/2026)
 | `size` | Medida | Uso |
 |---|---|---|
