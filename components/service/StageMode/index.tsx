@@ -75,9 +75,6 @@ type StageModeProps = {
   onExit: (currentIndex: number, transposes: number[]) => void;
 };
 
-// Dois toques: o segundo precisa vir logo e perto do primeiro.
-const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_DISTANCE_PX = 48;
 // Tempo em que a velocidade fica em destaque no meio da tela depois de mudar.
 const SPEED_NOTICE_MS = 1000;
 // Altura da tela, abaixo do cabeçalho, que decide qual bloco o mapa destaca.
@@ -202,7 +199,7 @@ export default function StageMode({
   // Onde a rolagem automática parou sozinha (fim de uma música ou item): mostra "Toque para continuar".
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
 
-  // Velocidade recém-mudada (por toque, tecla ou botão), mostrada por um instante. Objeto novo a cada
+  // Velocidade recém-mudada (por tecla ou botão), mostrada por um instante. Objeto novo a cada
   // mudança para o tempo recomeçar mesmo quando o valor é o mesmo (limite da escala).
   const [speedNotice, setSpeedNotice] = useState<{ speed: number } | null>(null);
   useEffect(() => {
@@ -361,27 +358,14 @@ export default function StageMode({
     },
   });
 
-  // Toque na cifra à espera de um possível segundo toque.
-  const pendingTap = useRef<{ time: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
-  function cancelPendingTap() {
-    if (pendingTap.current) clearTimeout(pendingTap.current.timer);
-    pendingTap.current = null;
-  }
-  useEffect(() => cancelPendingTap, [layoutMode, view]);
-
-  function setPlayback(enabled: boolean) {
-    cancelPendingTap();
-    setStoppedAt(null);
-    setIsScrollEnabled(enabled);
-  }
   function togglePlayback() {
-    setPlayback(!isScrollEnabled);
+    setStoppedAt(null);
+    setIsScrollEnabled(!isScrollEnabled);
   }
 
-  // Toques na cifra: um liga e pausa; dois na metade direita aceleram e, na esquerda, reduzem. O
-  // toque simples só vale depois do tempo do segundo, para os dois toques não pausarem a rolagem no
-  // meio do caminho. Botões (minimizar bloco, etc.) ficam com a própria ação, e o toque que só fecha
-  // as Configurações não conta.
+  // Tocar na cifra liga e pausa, na hora: parar a rolagem não pode esperar (por isso não há gesto de
+  // dois toques). Botões (minimizar bloco, etc.) ficam com a própria ação, e o toque que só fecha as
+  // Configurações não conta.
   const wasPopoverOpen = useRef(false);
   function onContentClick(event: React.MouseEvent<HTMLDivElement>) {
     if (wasPopoverOpen.current) return;
@@ -392,21 +376,7 @@ export default function StageMode({
       else controls.hide();
       return;
     }
-    const { clientX: x, clientY: y, timeStamp: time } = event;
-    const previous = pendingTap.current;
-    cancelPendingTap();
-    if (
-      previous &&
-      time - previous.time <= DOUBLE_TAP_MS &&
-      Math.hypot(x - previous.x, y - previous.y) <= DOUBLE_TAP_DISTANCE_PX
-    ) {
-      const { left, width } = event.currentTarget.getBoundingClientRect();
-      changeCurrentScrollSpeed(x >= left + width / 2 ? 1 : -1);
-      return;
-    }
-    // O que o toque pede é decidido agora: se a rolagem parar sozinha durante a espera, não religa.
-    const next = !isScrollEnabled;
-    pendingTap.current = { time, x, y, timer: setTimeout(() => setPlayback(next), DOUBLE_TAP_MS) };
+    togglePlayback();
   }
 
   // Tela sempre ligada; se o aparelho não suporta, só avisa (discreto).
