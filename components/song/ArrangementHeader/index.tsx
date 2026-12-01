@@ -92,7 +92,7 @@ function ArrangementHeaderContent({
           actions={
             <div className="flex gap-2 items-center">
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" className="hover:bg-muted/30 hover:text-foreground">
                   <SlidersHorizontal />
                   <span className="sr-only">{t("layout")}</span>
                 </Button>

@@ -777,7 +777,6 @@ describe('Personal services & sharing integration', () => {
         expect(pastorData.canEdit).toBe(false);
         expect(pastorData.canPublish).toBe(false);
         expect(pastorData.shareToken).toBeNull();
-        expect(pastorData.prevService).toBeNull();
 
         // 4. Media collaborator (EDIT, but not WORSHIP/ADMIN) can edit draft title, but CANNOT publish (403)
         vi.mocked(auth).mockResolvedValue(sessionFor(mediaCollab));

@@ -75,7 +75,7 @@ export default function ServicePlanHeader({ service, onEdit, compact = false }: 
           <Text variant="label" className="text-muted-foreground">
             {t("editingPlan")}
           </Text>
-          <Button type="button" variant="ghost" aria-label={editLabel} className={cn(headerActionClass, "-mr-2")} onClick={onEdit}>
+          <Button type="button" variant="ghost" aria-label={editLabel} className={headerActionClass} onClick={onEdit}>
             <Pencil aria-hidden="true" />
             <span className="hidden sm:inline">{editLabel}</span>
           </Button>
@@ -103,7 +103,7 @@ export default function ServicePlanHeader({ service, onEdit, compact = false }: 
                 {filled} de {total}
               </Text>
             )}
-            <Button type="button" variant="ghost" size="icon" aria-label={editLabel} className="-mr-2 hover:bg-muted/30 hover:text-foreground" onClick={onEdit}>
+            <Button type="button" variant="ghost" size="icon" aria-label={editLabel} className="hover:bg-muted/30 hover:text-foreground" onClick={onEdit}>
               <Pencil aria-hidden="true" />
             </Button>
           </div>

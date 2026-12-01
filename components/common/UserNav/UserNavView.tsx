@@ -150,7 +150,7 @@ export default function UserNavView({
             <span
               aria-label={t("rolePreviewActive")}
               title={t("rolePreviewActive")}
-              className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border border-background bg-warning-bg text-warning-text shadow-xs"
+              className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border border-background bg-warning-subtle text-warning-text shadow-xs"
             >
               <Eye className="size-2.5" aria-hidden="true" />
             </span>
@@ -203,7 +203,7 @@ export default function UserNavView({
                 {t("rolePreviewTitle")}
               </span>
               {isPreviewing && (
-                <span className="rounded-full bg-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-warning-text">
+                <span className="rounded-full bg-warning-subtle px-1.5 py-0.5 text-[10px] font-semibold text-warning-text">
                   {t("rolePreviewActive")}
                 </span>
               )}

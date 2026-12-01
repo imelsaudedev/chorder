@@ -7,7 +7,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 
@@ -36,10 +36,9 @@ export default function ConfirmDeleteAlert({
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-        <AlertDialogAction asChild>
-          <Button variant="destructive" onClick={handleDelete}>
-            <span>{t("delete")}</span>
-          </Button>
+        {/* Sem `asChild`: assim o `destructive` substitui o preto padrão da ação em vez de disputar com ele. */}
+        <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={handleDelete}>
+          {t("delete")}
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

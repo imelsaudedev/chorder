@@ -1045,7 +1045,6 @@ export async function retrieveService(
   let canPublish = false;
   let canManageShareLink = false;
   let canManagePeopleShares = false;
-  let allowAdjacentNav = false;
 
   if (ctx !== undefined) {
     isOwner = Boolean(ctx.userId && service.createdById === ctx.userId);
@@ -1064,7 +1063,6 @@ export async function retrieveService(
           canEdit = canEditChurchServices(ctx.roles);
           canDelete = canManageChurchServices(ctx.roles);
           canManageShareLink = canManageChurchServices(ctx.roles);
-          allowAdjacentNav = true;
         }
       } else {
         // CHURCH DRAFT: visible to creator, explicitly shared collaborators, or valid share link
@@ -1091,24 +1089,7 @@ export async function retrieveService(
     if (service.scope !== "CHURCH" || service.status !== "PUBLISHED") return null;
     canEdit = true;
     canDelete = true;
-    allowAdjacentNav = true;
   }
-
-  const adjacentSelect = { select: { slug: true, title: true, date: true } } as const;
-  const [prevService, nextService] = allowAdjacentNav
-    ? await Promise.all([
-        prisma.service.findFirst({
-          where: { isDeleted: false, scope: "CHURCH", status: "PUBLISHED", date: { lt: service.date } },
-          orderBy: { date: "desc" },
-          ...adjacentSelect,
-        }),
-        prisma.service.findFirst({
-          where: { isDeleted: false, scope: "CHURCH", status: "PUBLISHED", date: { gt: service.date } },
-          orderBy: { date: "asc" },
-          ...adjacentSelect,
-        }),
-      ])
-    : [null, null];
 
   const rawPlan = service.plan as ServicePlan | null;
 
@@ -1188,8 +1169,6 @@ export async function retrieveService(
     canPublish,
     canManageShareLink,
     canManagePeopleShares,
-    prevService: prevService ?? null,
-    nextService: nextService ?? null,
     units: flatUnits,
     plan,
   } as ClientService;

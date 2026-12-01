@@ -122,7 +122,7 @@ export default function EmbeddingsAdminClient({
         </div>
 
         {!status.configured && (
-          <div className="rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-sm text-warning-text">
+          <div className="rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 text-sm text-warning-text">
             {t("notConfigured")}
           </div>
         )}
