@@ -2,6 +2,7 @@ import messages from "@/i18n/messages/pt-BR.json";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { ViewerProvider } from "@/components/auth/ViewerProvider";
 import ServicePlanDrawer from "./index";
 
 vi.mock("@/app/api/api-client", () => ({
@@ -91,5 +92,35 @@ describe("ServicePlanDrawer (editar dados)", () => {
   it("sem permissão (onDelete ausente), não há como apagar", () => {
     renderDrawer();
     expect(screen.queryByRole("button", { name: "Apagar liturgia" })).toBeNull();
+  });
+});
+
+describe("ServicePlanDrawer (nova liturgia)", () => {
+  const person = { id: "tiago", name: "Tiago Exemplo", image: null };
+  function renderNew(isNew: boolean) {
+    render(
+      <NextIntlClientProvider locale="pt-BR" messages={messages} timeZone="America/Sao_Paulo">
+        <ViewerProvider authenticated roles={["ADMIN"]} person={person}>
+          <ServicePlanDrawer
+            open
+            onOpenChange={() => {}}
+            onSave={() => false as const}
+            isNew={isNew}
+            defaultValues={isNew ? undefined : { title: "Culto", worshipLeader: "Ana Souza", leaders: [{ userId: "ana", name: "Ana Souza" }], date: new Date(2026, 11, 6, 10, 30) }}
+          />
+        </ViewerProvider>
+      </NextIntlClientProvider>
+    );
+  }
+
+  it("quem está criando já vem como dirigente", () => {
+    renderNew(true);
+    expect(screen.getByText("Tiago Exemplo")).toBeTruthy();
+  });
+
+  it("ao editar, valem os dirigentes do culto, não a pessoa logada", () => {
+    renderNew(false);
+    expect(screen.getByText("Ana Souza")).toBeTruthy();
+    expect(screen.queryByText("Tiago Exemplo")).toBeNull();
   });
 });

@@ -208,12 +208,28 @@ describe('GET /api/people', () => {
     );
 
     const people = await (await GET_PEOPLE(new Request('http://localhost/api/people'))).json();
-    expect(people.map((p: { id: string }) => p.id)).toEqual(['hugo', 'ana']);
-    expect(people[0].recent).toBe(true);
-    expect(people[1].recent).toBeUndefined();
+    // quem está logado (Ana) vem sempre primeiro, depois quem conduziu recentemente (Hugo)
+    expect(people.map((p: { id: string }) => p.id)).toEqual(['ana', 'hugo']);
+    expect(people[0].me).toBe(true);
+    expect(people[0].recent).toBeUndefined();
+    expect(people[1].recent).toBe(true);
+    expect(people[1].me).toBeUndefined();
 
     const searched = await (await GET_PEOPLE(new Request('http://localhost/api/people?q=hug'))).json();
     expect(searched).toEqual([{ id: 'hugo', name: 'Hugo Lima', image: null }]);
+  });
+
+  it('a própria pessoa aparece primeiro mesmo com muita gente antes dela na ordem alfabética', async () => {
+    await prisma.user.createMany({
+      data: Array.from({ length: 12 }, (_, i) => ({ id: `u${i}`, email: `u${i}@test.com`, name: `Aaa ${String(i).padStart(2, '0')}` })),
+    });
+    vi.mocked(auth).mockResolvedValue(session('hugo') as never);
+    const people = await (await GET_PEOPLE(new Request('http://localhost/api/people'))).json();
+    expect(people[0]).toMatchObject({ id: 'hugo', me: true });
+    // sem repetir, e a busca por outro nome não a traz
+    expect(people.filter((p: { id: string }) => p.id === 'hugo')).toHaveLength(1);
+    const searched = await (await GET_PEOPLE(new Request('http://localhost/api/people?q=aaa 03'))).json();
+    expect(searched.map((p: { id: string }) => p.id)).toEqual(['u3']);
   });
 
   it('para pregador: quem pregou recentemente vem primeiro (pela conta ou pelo nome), não quem conduziu', async () => {
@@ -244,6 +260,9 @@ describe('GET /api/people', () => {
       data: { slug: 'pessoal', title: 'Pessoal', scope: 'PERSONAL', date: new Date('2026-12-20'), plan: sermon('Hugo Lima', hugo.id) as object },
     });
 
+    // quem consulta é uma terceira pessoa: a própria pessoa nunca entra como "recente", vem à parte
+    await prisma.user.create({ data: { id: 'caio', email: 'caio@test.com', name: 'Caio Reis' } });
+    vi.mocked(auth).mockResolvedValue(session('caio') as never);
     const preachers = await (await GET_PEOPLE(new Request('http://localhost/api/people?for=preacher'))).json();
     expect(preachers.filter((p: { recent?: boolean }) => p.recent).map((p: { id: string }) => p.id)).toEqual(['ana']);
 
