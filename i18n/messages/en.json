@@ -337,11 +337,11 @@
     "signIn": "Sign in"
   },
   "AdminUsers": {
-    "title": "Users",
+    "title": "People",
     "subtitle": "Accounts registered in Chorder.",
-    "totalCount": "{count, plural, =0 {No users} =1 {1 user} other {# users}}",
+    "totalCount": "{count, plural, =0 {No one} =1 {1 person} other {# people}}",
     "searchPlaceholder": "Filter by name or email...",
-    "columnUser": "User",
+    "columnUser": "Person",
     "columnRole": "Roles",
     "columnProviders": "Sign-in",
     "columnCreatedAt": "Joined",
@@ -368,8 +368,7 @@
     "markSeenError": "Could not mark users as seen. Please try again.",
     "newUserBadge": "New",
     "noUnseenUsers": "No unseen new users.",
-    "noUsersWithoutRoles": "Every user already has at least one role.",
-    "semanticSearchLink": "Semantic search"
+    "noUsersWithoutRoles": "Every user already has at least one role."
   },
   "ShareService": {
     "shareButton": "Share",
@@ -431,7 +430,6 @@
   },
   "AdminEmbeddings": {
     "title": "Semantic search",
-    "backToUsers": "Back to Users",
     "cardTitle": "Song indexing (Embeddings)",
     "cardDescription": "Generates semantic vectors for existing songs in safe batches. After the initial backfill, new and edited songs stay updated automatically.",
     "notConfigured": "GEMINI_API_KEY is not configured in this environment. Add the variable to enable indexing and semantic search.",

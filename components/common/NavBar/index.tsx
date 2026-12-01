@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useBottomNavVisible } from "@/hooks/useBottomNavVisible";
+import { isAdminArea, isEditPage } from "@/lib/nav-routes";
 import { ThemeMenu, ThemeSheet } from "@/components/common/Theme/ThemeToggle";
 import {
   ListMusic,
@@ -31,13 +32,9 @@ export default function NavBar({
   const pathname = usePathname();
   const pathParts = pathname.split("/");
   const currentPage = pathParts[1];
-  const isEditPage =
-    pathname.includes("/edit") ||
-    pathname.endsWith("/new") ||
-    (pathname.startsWith("/admin/templates/") && pathParts.length > 3);
   const bottomNavVisible = useBottomNavVisible();
 
-  if (isEditPage) return null;
+  if (isEditPage(pathname)) return null;
 
   const items = (
     <>
@@ -47,10 +44,7 @@ export default function NavBar({
           href="/services"
           icon={<ListMusic size={24} />}
           label={t("services")}
-          // Os modelos são acessados pelo menu da lista de liturgias, então ficam sob "Liturgias".
-          active={
-            currentPage === "services" || pathname.startsWith("/admin/templates")
-          }
+          active={currentPage === "services"}
         />
       )}
       <NavItem
@@ -67,12 +61,10 @@ export default function NavBar({
       />
       {isAdmin && (
         <NavItem
-          href="/admin/users"
+          href="/admin"
           icon={<Shield size={24} />}
           label={t("admin")}
-          active={
-            currentPage === "admin" && !pathname.startsWith("/admin/templates")
-          }
+          active={isAdminArea(pathname)}
         />
       )}
     </>

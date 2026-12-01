@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import AdminBackLink from "@/components/admin/AdminBackLink";
 import PageTitleBlock from "@/components/common/PageTitleBlock";
 import Main from "@/components/common/Main";
 import prisma from "@/prisma/client";
@@ -49,7 +50,7 @@ export default async function AdminCatalogoPage() {
 
   return (
     <>
-      <PageTitleBlock title="Catálogo" />
+      <PageTitleBlock title="Catálogo" backLink={<AdminBackLink />} />
       <Main>
         <CatalogoClient songs={mappedSongs} tagGroups={tagGroups} />
       </Main>

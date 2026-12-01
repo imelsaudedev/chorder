@@ -1,5 +1,7 @@
+import AdminShell from "@/components/admin/AdminShell";
 import AccessDeniedView from "@/components/auth/AccessDeniedView";
 import { getLiveUserAuth } from "@/lib/auth-guard";
+import { getUnseenNewUserIdsForAdmin } from "@/lib/notifications";
 import { canAccessAdmin } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 
@@ -10,10 +12,11 @@ export default async function AdminLayout({
 }) {
   const live = await getLiveUserAuth();
   if (!live.authenticated) {
-    redirect("/login?callbackUrl=%2Fadmin%2Fusers");
+    redirect("/login?callbackUrl=%2Fadmin");
   }
   if (!canAccessAdmin(live.roles)) {
     return <AccessDeniedView />;
   }
-  return <>{children}</>;
+  const unseen = await getUnseenNewUserIdsForAdmin(live.userId);
+  return <AdminShell newUsers={unseen.length}>{children}</AdminShell>;
 }

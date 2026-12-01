@@ -101,6 +101,10 @@ O que a pessoa não pode usar **some** da tela (nada de botão apagado com dica:
 
 Consulta (`ServiceHeader`) e edição (`ServicePlanHeader`) compartilham `ServiceMetaLines` (data, "Dirigido por"/"Conduzido por", "Sermão por"); a foto de quem prega vem em `preacherPeople`. Medidas em `docs/design-system.md`. **Apagar liturgia** fica só em "Editar dados" (`ServicePlanDrawer`, `onDelete`). **Holyrics** é de **Mídia e Admin** (`canUseHolyrics`): botão no cabeçalho, página `/admin/holyrics` (fica em `app/(main)/(holyrics)/`, fora do bloqueio de Admin de `app/(main)/admin/`) e o `PATCH /api/songs/[slug]` que só altera `holyricsId`.
 
+### Admin
+
+`/admin` é a tela inicial do Admin (`app/(main)/admin/page.tsx` + `components/admin/AdminHub.tsx`); as seções ficam em `components/admin/adminSections.ts` (seção nova = uma entrada ali) e o acesso é checado em `app/(main)/admin/layout.tsx`. Estatísticas moram em `/admin/stats` (`/stats` redireciona) e o Design system ficam fora do menu por enquanto, a coluna de seções do desktop é `AdminShell`/`AdminSubNav` (também em volta de `/admin/holyrics` quando quem acessa é Admin), Modelos de liturgia só aparecem no Admin, e `/admin/holyrics` continua fora do bloqueio de Admin porque a Mídia a usa. O critério de "lista, edição ou área do Admin" para a barra de navegação está em `lib/nav-routes.ts`. Páginas internas do Admin usam `PageTitleBlock` + `BackLink` "Admin".
+
 ### Perfis de liturgia (Igreja × Pessoal)
 
 O que muda entre uma liturgia da igreja e uma pessoal (título obrigatório, modelos, pregador, "dirigente" × "quem conduz") fica em `lib/service-profile.ts`, derivado do `scope`. Telas e formulários consultam `serviceProfile(scope)` em vez de testar `scope === "PERSONAL"`. Perfil novo = entrada nova no registro. Título em branco é gravado como nulo e aparece como "Sem título". O registro também define os tipos de item do menu "Adicionar item" (pessoal: Música, Leitura, Oração, Fala, Outro), a seção inicial ("Roteiro", sem escolha de tipo) e o aviso ao salvar; o editor lê o perfil por `useServiceProfile()`.

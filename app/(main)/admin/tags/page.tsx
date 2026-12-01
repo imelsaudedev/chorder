@@ -1,6 +1,8 @@
 export const dynamic = "force-dynamic";
 
+import AdminBackLink from "@/components/admin/AdminBackLink";
 import Main from "@/components/common/Main";
+import PageTitleBlock from "@/components/common/PageTitleBlock";
 import AdminTagsClient from "./AdminTagsClient";
 import prisma from "@/prisma/client";
 
@@ -16,11 +18,13 @@ export default async function AdminTagsPage() {
   });
 
   return (
-    <Main>
-      <div className="max-w-2xl mx-auto py-8 px-4">
-        <h1 className="text-2xl font-display font-semibold mb-6">Administração de Tags</h1>
-        <AdminTagsClient initialGroups={groups} />
-      </div>
-    </Main>
+    <>
+      <PageTitleBlock title="Tags" backLink={<AdminBackLink />} />
+      <Main>
+        <div className="max-w-2xl">
+          <AdminTagsClient initialGroups={groups} />
+        </div>
+      </Main>
+    </>
   );
 }

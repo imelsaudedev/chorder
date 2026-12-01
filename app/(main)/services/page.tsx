@@ -3,7 +3,6 @@ import PageTitleBlock from "@/components/common/PageTitleBlock";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import {
-  canAccessAdmin,
   canManageChurchServices,
   canViewChurchServices,
 } from "@/lib/permissions";
@@ -32,17 +31,13 @@ export default async function ServiceListPage() {
 
   const canViewChurch = canViewChurchServices(live.roles);
   const canManageChurch = canManageChurchServices(live.roles);
-  const isAdmin = canAccessAdmin(live.roles);
 
   return (
     <NewServiceProvider defaultScope={canViewChurch ? "CHURCH" : "PERSONAL"}>
       <PageTitleBlock
         title={canViewChurch ? t("Messages.services") : t("Service.personalPageTitle")}
         actions={
-          <ServicesHeaderActions
-            canManageChurch={canManageChurch}
-            isAdmin={isAdmin}
-          />
+          <ServicesHeaderActions canManageChurch={canManageChurch} />
         }
       />
 

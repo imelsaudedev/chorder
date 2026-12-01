@@ -1,9 +1,13 @@
 export const dynamic = "force-dynamic";
 
 import AccessDeniedView from "@/components/auth/AccessDeniedView";
+import AdminBackLink from "@/components/admin/AdminBackLink";
+import AdminShell from "@/components/admin/AdminShell";
 import Main from "@/components/common/Main";
+import PageTitleBlock from "@/components/common/PageTitleBlock";
 import { getLiveUserAuth } from "@/lib/auth-guard";
-import { canUseHolyrics } from "@/lib/permissions";
+import { getUnseenNewUserIdsForAdmin } from "@/lib/notifications";
+import { canAccessAdmin, canUseHolyrics } from "@/lib/permissions";
 import prisma from "@/prisma/client";
 import HolyricsAdminClient from "./HolyricsAdminClient";
 
@@ -62,15 +66,25 @@ export default async function AdminHolyricsPage() {
     // orderBy do Postgres usa colação por byte (acentos vão para o fim); reordena com locale pt-BR
     .sort((a, b) => a.title.localeCompare(b.title, "pt-BR", { sensitivity: "base" }));
 
-  return (
-    <Main>
-      <div className="max-w-3xl mx-auto py-8 px-4">
-        <h1 className="text-2xl font-display font-semibold mb-2">Integração Holyrics</h1>
-        <p className="text-muted-foreground mb-8 text-sm">
-          Exporte o catálogo de músicas para o Holyrics e envie setlists dos cultos.
-        </p>
-        <HolyricsAdminClient songs={songsForClient} />
-      </div>
-    </Main>
+  const isAdmin = canAccessAdmin(live.roles);
+  const page = (
+    <>
+      <PageTitleBlock
+        title="Integração Holyrics"
+        subtitle="Exporte o catálogo de músicas para o Holyrics e envie setlists dos cultos."
+        // a Mídia usa esta página mas não tem o Admin: só o Admin volta para ele
+        backLink={isAdmin ? <AdminBackLink /> : undefined}
+      />
+      <Main>
+        <div className="max-w-3xl">
+          <HolyricsAdminClient songs={songsForClient} />
+        </div>
+      </Main>
+    </>
   );
+
+  // O Admin vê a coluna de seções ao lado; a Mídia (que também usa esta página) não.
+  if (!isAdmin) return page;
+  const unseen = await getUnseenNewUserIdsForAdmin(live.userId);
+  return <AdminShell newUsers={unseen.length}>{page}</AdminShell>;
 }

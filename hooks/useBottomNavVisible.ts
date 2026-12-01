@@ -1,5 +1,6 @@
 "use client";
 
+import { isEditPage, isListPage } from "@/lib/nav-routes";
 import { usePathname } from "next/navigation";
 
 // Mesmo critério do NavBar: barra inferior só existe nas páginas de lista
@@ -9,9 +10,5 @@ import { usePathname } from "next/navigation";
 // de que escapar, sem duplicar a lógica de rota em dois lugares.
 export function useBottomNavVisible(): boolean {
   const pathname = usePathname();
-  const pathParts = pathname.split("/");
-  const isEditPage = pathname.includes("/edit") || pathname.endsWith("/new") ||
-    (pathname.startsWith("/admin/templates/") && pathParts.length > 3);
-  const isListPage = pathParts.length === 2;
-  return isListPage && !isEditPage;
+  return isListPage(pathname) && !isEditPage(pathname);
 }
