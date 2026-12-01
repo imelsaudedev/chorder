@@ -87,7 +87,7 @@ export default function TemplateEditor({ id, name, defaultStartTime, sections }:
     <PlanModeProvider value="template">
       <div className="flex flex-col h-dvh">
         {/* Cabeçalho tingido: indica que a tela é de edição, como no editor de culto */}
-        <div className="shrink-0 bg-muted/50 px-4 py-4 sm:px-6 lg:px-8">
+        <div className="shrink-0 bg-muted/50 px-page py-4">
           <div className="flex items-end gap-4">
             <div className="min-w-0 flex-1">
               <Label htmlFor="template-name" className="mb-1 block text-xs text-foreground/80">
@@ -117,8 +117,8 @@ export default function TemplateEditor({ id, name, defaultStartTime, sections }:
         </div>
 
         {/* Timeline (rola) + painel de edição ao lado, quando visível */}
-        <div className="flex min-h-0 flex-1">
-          <div className="min-w-0 flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex min-h-0 flex-1 bg-muted/10">
+          <div className="min-w-0 flex-1 overflow-y-auto px-page">
             <ServiceTimeline
               service={fakeService}
               activeClientId={editingUnit?.unit.clientId}
@@ -135,7 +135,7 @@ export default function TemplateEditor({ id, name, defaultStartTime, sections }:
           </div>
 
           {showDockedPanel && editingUnit && (
-            <aside className="flex shrink-0 py-4 pr-4 sm:pr-6 lg:pr-8">
+            <aside className="flex shrink-0 py-4 pr-[var(--page-x)]">
               <ServiceItemPanel
                 ref={panelRef}
                 key={editingUnit.unit.clientId}
@@ -152,6 +152,7 @@ export default function TemplateEditor({ id, name, defaultStartTime, sections }:
         </div>
 
         <FormFooter
+          className="px-page sm:px-page lg:px-page"
           disabled={!editor.isDirty || !editor.name.trim()}
           loading={editor.isSaving}
           label={id ? "Salvar modelo" : "Criar modelo"}

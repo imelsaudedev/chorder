@@ -11,19 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePointerSort } from "@/hooks/usePointerSort";
 import PeopleField from "@/components/service/PeopleField";
 import { Textarea } from "@/components/ui/textarea";
 import { ClientServiceUnit } from "@/prisma/models";
-import {
-  attachClosestEdge,
-  Edge,
-  extractClosestEdge,
-} from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
-import { DropIndicator } from "@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box";
-import {
-  draggable,
-  dropTargetForElements,
-} from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { GripVertical, Minus, Plus, Trash2 } from "lucide-react";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { usePlanMode } from "./planMode";
@@ -202,7 +193,7 @@ function AreaField({
           placeholder={placeholder}
           rows={rows}
           style={{ minHeight: `${rows * 1.5 + 1}rem` }}
-          className="max-h-[60dvh] resize-y"
+          className="max-h-[40dvh] resize-y sm:max-h-[60dvh]"
         />
       )}
     </Field>
@@ -211,7 +202,7 @@ function AreaField({
 
 // Duração como stepper (− 5 min +): números redondos são o caso comum, então os
 // botões são mais rápidos que digitar; o campo no meio ainda aceita digitar
-// (inclusive meio minuto). Compacto o bastante para dividir a linha com outro campo.
+// (inclusive meio minuto). Fica compacto, alinhado à esquerda.
 export function DurationField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const current = value === "" ? 0 : parseFloat(value) || 0;
   const change = (delta: number) =>
@@ -262,24 +253,6 @@ export function DurationField({ value, onChange }: { value: string; onChange: (v
         </ButtonGroup>
       )}
     </Field>
-  );
-}
-
-// Linha com um campo de texto e, ao lado, a duração.
-function FieldWithDuration({
-  children,
-  duration,
-  onDurationChange,
-}: {
-  children: React.ReactNode;
-  duration: string;
-  onDurationChange: (value: string) => void;
-}) {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-      {children}
-      <DurationField value={duration} onChange={onDurationChange} />
-    </div>
   );
 }
 
@@ -412,15 +385,14 @@ export const FalaUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps & { uni
           placeholder="Ex: Boas-vindas, Apresentação dos visitantes..."
           autoFocus
         />
-        <FieldWithDuration duration={duration} onDurationChange={setDuration}>
-          <TextField
+        <TextField
           label="Quem faz"
           required={mode !== "template"}
           value={speaker}
           onChange={setSpeaker}
           placeholder="Ex: Dirigente, Pastor João..."
         />
-        </FieldWithDuration>
+        <DurationField value={duration} onChange={setDuration} />
         <AreaField
           label="Descrição"
           value={description}
@@ -474,16 +446,15 @@ export const OutroUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
 
     return (
       <FormShell onSubmit={handleSave}>
-        <FieldWithDuration duration={duration} onDurationChange={setDuration}>
-          <TextField
-            label="Título"
-            required={mode !== "template"}
-            value={label}
-            onChange={setLabel}
-            placeholder="Ex: Ceia, Batismo, Vídeo, Dinâmica..."
-            autoFocus
-          />
-        </FieldWithDuration>
+        <TextField
+          label="Título"
+          required={mode !== "template"}
+          value={label}
+          onChange={setLabel}
+          placeholder="Ex: Ceia, Batismo, Vídeo, Dinâmica..."
+          autoFocus
+        />
+        <DurationField value={duration} onChange={setDuration} />
         <AreaField
           label="Descrição"
           value={description}
@@ -546,9 +517,8 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
           placeholder="Ex: João 3:16, Salmo 23..."
           autoFocus
         />
-        <FieldWithDuration duration={duration} onDurationChange={setDuration}>
-          <VersionField value={version} onChange={setVersion} required={mode !== "template"} />
-        </FieldWithDuration>
+        <VersionField value={version} onChange={setVersion} required={mode !== "template"} />
+        <DurationField value={duration} onChange={setDuration} />
         <AreaField
           label="Texto"
           value={text}
@@ -617,25 +587,24 @@ export const SermaoUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
           placeholder="Ex: A graça que transforma..."
           autoFocus
         />
-        <FieldWithDuration duration={duration} onDurationChange={setDuration}>
-          <Field label="Pregador" required={mode !== "template" && !preacher.trim()}>
-            {(id) => (
-              <PeopleField
-                id={id}
-                kind="preacher"
-                size="lg"
-                max={1}
-                warn={mode !== "template" && !preacher.trim()}
-                value={preacher ? [{ userId: preacherId, name: preacher }] : []}
-                onChange={(next) => {
-                  setPreacher(next[0]?.name ?? "");
-                  setPreacherId(next[0]?.userId ?? null);
-                }}
-                placeholder="Buscar pessoa ou digitar o nome"
-              />
-            )}
-          </Field>
-        </FieldWithDuration>
+        <Field label="Pregador" required={mode !== "template" && !preacher.trim()}>
+          {(id) => (
+            <PeopleField
+              id={id}
+              kind="preacher"
+              size="lg"
+              max={1}
+              warn={mode !== "template" && !preacher.trim()}
+              value={preacher ? [{ userId: preacherId, name: preacher }] : []}
+              onChange={(next) => {
+                setPreacher(next[0]?.name ?? "");
+                setPreacherId(next[0]?.userId ?? null);
+              }}
+              placeholder="Buscar pessoa ou digitar o nome"
+            />
+          )}
+        </Field>
+        <DurationField value={duration} onChange={setDuration} />
         <TextField
           label="Referência bíblica"
           value={reference}
@@ -735,7 +704,7 @@ export const AvisosUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
           <div role="status" aria-live="polite" className="sr-only">
             {announcement}
           </div>
-          <div ref={listRef} className="flex flex-col gap-2">
+          <div ref={listRef} data-sort-list={`aviso-${formId}`} className="flex flex-col gap-2">
             {items.map((item, i) => (
               <SortableAvisoRow
                 key={item.id}
@@ -762,12 +731,6 @@ export const AvisosUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
 
 // --- Aviso reordenável ---
 
-type AvisoDragData = { type: "aviso"; formId: string; index: number };
-
-function isAvisoDragData(data: Record<string, unknown>, formId: string): data is AvisoDragData {
-  return data.type === "aviso" && data.formId === formId;
-}
-
 // Linha de um aviso: alça de reordenar (arrastar ou setas do teclado, como nos itens
 // da liturgia), campo de texto e remover.
 function SortableAvisoRow({
@@ -791,47 +754,12 @@ function SortableAvisoRow({
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [closestEdge, setClosestEdge] = useState<Edge | null>(null);
-
-  useEffect(() => {
-    const el = rowRef.current;
-    const handle = handleRef.current;
-    if (!el || !handle) return;
-    return draggable({
-      element: el,
-      dragHandle: handle,
-      getInitialData: () => ({ type: "aviso", formId, index }) satisfies AvisoDragData,
-      onDragStart: () => setIsDragging(true),
-      onDrop: () => setIsDragging(false),
-    });
-  }, [formId, index]);
-
-  useEffect(() => {
-    const el = rowRef.current;
-    if (!el) return;
-    return dropTargetForElements({
-      element: el,
-      canDrop: ({ source }) => isAvisoDragData(source.data as Record<string, unknown>, formId),
-      getData: ({ input, element }) =>
-        attachClosestEdge(
-          { type: "aviso", formId, index } satisfies AvisoDragData,
-          { input, element, allowedEdges: ["top", "bottom"] }
-        ),
-      onDrag: ({ self }) => setClosestEdge(extractClosestEdge(self.data)),
-      onDragLeave: () => setClosestEdge(null),
-      onDrop: ({ self, source }) => {
-        setClosestEdge(null);
-        const drag = source.data as AvisoDragData;
-        if (!isAvisoDragData(drag, formId)) return;
-        const edge = extractClosestEdge(self.data);
-        const destIndex = edge === "bottom" ? index + 1 : index;
-        const adjustedDest = drag.index < index ? destIndex - 1 : destIndex;
-        if (drag.index === adjustedDest) return;
-        onMove(drag.index, adjustedDest);
-      },
-    });
-  }, [formId, index, onMove]);
+  usePointerSort({
+    kind: `aviso-${formId}`,
+    itemRef: rowRef,
+    handleRef,
+    onMove: (from, to) => onMove(from.index, to.index),
+  });
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -847,12 +775,14 @@ function SortableAvisoRow({
   }
 
   return (
-    <div ref={rowRef} className={`relative flex items-center ${isDragging ? "opacity-40" : ""}`}>
+    <div ref={rowRef} data-sort-item={`aviso-${formId}`} className="relative flex items-center">
       <div
         ref={handleRef}
         role="button"
         tabIndex={0}
         data-aviso-handle={item.id}
+        // a gaveta não deve entender o arraste como "puxar para fechar"
+        data-vaul-no-drag
         aria-label={`Reordenar o aviso ${index + 1}. Use as setas para cima e para baixo para mover.`}
         onKeyDown={handleKeyDown}
         className="grid h-11 w-8 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground touch-none active:cursor-grabbing focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -877,7 +807,6 @@ function SortableAvisoRow({
       >
         <Trash2 className="w-4 h-4" />
       </button>
-      {closestEdge && <DropIndicator edge={closestEdge} gap="0px" />}
     </div>
   );
 }
@@ -917,15 +846,14 @@ export const SongSlotForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
 
     return (
       <FormShell onSubmit={handleSave}>
-        <FieldWithDuration duration={duration} onDurationChange={setDuration}>
-          <TextField
-            label="Título (opcional)"
-            value={label}
-            onChange={setLabel}
-            placeholder="Ex: Música de abertura"
-            autoFocus
-          />
-        </FieldWithDuration>
+        <TextField
+          label="Título (opcional)"
+          value={label}
+          onChange={setLabel}
+          placeholder="Ex: Música de abertura"
+          autoFocus
+        />
+        <DurationField value={duration} onChange={setDuration} />
         <p className="text-sm text-muted-foreground">
           No modelo a música é só um espaço. Quem montar o culto escolhe a música e o arranjo.
         </p>

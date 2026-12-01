@@ -1,18 +1,9 @@
 "use client";
 
 import { ClientService, ClientServiceSection, ClientServiceUnit } from "@/prisma/models";
-import {
-  attachClosestEdge,
-  Edge,
-  extractClosestEdge,
-} from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
-import { DropIndicator } from "@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box";
-import {
-  draggable,
-  dropTargetForElements,
-} from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { usePointerSort } from "@/hooks/usePointerSort";
 import { DrawerState } from "./hooks/usePlanEditor";
 import { formatTime, useServiceTimeline } from "./hooks/useServiceTimeline";
 import SectionDialog from "./SectionDialog";
@@ -34,15 +25,6 @@ type ServiceTimelineProps = {
 };
 
 
-type SectionDragData = {
-  type: "service-section";
-  sectionIndex: number;
-};
-
-function isSectionDragData(data: Record<string, unknown>): data is SectionDragData {
-  return data.type === "service-section";
-}
-
 export default function ServiceTimeline({
   service,
   activeClientId,
@@ -63,7 +45,7 @@ export default function ServiceTimeline({
   const [announcement, setAnnouncement] = useState("");
 
   return (
-    <div className="py-4">
+    <div className="pb-4" data-sort-list="section">
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -105,7 +87,11 @@ export default function ServiceTimeline({
         />
       ))}
 
-      {finalTiming && <PlanEndRow time={finalTiming.endTime} withGrip />}
+      {finalTiming && (
+        <div className="pt-2">
+          <PlanEndRow time={finalTiming.endTime} withGrip />
+        </div>
+      )}
 
       <AddSectionMenu
         onAdd={(type, label) => onAddSection({ type, label, units: [] })}
@@ -153,51 +139,12 @@ function SortableSectionBlock({
 }: SortableSectionBlockProps) {
   const blockRef = useRef<HTMLDivElement>(null);
   const dragHandleRef = useRef<HTMLDivElement>(null) as React.RefObject<HTMLDivElement>;
-  const [isDragging, setIsDragging] = useState(false);
-  const [closestEdge, setClosestEdge] = useState<Edge | null>(null);
-
-  useEffect(() => {
-    const el = blockRef.current;
-    const handle = dragHandleRef.current;
-    if (!el || !handle) return;
-
-    return draggable({
-      element: el,
-      dragHandle: handle,
-      getInitialData: () =>
-        ({ type: "service-section", sectionIndex } satisfies SectionDragData),
-      onDragStart: () => setIsDragging(true),
-      onDrop: () => setIsDragging(false),
-    });
-  }, [sectionIndex]);
-
-  useEffect(() => {
-    const el = blockRef.current;
-    if (!el) return;
-
-    return dropTargetForElements({
-      element: el,
-      canDrop: ({ source }) => isSectionDragData(source.data as Record<string, unknown>),
-      getData: ({ input, element }) =>
-        attachClosestEdge(
-          { type: "service-section", sectionIndex } satisfies SectionDragData,
-          { input, element, allowedEdges: ["top", "bottom"] }
-        ),
-      onDrag: ({ self }) => setClosestEdge(extractClosestEdge(self.data)),
-      onDragLeave: () => setClosestEdge(null),
-      onDrop: ({ self, source }) => {
-        setClosestEdge(null);
-        const drag = source.data as SectionDragData;
-        if (!isSectionDragData(drag)) return;
-
-        const edge = extractClosestEdge(self.data);
-        let dest = edge === "bottom" ? sectionIndex + 1 : sectionIndex;
-        if (drag.sectionIndex < sectionIndex) dest -= 1;
-        if (drag.sectionIndex === dest) return;
-        onMoveSection(drag.sectionIndex, dest);
-      },
-    });
-  }, [sectionIndex, onMoveSection]);
+  usePointerSort({
+    kind: "section",
+    itemRef: blockRef,
+    handleRef: dragHandleRef,
+    onMove: (from, to) => onMoveSection(from.index, to.index),
+  });
 
   // Reordenar a seção pelo teclado (setas na alça).
   const handleHandleKeyDown = useCallback(
@@ -217,8 +164,15 @@ function SortableSectionBlock({
     [sectionIndex, sectionCount, section.id, section.label, onMoveSection, onAnnounce]
   );
 
+  // A seção é um bloco de ponta a ponta, fechado por uma divisória; arrasta pela alça.
+  // `data-sort-list="unit"`: cada seção recebe itens arrastados, mesmo vazia.
   return (
-    <div ref={blockRef} className={`relative ${isDragging ? "opacity-40" : ""}`}>
+    <div
+      ref={blockRef}
+      data-sort-item="section"
+      data-sort-list="unit"
+      className="relative -mx-page border-b border-muted/50 px-page py-6"
+    >
       <ServiceSectionBlock
         section={section}
         sectionIndex={sectionIndex}
@@ -226,6 +180,10 @@ function SortableSectionBlock({
         adjacent={adjacent}
         onAnnounce={onAnnounce}
         onSectionHandleKeyDown={handleHandleKeyDown}
+        onMoveUp={sectionIndex > 0 ? () => onMoveSection(sectionIndex, sectionIndex - 1) : undefined}
+        onMoveDown={
+          sectionIndex < sectionCount - 1 ? () => onMoveSection(sectionIndex, sectionIndex + 1) : undefined
+        }
         dragHandleRef={dragHandleRef}
         activeClientId={activeClientId}
         onUpdateSection={onUpdateSection}
@@ -236,7 +194,6 @@ function SortableSectionBlock({
         onMoveUnit={onMoveUnit}
         onOpenDrawer={onOpenDrawer}
       />
-      {closestEdge && <DropIndicator edge={closestEdge} gap="0px" />}
     </div>
   );
 }
@@ -253,7 +210,7 @@ function AddSectionMenu({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="cursor-pointer flex h-12 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-input text-sm text-muted-foreground transition-colors hover:border-ring hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring"
+        className="cursor-pointer flex h-12 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border-strong bg-background text-sm text-muted-foreground transition-colors hover:border-ring hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring"
       >
         <Plus className="w-4 h-4" />
         Adicionar seção

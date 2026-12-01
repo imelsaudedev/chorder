@@ -1,6 +1,7 @@
 "use client";
 
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ClientServiceSection, ClientServiceUnit } from "@/prisma/models";
 import { useRef } from "react";
 import { DrawerState, findUnitByClientId } from "../hooks/usePlanEditor";
@@ -23,8 +24,9 @@ type ServiceItemDrawerProps = {
 
 // Editor de item em drawer: usado no celular e no editor de template. No
 // desktop do editor de culto o mesmo conteúdo aparece no painel lateral
-// (ver ServicePlanEditor). Música abre em tela cheia; os outros tipos, num
-// drawer à direita.
+// (ver ServicePlanEditor). Música abre em tela cheia; os outros tipos, de
+// baixo no celular e pela direita a partir de `sm` (como o ResponsiveModal).
+// A gaveta de baixo é alta e fixa: com o teclado aberto sobra o máximo de tela.
 export default function ServiceItemDrawer({
   drawerState,
   sections,
@@ -37,6 +39,7 @@ export default function ServiceItemDrawer({
 }: ServiceItemDrawerProps) {
   const mode = usePlanMode();
   const formRef = useRef<UnitFormHandle>(null);
+  const isWide = useMediaQuery("(min-width: 640px)");
 
   const found =
     drawerState.type === "edit-unit" ? findUnitByClientId(sections, drawerState.clientId) : null;
@@ -61,13 +64,13 @@ export default function ServiceItemDrawer({
     <Drawer
       open={isOpen}
       onOpenChange={handleOpenChange}
-      direction={isSong ? "bottom" : "right"}
+      direction={isSong || !isWide ? "bottom" : "right"}
     >
       <DrawerContent
         className={
           isSong
-            ? "data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none"
-            : "flex flex-col"
+            ? "data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none"
+            : "flex flex-col data-[vaul-drawer-direction=bottom]:h-[calc(100dvh-1.5rem)]"
         }
       >
         {isAddSong && drawerState.type === "add-song" && (
@@ -102,7 +105,8 @@ export default function ServiceItemDrawer({
             isNew={isNew}
             onUpdate={(changes) => onUpdateUnit(found.sectionIndex, found.unitIndex, changes)}
             onDiscard={() => onRemoveUnit(found.sectionIndex, found.unitIndex)}
-            onClose={onClose}
+            // o ✕ e o "concluir" também descartam o item novo que ficou em branco
+            onClose={() => handleOpenChange(false)}
           />
         )}
       </DrawerContent>
