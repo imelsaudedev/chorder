@@ -172,11 +172,6 @@ export function isUnitPending(unit: ClientServiceUnit): boolean {
   return summarizeUnit(unit, "").pending;
 }
 
-/** Itens incompletos, na ordem em que aparecem no roteiro. */
-export function listPendingUnits(sections: ClientServiceSection[]): ClientServiceUnit[] {
-  return sections.flatMap((section) => (section.units ?? []).filter(isUnitPending));
-}
-
 export function countPlanProgress(sections: ClientServiceSection[]): { filled: number; total: number } {
   let filled = 0;
   let total = 0;

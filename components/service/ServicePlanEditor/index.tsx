@@ -21,7 +21,6 @@ import ServiceItemDrawer from "./ServiceItemDrawer";
 import { ServiceProfileProvider } from "./ServiceProfileContext";
 import ServiceItemPanel from "./ServiceItemPanel";
 import SongFlow from "./SongFlow";
-import { listPendingUnits } from "./unitSummary";
 import { UnitFormHandle } from "./ServiceItemForms";
 import ServicePlanHeader from "./ServicePlanHeader";
 import ServiceTimeline from "./ServiceTimeline";
@@ -96,18 +95,6 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
     setCompactHeader((compact) => (compact ? top > 8 : top > 40 && overflow > released + COMPACT_HEADER_SLACK));
   }
 
-  const pendingUnits = listPendingUnits(sections);
-  // Rola até o primeiro item incompleto e abre o editor dele (menos Música, que
-  // se resolve escolhendo a música no próprio item).
-  function goToFirstPending() {
-    const first = pendingUnits[0];
-    if (!first) return;
-    document
-      .querySelector(`[data-unit-id="${first.clientId}"]`)
-      ?.scrollIntoView({ block: "center", behavior: "smooth" });
-    if (first.type !== "SONG") openDrawer({ type: "edit-unit", clientId: first.clientId });
-  }
-
   const panelRef = useRef<UnitFormHandle>(null);
   function openDrawer(next: DrawerState) {
     const currentClientId = editor.drawer.type === "edit-unit" ? editor.drawer.clientId : null;
@@ -174,6 +161,12 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
     }
   }
 
+  // Com três botões no celular, "Cancelar" fica sem borda, à esquerda: cabe em 320px.
+  const cancelClass =
+    isNewOrDraft && canPublishDraft
+      ? "max-sm:mr-auto max-sm:border-transparent max-sm:px-1 max-[359px]:px-0! max-sm:text-muted-foreground max-sm:shadow-none"
+      : undefined;
+
   return (
     <ServiceProfileProvider value={profile}>
     <div className="flex flex-col h-dvh">
@@ -189,7 +182,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
       {/* Timeline (rola) + painel de edição ao lado, quando visível. O painel fica
           fora da área que rola: a altura dele é a da própria faixa entre o
           cabeçalho e o rodapé, então nunca passa por baixo do rodapé. */}
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 bg-muted/10">
         <div
           className="min-w-0 flex-1 overflow-y-auto px-page"
           onScroll={handleScroll}
@@ -254,7 +247,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
       </div>
 
       <FormFooter
-        className="px-page sm:px-page lg:px-page"
+        className="px-page max-[359px]:px-3 sm:px-page lg:px-page"
         disabled={
           !hasSections ||
           (isNewOrDraft && canPublishDraft
@@ -283,35 +276,13 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
             <Button
               type="button"
               variant="outline"
+              className="max-sm:px-3"
               disabled={editor.isSaving || !hasSections || (!editor.isDirty && !!editor.service.id)}
               onClick={() => handleSave("DRAFT")}
             >
               {tService("saveDraft")}
             </Button>
           ) : undefined
-        }
-        status={
-          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-            {editor.isSaving ? (
-              "Salvando…"
-            ) : editor.isDirty ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-secondary" />
-                Não salvo · rascunho neste aparelho
-              </span>
-            ) : (
-              "Tudo salvo"
-            )}
-            {pendingUnits.length > 0 && (
-              <button
-                type="button"
-                onClick={goToFirstPending}
-                className="cursor-pointer rounded-sm font-medium text-warning-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                {pendingUnits.length} {pendingUnits.length === 1 ? "item pendente" : "itens pendentes"}
-              </button>
-            )}
-          </span>
         }
         cancelButton={
           editor.isDirty ? (
@@ -321,10 +292,10 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
                 router.push(viewUrl);
               }}
             >
-              <Button type="button" variant="outline">{t("cancel")}</Button>
+              <Button type="button" variant="outline" className={cancelClass}>{t("cancel")}</Button>
             </ConfirmDiscardDialog>
           ) : (
-            <Button type="button" variant="outline" onClick={() => router.push(viewUrl)}>
+            <Button type="button" variant="outline" className={cancelClass} onClick={() => router.push(viewUrl)}>
               {t("cancel")}
             </Button>
           )
