@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import AdminBackLink from "@/components/admin/AdminBackLink";
 import Main from "@/components/common/Main";
 import PageTitleBlock from "@/components/common/PageTitleBlock";
 import { getSongEmbeddingsStatus } from "@/lib/song-embeddings";
@@ -14,7 +15,7 @@ export default async function AdminEmbeddingsPage() {
 
   return (
     <>
-      <PageTitleBlock title={t("title")} />
+      <PageTitleBlock title={t("title")} backLink={<AdminBackLink />} />
       <Main>
         <EmbeddingsAdminClient initialStatus={status} />
       </Main>

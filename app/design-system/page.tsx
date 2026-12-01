@@ -124,6 +124,10 @@ export default function DesignSystemPage() {
       <header className="border-b border-zinc-100 bg-white sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <a href="/admin" className="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900">
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              Admin
+            </a>
             <span className="font-display font-bold text-lg text-zinc-900">Design System</span>
             <span className="text-xs bg-secondary/10 text-secondary font-medium px-2 py-0.5 rounded-full">chorder-alt</span>
           </div>

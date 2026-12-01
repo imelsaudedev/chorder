@@ -1,14 +1,13 @@
 export const dynamic = "force-dynamic";
 
+import AdminBackLink from "@/components/admin/AdminBackLink";
 import Main from "@/components/common/Main";
 import PageTitleBlock from "@/components/common/PageTitleBlock";
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import { getUnseenNewUserIdsForAdmin } from "@/lib/notifications";
 import { canAccessAdmin } from "@/lib/permissions";
 import prisma from "@/prisma/client";
-import { Sparkles } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import UsersAdminClient, {
   type AdminUserFilter,
   type AdminUserRow,
@@ -69,17 +68,8 @@ export default async function AdminUsersPage({
 
   return (
     <>
-      <PageTitleBlock title={t("title")} />
+      <PageTitleBlock title={t("title")} backLink={<AdminBackLink />} />
       <Main>
-        <div className="mb-4 flex justify-end">
-          <Link
-            href="/admin/embeddings"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-subtle transition-colors"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-            {t("semanticSearchLink")}
-          </Link>
-        </div>
         <UsersAdminClient
           users={mappedUsers}
           currentUserId={live.userId}

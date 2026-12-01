@@ -1,4 +1,4 @@
-import BackLink from "@/components/common/BackLink";
+import AdminBackLink from "@/components/admin/AdminBackLink";
 import PageTitleBlock from "@/components/common/PageTitleBlock";
 import Main from "@/components/common/Main";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
@@ -11,7 +11,7 @@ export default function TemplatesPage() {
   return (
     <>
       <PageTitleBlock
-        backLink={<BackLink href="/services" text="Liturgias" />}
+        backLink={<AdminBackLink />}
         title="Modelos de liturgia"
       />
 

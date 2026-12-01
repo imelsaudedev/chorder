@@ -1,12 +1,12 @@
 "use client";
 
+import { isEditPage } from "@/lib/nav-routes";
 import { usePathname } from "next/navigation";
 
 export default function ContentWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const pathParts = pathname.split("/");
-  const isFullPage = pathname.includes("/edit") || pathname.includes("/new") ||
-    (pathname.startsWith("/admin/templates/") && pathParts.length > 3);
+  const isFullPage = isEditPage(pathname);
   const isListPage = pathParts.length === 2 || pathname.startsWith("/songs/categoria/");
 
   // `--content-left` repete a margem para os elementos `fixed` (voltar ao topo) não ficarem sob a barra lateral.

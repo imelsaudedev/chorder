@@ -6,9 +6,8 @@ import type {
   BackfillBatchResult,
   SongEmbeddingsStatus,
 } from "@/lib/song-embeddings";
-import { ArrowLeft, CheckCircle2, Loader2, Pause, Play, Sparkles } from "lucide-react";
+import { CheckCircle2, Loader2, Pause, Play, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -92,17 +91,7 @@ export default function EmbeddingsAdminClient({
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-12">
-      <div>
-        <Link
-          href="/admin/users"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {t("backToUsers")}
-        </Link>
-      </div>
-
+    <div className="max-w-2xl space-y-6 pb-12">
       <section className="rounded-xl border border-border bg-card p-6 shadow-xs space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
