@@ -15,6 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { useViewer } from "@/components/auth/ViewerProvider";
 import PeopleField from "@/components/service/PeopleField";
 import { Input } from "@/components/ui/input";
 import {
@@ -105,6 +106,7 @@ export default function ServicePlanDrawer({
   deleting = false,
 }: ServicePlanDrawerProps) {
   const t = useTranslations();
+  const viewer = useViewer();
   const profile = serviceProfile(isPersonal ? "PERSONAL" : "CHURCH");
   // O resolver é criado uma vez; lê o perfil atual por aqui (a gaveta serve a perfis diferentes).
   const titleMessage = t("ServiceData.titleRequired");
@@ -116,7 +118,10 @@ export default function ServicePlanDrawer({
     const date = isNew ? null : (defaultValues?.date ?? new Date());
     return {
       title: isNew ? "" : (defaultValues?.title ?? ""),
-      leaders: leadersOf({ leaders: defaultValues?.leaders, worshipLeader: defaultValues?.worshipLeader }),
+      // Liturgia nova: quem está criando já vem como dirigente (pode tirar ou trocar).
+      leaders: isNew && viewer.person
+        ? [{ userId: viewer.person.id, name: viewer.person.name }]
+        : leadersOf({ leaders: defaultValues?.leaders, worshipLeader: defaultValues?.worshipLeader }),
       date,
       startTime: date ? timeFromDate(date) : "",
     };

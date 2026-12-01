@@ -104,8 +104,9 @@ export default function PeopleField({
   const hasSingleValue = single && value.length > 0;
   const chosenIds = new Set(value.map((v) => v.userId).filter(Boolean));
   const suggestions = people.filter((p) => !chosenIds.has(p.id));
-  const recent = suggestions.filter((p) => p.recent);
-  const others = suggestions.filter((p) => !p.recent);
+  const mine = suggestions.filter((p) => p.me);
+  const recent = suggestions.filter((p) => p.recent && !p.me);
+  const others = suggestions.filter((p) => !p.recent && !p.me);
   const typed = text.trim();
   const canAddFree =
     typed !== "" && !suggestions.some((p) => sameName(p.name, typed)) && !value.some((v) => sameName(v.name, typed));
@@ -113,7 +114,7 @@ export default function PeopleField({
 
   // Item marcado: controlado, para o primeiro da lista ficar marcado também depois que a busca
   // (que espera a digitação parar) troca as sugestões. Sem isso o Enter não faria nada.
-  const shown = typed ? suggestions : [...recent, ...others];
+  const shown = typed ? suggestions : [...mine, ...recent, ...others];
   const firstValue = shown[0] ? `pessoa-${shown[0].id}` : canAddFree ? "adicionar-sem-conta" : "";
   const [active, setActive] = useState("");
   useEffect(() => setActive(firstValue), [firstValue]);
@@ -278,6 +279,13 @@ export default function PeopleField({
               <Command.Empty className="px-2 py-3 text-sm text-muted-foreground">{t("peopleEmpty")}</Command.Empty>
             )}
 
+            {mine.length > 0 && !typed && (
+              <Command.Group className={groupClass}>
+                {mine.map((p) => (
+                  <PersonRow key={p.id} person={p} query="" onPick={add} />
+                ))}
+              </Command.Group>
+            )}
             {recent.length > 0 && !typed && (
               <Command.Group heading={t(kind === "preacher" ? "peoplePreachedRecent" : "peopleRecent")} className={groupClass}>
                 {recent.map((p) => (
@@ -325,10 +333,11 @@ function PersonRow({
   query,
   onPick,
 }: {
-  person: { id: string; name: string; image: string | null };
+  person: { id: string; name: string; image: string | null; me?: boolean };
   query: string;
   onPick: (entry: ServiceLeaderEntry) => void;
 }) {
+  const t = useTranslations("ServiceData");
   return (
     <Command.Item value={`pessoa-${person.id}`} onSelect={() => onPick({ userId: person.id, name: person.name })} className={itemClass}>
       <Avatar className="size-8" aria-hidden>
@@ -337,6 +346,7 @@ function PersonRow({
       </Avatar>
       <span>
         <Highlight name={person.name} query={query} />
+        {person.me && <span className="text-muted-foreground"> ({t("peopleYou")})</span>}
       </span>
     </Command.Item>
   );

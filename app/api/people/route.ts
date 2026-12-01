@@ -1,9 +1,10 @@
 import { getLiveUserAuth } from "@/lib/auth-guard";
+import { getCurrentPerson } from "@/lib/current-person";
 import prisma from "@/prisma/client";
 import type { ServicePlan } from "@/prisma/models";
 import { NextResponse } from "next/server";
 
-export type PersonOption = { id: string; name: string; image: string | null; recent?: boolean };
+export type PersonOption = { id: string; name: string; image: string | null; recent?: boolean; me?: boolean };
 
 const LIMIT = 8;
 const RECENT = 5;
@@ -79,6 +80,9 @@ async function recentPreachers(): Promise<PersonRow[]> {
  * Só id, nome e foto: o e-mail nunca sai daqui. Qualquer pessoa logada pode buscar
  * (quem monta uma liturgia pessoal também escolhe quem conduz); `/api/admin/users` segue só do Admin.
  *
+ * A própria pessoa vem sempre primeiro (`me`), com o campo vazio ou quando a busca bate com o nome dela:
+ * sem isso, quem está depois das primeiras da ordem alfabética só aparecia digitando.
+ *
  * `?for=preacher` troca quem vem primeiro com o campo vazio: quem pregou recentemente, em vez de quem
  * conduziu (o padrão, `?for=leader`).
  */
@@ -94,8 +98,15 @@ export async function GET(request: Request) {
 
   // Campo ainda vazio: quem fez o papel nos últimos cultos da igreja vem primeiro, depois a ordem alfabética.
   // Só cultos publicados da igreja entram, para não expor liturgias pessoais de outras pessoas.
+  const current = await getCurrentPerson();
+  const me: PersonOption | null =
+    current && (!q || current.name.toLocaleLowerCase("pt-BR").includes(q.toLocaleLowerCase("pt-BR")))
+      ? { ...current, me: true }
+      : null;
+  const notMe = <T extends { id: string }>(list: T[]) => list.filter((p) => p.id !== current?.id);
+
   const recentRows = q ? [] : kind === "preacher" ? await recentPreachers() : await recentLeaders();
-  const recent: PersonOption[] = recentRows.flatMap((u) =>
+  const recent: PersonOption[] = notMe(recentRows).flatMap((u) =>
     u.name ? [{ id: u.id, name: u.name, image: u.image, recent: true }] : []
   );
 
@@ -109,8 +120,8 @@ export async function GET(request: Request) {
   });
 
   const recentIds = new Set(recent.map((p) => p.id));
-  const rest = people.flatMap((p) =>
+  const rest = notMe(people).flatMap((p) =>
     p.name && !recentIds.has(p.id) ? [{ id: p.id, name: p.name, image: p.image } satisfies PersonOption] : []
   );
-  return NextResponse.json([...recent, ...rest].slice(0, LIMIT + recent.length));
+  return NextResponse.json([...(me ? [me] : []), ...recent, ...rest].slice(0, LIMIT + recent.length + (me ? 1 : 0)));
 }
