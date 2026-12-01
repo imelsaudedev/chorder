@@ -329,7 +329,7 @@ export default function DesignSystemPage() {
                   <li className="text-zinc-400">↓ 24 até a primeira seção</li>
                 </ol>
                 <p className="mt-3 text-xs text-zinc-500">
-                  Na edição o fundo é <code>bg-muted/30</code>; ao rolar, encolhe para uma linha de 56px. Apagar fica em "Editar dados".
+                  Na edição o fundo é <code>bg-muted/30</code>; ao rolar, encolhe para uma linha de 56px. Apagar fica em &quot;Editar dados&quot;.
                 </p>
               </div>
 
