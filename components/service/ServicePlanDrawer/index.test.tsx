@@ -80,7 +80,11 @@ describe("ServicePlanDrawer (editar dados)", () => {
     renderDrawer({ onDelete });
     fireEvent.click(screen.getByRole("button", { name: "Apagar liturgia" }));
     expect(onDelete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    const confirm = screen.getByRole("button", { name: "Apagar" });
+    // vermelho, sem disputar com o preto padrão da ação
+    expect(confirm.className).toContain("bg-destructive");
+    expect(confirm.className).not.toContain("bg-primary");
+    fireEvent.click(confirm);
     expect(onDelete).toHaveBeenCalled();
   });
 

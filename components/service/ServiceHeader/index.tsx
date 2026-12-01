@@ -43,7 +43,7 @@ function ServiceHeaderContent({ service }: { service: ClientService }) {
       {/* Mesma linha de cima das listas (36px), para o título ficar na mesma altura. */}
       <div className="mb-1.5 flex h-9 items-center justify-between gap-2 sm:mb-2">
         <BackLink href="/services" text={t("Messages.services")} />
-        <div className="-mr-2 flex items-center gap-1">
+        <div className="flex items-center gap-1">
           {showHolyrics && <HolyricsSetlistButton service={service} />}
           {canShare && (
             <Button

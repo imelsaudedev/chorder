@@ -141,7 +141,7 @@ export default function ServiceList({ services, scope = "CHURCH" }: ServiceListP
     <div className="@container">
       {drafts.length > 0 && (
         <Section title={t("myDrafts")}>
-          <div className={cn(CARD, "border-warning-border bg-warning-bg/40")}>
+          <div className={cn(CARD, "border-warning-border bg-warning-subtle")}>
             <div className="divide-y divide-border">
               {drafts.map((service) => (
                 <ServiceRow

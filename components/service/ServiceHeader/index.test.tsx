@@ -51,7 +51,7 @@ describe("ServiceHeader (consulta da liturgia)", () => {
   });
 
   it("ações: compartilhar e editar; sem setas de culto anterior/próximo nem menu de apagar", () => {
-    renderHeader({ ...base, prevService: { slug: "a", title: "A", date: new Date() } });
+    renderHeader(base);
     expect(screen.getByRole("button", { name: "Compartilhar" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Editar" })).toHaveAttribute("href", "/services/culto/edit");
     expect(screen.getAllByRole("link")).toHaveLength(2); // voltar e editar

@@ -113,7 +113,7 @@ export default function ProfileClient({ user }: ProfileClientProps) {
       return (
         <span
           key={role}
-          className="inline-flex items-center gap-1.5 rounded-full border border-warning-border bg-warning-bg px-3 py-1 text-xs font-medium text-warning-text"
+          className="inline-flex items-center gap-1.5 rounded-full border border-warning-border bg-warning-subtle px-3 py-1 text-xs font-medium text-warning-text"
         >
           <Shield className="size-3.5" aria-hidden="true" />
           {t("roleAdmin")}
