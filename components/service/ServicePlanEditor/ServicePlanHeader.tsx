@@ -111,7 +111,7 @@ export default function ServicePlanHeader({ service, onEdit, compact = false }: 
       </div>
 
       <Fold open={!compact}>
-        <div className="pt-1 sm:pt-2">
+        <div className="pt-3">
           <ServiceMetaLines
             date={date}
             leader={service.worshipLeader}
@@ -124,7 +124,7 @@ export default function ServicePlanHeader({ service, onEdit, compact = false }: 
         {(isDraft || total > 0) && (
           <div className="flex flex-wrap items-center gap-3 pt-3">
             {isDraft && (
-              <span className="inline-flex h-6 items-center gap-1 rounded-full border border-warning-border bg-warning-bg px-2 text-xs font-medium text-warning-text">
+              <span className="inline-flex h-6 items-center gap-1 rounded-full border border-warning-border bg-warning-subtle px-2 text-xs font-medium text-warning-text">
                 <Lock className="size-3" aria-hidden="true" />
                 {t("privateDraftBadge")}
               </span>

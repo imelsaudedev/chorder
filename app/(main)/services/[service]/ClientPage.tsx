@@ -96,7 +96,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
         <div className="stage-mode-hidden px-page pb-[var(--space-title-bottom)]">
           <div
             role="status"
-            className="flex items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-bg py-2 pr-2 pl-3 text-sm font-medium text-warning-text"
+            className="flex items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-subtle py-2 pr-2 pl-3 text-sm font-medium text-warning-text"
           >
             <span className="inline-flex min-h-8 min-w-0 items-center gap-2">
               <Lock className="size-4 shrink-0" aria-hidden="true" />

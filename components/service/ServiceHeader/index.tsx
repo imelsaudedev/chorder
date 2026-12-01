@@ -71,7 +71,7 @@ function ServiceHeaderContent({ service }: { service: ClientService }) {
       <Heading level={1} className="text-balance break-words">
         {title}
       </Heading>
-      <div className="mt-1 sm:mt-2">
+      <div className="mt-3">
         <ServiceMetaLines
           date={date}
           leader={service.worshipLeader}

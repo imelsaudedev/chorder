@@ -1,6 +1,10 @@
+"use client";
+
 import LeaderAvatars, { type LeaderPerson } from "@/components/service/LeaderAvatars";
+import { cn } from "@/lib/utils";
 import { Calendar } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useFitsOneLine } from "./useFitsOneLine";
 
 type ServiceMetaLinesProps = {
   /** Data já formatada (a edição acrescenta a hora). */
@@ -14,7 +18,10 @@ type ServiceMetaLinesProps = {
   preacherPeople?: LeaderPerson[];
 };
 
-/** Data, quem dirige e quem prega: o mesmo bloco no cabeçalho da consulta e no da edição. */
+/**
+ * Data, quem dirige e quem prega: o mesmo bloco no cabeçalho da consulta e no da edição. No celular, uma
+ * embaixo da outra. Do tablet em diante, numa linha só quando as três cabem (nunca 2 + 1).
+ */
 export default function ServiceMetaLines({
   date,
   leader,
@@ -24,9 +31,18 @@ export default function ServiceMetaLines({
   preacherPeople = [],
 }: ServiceMetaLinesProps) {
   const t = useTranslations("Service");
+  const [ref, oneLine] = useFitsOneLine<HTMLDivElement>();
 
   return (
-    <div className="flex flex-col gap-1 text-sm leading-5 text-muted-foreground sm:text-base sm:leading-6">
+    <div
+      ref={ref}
+      data-layout={oneLine ? "line" : "stack"}
+      className={cn(
+        // No celular (abaixo de 640px) é sempre uma por linha, mesmo que coubesse.
+        "flex flex-col items-start gap-1 text-sm leading-5 text-muted-foreground sm:text-base sm:leading-6",
+        oneLine && "sm:flex-row sm:gap-4"
+      )}
+    >
       <Line
         mark={
           <span className="grid size-5 shrink-0 place-items-center rounded-full bg-muted/30" aria-hidden="true">
@@ -52,7 +68,8 @@ export default function ServiceMetaLines({
 
 function Line({ mark, children }: { mark: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2">
+    // `w-max max-w-full`: a largura do item é a do texto, para dar para medir se tudo cabe numa linha.
+    <div className="flex w-max max-w-full shrink-0 items-start gap-2">
       {/* A marca (20px) fica centrada na primeira linha, mesmo que o texto quebre. */}
       {mark && <span className="flex h-5 shrink-0 items-center sm:h-6">{mark}</span>}
       <span className="min-w-0 break-words">{children}</span>

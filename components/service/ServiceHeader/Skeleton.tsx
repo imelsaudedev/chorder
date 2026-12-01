@@ -11,7 +11,7 @@ export default function ServiceHeaderSkeleton() {
         <BackLink href="/services" text={t("services")} />
       </div>
       <Skeleton className="h-8 w-72 max-w-full bg-muted/40 sm:h-9 lg:h-11" />
-      <Skeleton className="mt-2 h-5 w-48 bg-muted/30" />
+      <Skeleton className="mt-3 h-5 w-48 bg-muted/30" />
       <Skeleton className="mt-1 h-5 w-64 max-w-full bg-muted/30" />
     </div>
   );

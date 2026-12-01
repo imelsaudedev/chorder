@@ -43,6 +43,10 @@ Definidos em `app/globals.css` (`:root`) e expostos ao Tailwind em `@theme inlin
 | `--ring` | `hsl(221 83% 53%)` | anel de foco |
 | `--radius` | `0.5rem` | base; `rounded-md` = −2px, `rounded-sm` = −4px |
 
+**Estados** (cada um com sólido, `-foreground`, `-subtle` fundo suave, `-muted` fundo médio, `-border` e `-text`):
+`danger` (erro), `warning` (aviso), `success` (sucesso) e `info`. Faixa ou selo de aviso: `bg-warning-subtle`
+`border-warning-border` `text-warning-text` (claro: `#fffbeb`, `#fde68a`, `#92400e`). Não existe `warning-bg`.
+
 Variações do azul que o app já usa como "tokens por transparência": `secondary/5` (cartão das próximas liturgias),
 `secondary/10` (faixa de mês, selo), `secondary/15` (divisor), `secondary/20` (halo), `secondary/40` (trilho).
 
@@ -107,9 +111,9 @@ Mesma estrutura em `ServiceHeader` e `ServicePlanHeader`; o bloco de data e nome
 
 - **Linha de cima** (36px): voltar à esquerda; ações à direita (`ghost` com realce neutro `bg-muted/30`, vão de 4px): Holyrics (só Mídia e Admin, culto da igreja; ponto laranja quando há música sem vínculo), Compartilhar e Editar. No celular só o ícone (quadrado de 36px); do tablet em diante, ícone e rótulo. Sem setas de culto anterior e próximo.
 - **Título** inteiro (`heading-xl`: 28 / 32 / 40), quebrando em linhas.
-- **Data, "Dirigido por" e "Sermão por"**: `caption` 14px (linha 20), 16px (linha 24) a partir do tablet; nomes em 500. Marca de 20px (calendário num círculo; fotos de quem dirige e prega), 8px até o texto, 4px entre linhas. Sem a informação, a linha não aparece.
-- **Espaços:** topo 16 / 20; ações → título 6 / 8; título → data 4 / 8; depois do bloco, `--space-title-bottom` (16 / 24); abas → primeira seção 24.
-- **Rascunho:** uma linha (cadeado, "Rascunho · não publicado", Publicar `sm`), `py-2 pl-3 pr-2`.
+- **Data, "Dirigido por" e "Sermão por"**: `caption` 14px (linha 20), 16px (linha 24) a partir do tablet; nomes em 500. Marca de 20px (calendário num círculo; fotos de quem dirige e prega), 8px até o texto. No celular (abaixo de 640px), **sempre uma por linha** (4px entre elas). Do tablet em diante, **numa linha só quando as três cabem** (16px entre elas), nunca 2 + 1 (`useFitsOneLine`). Sem a informação, ela não aparece.
+- **Espaços:** topo 16 / 20; ações → título 6 / 8; título → data 12 (o bloco de três linhas pede mais ar que o subtítulo das listas, que usa 4 / 8); depois do bloco, `--space-title-bottom` (16 / 24); abas → primeira seção 24.
+- **Rascunho:** faixa de aviso (`warning-subtle`, borda `warning-border`, texto `warning-text`), uma linha (cadeado, "Rascunho · não publicado", Publicar `sm`), `py-2 pl-3 pr-2`.
 - **Edição:** fundo `bg-muted/30`, "Editando roteiro" no lugar do voltar (sair é o Cancelar do rodapé), botão **Editar dados**, selo "Rascunho" (12px) e progresso. Ao rolar a lista encolhe para uma linha de 56px (título em `heading-md` 16 / 17 / 18, "n de n" e o lápis); só quando a rolagem que sobra é maior que a altura liberada.
 - **Apagar liturgia** fica no fim da gaveta "Editar dados", com confirmação.
 
