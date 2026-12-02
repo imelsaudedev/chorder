@@ -1,31 +1,44 @@
 import { auth } from "@/auth";
+import AccountMenu from "@/components/common/NavBar/AccountMenu";
+import GuestMenu from "@/components/common/NavBar/GuestMenu";
 import { getLiveUserAuth } from "@/lib/auth-guard";
+import { getUnseenNewUserIdsForAdmin } from "@/lib/notifications";
 import { canAccessAdmin } from "@/lib/permissions";
 import prisma from "@/prisma/client";
-import UserNavView from "./UserNavView";
 
-export default async function UserNav() {
+/**
+ * Monta o menu final da barra (Conta para quem entrou, Mais para o visitante) nas duas
+ * posições: lateral (desktop) e de baixo (celular). Os dados são buscados uma vez só.
+ */
+export async function getAccountNavs(): Promise<{ sidebar: React.ReactNode; bottom: React.ReactNode }> {
   const [session, live] = await Promise.all([auth(), getLiveUserAuth()]);
-  if (!session?.user) return null;
+  if (!session?.user || !live.authenticated) {
+    return { sidebar: <GuestMenu variant="sidebar" />, bottom: <GuestMenu variant="bottom" /> };
+  }
 
-  const dbUser = live.authenticated
-    ? await prisma.user.findUnique({
-        where: { id: live.userId },
-        select: { name: true, email: true, image: true },
-      })
-    : null;
+  const isAdmin = canAccessAdmin(live.roles);
+  const [dbUser, unseen] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: live.userId },
+      select: { name: true, email: true, image: true },
+    }),
+    isAdmin ? getUnseenNewUserIdsForAdmin(live.userId).catch(() => []) : Promise.resolve([]),
+  ]);
 
-  const name = dbUser?.name ?? session.user.name;
-  const email = dbUser?.email ?? session.user.email;
-  const image = dbUser?.image ?? session.user.image;
-  const isRealAdmin = live.authenticated && canAccessAdmin(live.realRoles);
-
-  return (
-    <UserNavView
-      user={{ name, email, image }}
-      isRealAdmin={isRealAdmin}
-      activeRoles={live.roles}
-      isPreviewing={live.isPreviewing}
-    />
-  );
+  const props = {
+    user: {
+      name: dbUser?.name ?? session.user.name,
+      email: dbUser?.email ?? session.user.email,
+      image: dbUser?.image ?? session.user.image,
+    },
+    isAdmin,
+    isRealAdmin: canAccessAdmin(live.realRoles),
+    activeRoles: live.roles,
+    isPreviewing: live.isPreviewing,
+    unseenCount: unseen.length,
+  };
+  return {
+    sidebar: <AccountMenu variant="sidebar" {...props} />,
+    bottom: <AccountMenu variant="bottom" {...props} />,
+  };
 }

@@ -3,11 +3,9 @@
 import clsx from "clsx";
 import { useBottomNavVisible } from "@/hooks/useBottomNavVisible";
 import { isAdminArea, isEditPage } from "@/lib/nav-routes";
-import { ThemeMenu, ThemeSheet } from "@/components/common/Theme/ThemeToggle";
 import {
   ListMusic,
   LogIn,
-  MessageCircleHeart,
   Music,
   Shield,
 } from "lucide-react";
@@ -16,15 +14,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 type NavBarProps = {
-  userNav?: React.ReactNode;
-  notificationsNav?: React.ReactNode;
+  /** Menu final (Conta ou Mais) na barra lateral e na de baixo. */
+  accountSidebar?: React.ReactNode;
+  accountBottom?: React.ReactNode;
   isAuthenticated?: boolean;
   isAdmin?: boolean;
 };
 
 export default function NavBar({
-  userNav,
-  notificationsNav,
+  accountSidebar,
+  accountBottom,
   isAuthenticated = true,
   isAdmin = false,
 }: NavBarProps) {
@@ -53,12 +52,6 @@ export default function NavBar({
         label={t("songs")}
         active={currentPage === "songs"}
       />
-      <NavItem
-        href="/feedback"
-        icon={<MessageCircleHeart size={24} />}
-        label={t("feedback")}
-        active={currentPage === "feedback"}
-      />
       {isAdmin && (
         <NavItem
           href="/admin"
@@ -70,11 +63,7 @@ export default function NavBar({
     </>
   );
 
-  const authSlot = isAuthenticated ? (
-    userNav ? (
-      <div className="flex flex-col items-center">{userNav}</div>
-    ) : null
-  ) : (
+  const signInItem = !isAuthenticated && (
     <NavItem
       href="/login"
       icon={<LogIn size={22} />}
@@ -96,9 +85,8 @@ export default function NavBar({
           {items}
         </div>
         <div className="mt-auto flex flex-col items-center pb-6 gap-4">
-          {isAuthenticated && notificationsNav}
-          <ThemeMenu />
-          {authSlot}
+          {signInItem}
+          {accountSidebar}
         </div>
       </nav>
 
@@ -107,17 +95,8 @@ export default function NavBar({
         <nav className="sm:hidden fixed bottom-0 left-0 w-full z-40 bg-background/80 backdrop-blur-lg shadow-md border-t border-border/50">
           <div className="flex justify-around py-3 items-center">
             {items}
-            {isAuthenticated && notificationsNav && (
-              <div className="flex flex-col items-center justify-center -mt-1">
-                {notificationsNav}
-              </div>
-            )}
-            <ThemeSheet />
-            {authSlot && (
-              <div className="flex flex-col items-center justify-center -mt-1">
-                {authSlot}
-              </div>
-            )}
+            {signInItem}
+            {accountBottom}
           </div>
         </nav>
       )}

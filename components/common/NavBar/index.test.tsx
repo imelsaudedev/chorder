@@ -8,25 +8,28 @@ vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,
 }));
 vi.mock("@/hooks/useBottomNavVisible", () => ({ useBottomNavVisible: () => false }));
-vi.mock("@/components/common/Theme/ThemeToggle", () => ({ ThemeMenu: () => null, ThemeSheet: () => null }));
 
 describe("NavBar", () => {
-  it("visitante: Liturgias some (não aparece apagada) e há o botão Entrar", () => {
-    render(<NavBar isAuthenticated={false} />);
+  it("visitante: Liturgias some, não há Feedback solto e há Entrar e o menu Mais", () => {
+    render(<NavBar isAuthenticated={false} accountSidebar={<span>mais</span>} />);
     expect(screen.queryByText("services")).not.toBeInTheDocument();
+    expect(screen.queryByText("feedback")).not.toBeInTheDocument();
     expect(screen.getByText("songs")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /signIn/ })).toHaveAttribute("href", "/login");
+    expect(screen.getByText("mais")).toBeInTheDocument();
   });
 
-  it("logado: Liturgias aparece como link", () => {
-    render(<NavBar isAuthenticated userNav={<span>conta</span>} />);
+  it("logado: Liturgias aparece como link, sem Entrar", () => {
+    render(<NavBar isAuthenticated accountSidebar={<span>conta</span>} />);
     expect(screen.getByRole("link", { name: /services/ })).toHaveAttribute("href", "/services");
+    expect(screen.queryByText("signIn")).not.toBeInTheDocument();
+    expect(screen.getByText("conta")).toBeInTheDocument();
   });
 
-  it("o atalho Admin só aparece para Admin", () => {
+  it("o atalho Admin leva a /admin e só aparece para Admin", () => {
     const { rerender } = render(<NavBar isAuthenticated isAdmin={false} />);
     expect(screen.queryByText("admin")).not.toBeInTheDocument();
     rerender(<NavBar isAuthenticated isAdmin />);
-    expect(screen.getByText("admin")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /admin/ })).toHaveAttribute("href", "/admin");
   });
 });
