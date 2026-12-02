@@ -16,3 +16,14 @@ export const MEDIA_COLOR_NAMES: Record<string, string> = {
   "#8b5cf6": "Violeta",
   "#6b7280": "Cinza",
 };
+
+/** Bolinhas de cor das funções que usam cores (ex.: Luzes). */
+export const MEDIA_LIGHT_COLORS = [
+  { id: "roxo", label: "Roxo", hex: "#8b5cf6" },
+  { id: "vermelho", label: "Vermelho", hex: "#ef4444" },
+  { id: "azul", label: "Azul", hex: "#3b82f6" },
+  { id: "verde", label: "Verde", hex: "#22c55e" },
+  { id: "ambar", label: "Âmbar", hex: "#f59e0b" },
+  { id: "rosa", label: "Rosa", hex: "#ec4899" },
+  { id: "branco", label: "Branco", hex: "#ffffff" },
+] as const;

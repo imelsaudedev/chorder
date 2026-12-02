@@ -33,7 +33,11 @@ export async function GET(
     select: { id: true },
   });
   if (!row) return new Response("Service not found", { status: 404 });
-  return Response.json(await getServiceMedia(row.id));
+  const [media, functions] = await Promise.all([
+    getServiceMedia(row.id),
+    prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }),
+  ]);
+  return Response.json({ ...media, functions });
 }
 
 export async function PUT(

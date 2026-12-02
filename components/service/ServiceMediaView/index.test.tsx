@@ -1,0 +1,118 @@
+import { ViewerProvider } from "@/components/auth/ViewerProvider";
+import { ClientService } from "@/prisma/models";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import ServiceMediaView from "./index";
+
+const functions = [
+  { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0 },
+  { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1 },
+];
+
+const service = {
+  slug: "culto-1",
+  date: new Date("2026-12-06T10:00:00"),
+  plan: {
+    startTime: "10:00",
+    sections: [
+      {
+        id: "s1",
+        label: "Louvor",
+        units: [{ clientId: "u1", type: "OUTRO", label: "Abertura", durationMin: 5, order: 0, metadata: null }],
+      },
+    ],
+  },
+} as unknown as ClientService;
+
+const entry = { id: "e1", kind: "note", functionId: 1, text: "Subir o microfone", colors: [], done: false };
+
+let puts: unknown[] = [];
+let stored: { data: unknown; updatedAt: string | null };
+
+beforeAll(() => {
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  window.matchMedia ??= ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
+});
+
+beforeEach(() => {
+  puts = [];
+  stored = { data: { entries: { u1: [entry] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(init.body as string);
+        puts.push(body);
+        stored = { data: body.data, updatedAt: "2026-12-02T00:00:00.000Z" };
+        return new Response(JSON.stringify(stored), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ...stored, functions }), { status: 200 });
+    })
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function renderView(roles: ("MEDIA" | "WORSHIP")[]) {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <ViewerProvider authenticated roles={roles}>
+        <ServiceMediaView service={service} />
+      </ViewerProvider>
+    </SWRConfig>
+  );
+}
+
+describe("ServiceMediaView", () => {
+  it("mostra a nota; a Mídia vê os botões de edição", async () => {
+    renderView(["MEDIA"]);
+    expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Adicionar/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+  });
+
+  it("o Louvor só lê: nada de botões de edição", async () => {
+    renderView(["WORSHIP"]);
+    expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Adicionar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+  });
+
+  it("remove e marca como feito, gravando com o updatedAt lido", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: "Marcar como feito" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ updatedAt: "2026-12-01T00:00:00.000Z" });
+    expect((puts[0] as { data: { entries: { u1: { done: boolean }[] } } }).data.entries.u1[0].done).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remover" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect((puts[1] as { data: { entries: object } }).data.entries).toEqual({});
+  });
+
+  it("filtra por função", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("radio", { name: "Luzes" }));
+    expect(screen.queryByText("Subir o microfone")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Áudio" }));
+    expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
+  });
+
+  it("adiciona uma nota de Luzes com cores", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Luzes" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Roxo" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Azul" }));
+    fireEvent.change(within(dialog).getByLabelText("Nota"), { target: { value: "Fundo escuro" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const list = (puts[0] as { data: { entries: { u1: { text: string; colors: string[]; functionId: number }[] } } }).data.entries.u1;
+    expect(list[1]).toMatchObject({ text: "Fundo escuro", colors: ["roxo", "azul"], functionId: 4 });
+  });
+});

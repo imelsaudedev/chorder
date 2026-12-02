@@ -8,19 +8,21 @@ import ServiceConfigProvider, {
 import ServiceActionsBar from "@/components/service/ServiceActionsBar";
 import ServiceHeader from "@/components/service/ServiceHeader";
 import ServiceLiturgyView from "@/components/service/ServiceLiturgyView";
+import ServiceMediaView from "@/components/service/ServiceMediaView";
+import { useViewer } from "@/components/auth/ViewerProvider";
 import ServiceView from "@/components/service/ServiceView";
 import StageEntryButton from "@/components/service/StageMode/StageEntryButton";
 import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeHistory";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
-import { ListOrdered, Loader2, Lock, Music } from "lucide-react";
+import { ListOrdered, Loader2, Lock, MonitorPlay, Music } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 
-type ServiceViewTab = "liturgia" | "cifras";
+type ServiceViewTab = "liturgia" | "midia" | "cifras";
 const VIEW_STORAGE_KEY = "liturgia:visao";
 
 type ClientPageProps = { serviceSlug: string; shareToken?: string | null };
@@ -31,13 +33,18 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const [publishing, setPublishing] = useState(false);
   // Começa em Liturgia (igual no servidor) e aplica a última visão do aparelho após montar.
   const [view, setView] = useState<ServiceViewTab>("liturgia");
+  // A aba Mídia é da equipe e só existe em liturgia da igreja.
+  const viewer = useViewer();
+  const showMediaTab = viewer.canViewChurchServices && service?.scope !== "PERSONAL";
 
   useEffect(() => {
-    if (readStorage<string>(VIEW_STORAGE_KEY, "liturgia") === "cifras") setView("cifras");
+    const saved = readStorage<string>(VIEW_STORAGE_KEY, "liturgia");
+    if (saved === "cifras") setView("cifras");
+    if (saved === "midia" && showMediaTab) setView("midia");
   }, []);
 
   function handleViewChange(next: string) {
-    const nextView: ServiceViewTab = next === "cifras" ? "cifras" : "liturgia";
+    const nextView: ServiceViewTab = next === "cifras" ? "cifras" : next === "midia" ? "midia" : "liturgia";
     setView(nextView);
     writeStorage(VIEW_STORAGE_KEY, nextView);
   }
@@ -128,6 +135,12 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
               <ListOrdered aria-hidden="true" />
               Roteiro
             </TabsTrigger>
+            {showMediaTab && (
+              <TabsTrigger value="midia" className="h-full min-w-24 px-4 cursor-pointer">
+                <MonitorPlay aria-hidden="true" />
+                Mídia
+              </TabsTrigger>
+            )}
             <TabsTrigger value="cifras" className="h-full min-w-24 px-4 cursor-pointer">
               <Music aria-hidden="true" />
               Cifras
@@ -145,6 +158,14 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
             {hasRoteiro && <StageEntryButton onClick={enterRoteiroStage} />}
           </Main>
         </TabsContent>
+
+        {showMediaTab && (
+          <TabsContent value="midia" className="mt-0">
+            <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
+              <ServiceMediaView service={service} />
+            </Main>
+          </TabsContent>
+        )}
 
         <TabsContent value="cifras" className="mt-0">
           <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
