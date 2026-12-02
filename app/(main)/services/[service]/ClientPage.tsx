@@ -136,20 +136,20 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
               <ListOrdered aria-hidden="true" />
               Roteiro
             </TabsTrigger>
+            <TabsTrigger value="cifras" className="h-full min-w-24 px-4 cursor-pointer">
+              <Music aria-hidden="true" />
+              Cifras
+            </TabsTrigger>
             {showMediaTab && (
               <TabsTrigger value="midia" className="h-full min-w-24 px-4 cursor-pointer">
                 <MonitorPlay aria-hidden="true" />
                 Mídia
               </TabsTrigger>
             )}
-            <TabsTrigger value="cifras" className="h-full min-w-24 px-4 cursor-pointer">
-              <Music aria-hidden="true" />
-              Cifras
-            </TabsTrigger>
           </TabsList>
           {service && view === "cifras" && <ServiceActionsBar />}
           {service && view === "midia" && (
-            <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setCrewOpen(true)}>
+            <Button type="button" variant="soft" size="sm" onClick={() => setCrewOpen(true)}>
               <Users aria-hidden="true" /> Equipe
             </Button>
           )}

@@ -155,13 +155,33 @@ describe("ServiceMediaView", () => {
     expect((puts[1] as { data: { entries: object } }).data.entries).toEqual({});
   });
 
-  it("filtra por função", async () => {
+  it("filtra por várias funções sem esconder a programação", async () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
-    fireEvent.click(screen.getByRole("radio", { name: "Luzes" }));
+    const luzes = screen.getByRole("button", { name: "Luzes" });
+    fireEvent.click(luzes);
+    expect(luzes).toHaveAttribute("aria-pressed", "true");
+    // some a nota de Áudio, mas o item do roteiro continua na tela
     expect(screen.queryByText("Subir o microfone")).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Áudio" }));
+    expect(screen.getByText("Abertura")).toBeInTheDocument();
+    // marcar também Áudio traz a nota de volta (seleção múltipla)
+    fireEvent.click(screen.getByRole("button", { name: "Áudio" }));
     expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
+    // desmarcar tudo = ver tudo
+    fireEvent.click(luzes);
+    fireEvent.click(screen.getByRole("button", { name: "Áudio" }));
+    expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
+  });
+
+  it("o Louvor vê a função como etiqueta fixa; a Mídia, como menu para trocar", async () => {
+    const { unmount } = renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.getByRole("button", { name: /Função: Áudio/ })).toBeInTheDocument();
+    unmount();
+    renderView(["WORSHIP"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.queryByRole("button", { name: /Função: Áudio/ })).toBeNull();
+    expect(within(screen.getByTestId("media-entry")).getByText("Áudio")).toBeInTheDocument();
   });
 
   it("adiciona uma nota de Luzes com cores", async () => {

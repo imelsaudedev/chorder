@@ -6,7 +6,7 @@ import { UNIT_CONFIG, ServiceUnitTypeValue } from "@/components/service/ServiceP
 import { summarizeUnit } from "@/components/service/ServicePlanEditor/unitSummary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TogglePill } from "@/components/ui/toggle-pill";
 import { ClientService } from "@/prisma/models";
 import type { MediaEntry } from "@/schemas/service-media";
 import { Plus } from "lucide-react";
@@ -31,7 +31,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   const canEdit = viewer.canEditServiceMedia;
   const { data, functions, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
   const timings = useServiceTimeline(service ?? ({ plan: null, date: new Date() } as ClientService));
-  const [filter, setFilter] = useState<string>("all");
+  // Funções marcadas no filtro (várias); vazio = tudo. O filtro esconde só as notas de outras funções: a programação fica.
+  const [filter, setFilter] = useState<number[]>([]);
   const [form, setForm] = useState<FormState>(null);
 
   if (!service || isLoading || !data) {
@@ -46,7 +47,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
 
   const sections = service.plan?.sections ?? [];
   const fnById = new Map(functions.map((f) => [f.id, f]));
-  const activeFn = filter === "all" ? null : Number(filter);
+  const matches = (e: MediaEntry) => filter.length === 0 || filter.includes(e.functionId);
 
   function updateList(clientId: string, mutate: (list: MediaEntry[]) => MediaEntry[]) {
     if (!data) return;
@@ -59,23 +60,22 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Filtro por função: uma linha só, rola de lado no celular */}
-      <div className="-mx-page overflow-x-auto px-page no-scrollbar">
-        <ToggleGroup type="single" value={filter} aria-label="Filtrar por função" onValueChange={(v) => v && setFilter(v)}>
-          <ToggleGroupItem value="all" className="h-8 shrink-0 px-3 text-sm">Tudo</ToggleGroupItem>
-          {functions.map((f) => (
-            <ToggleGroupItem key={f.id} value={String(f.id)} className="h-8 shrink-0 px-3 text-sm">
-              {f.name}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+      {/* Filtro por função: várias podem estar marcadas; uma linha só, rola de lado no celular */}
+      <div role="group" aria-label="Filtrar por função" className="-mx-page flex gap-1.5 overflow-x-auto px-page no-scrollbar">
+        {functions.map((f) => (
+          <TogglePill
+            key={f.id}
+            pressed={filter.includes(f.id)}
+            color={f.color}
+            onClick={() => setFilter((prev) => (prev.includes(f.id) ? prev.filter((id) => id !== f.id) : [...prev, f.id]))}
+          >
+            {f.name}
+          </TogglePill>
+        ))}
       </div>
 
       {sections.map((section, si) => {
-        const units = (section.units ?? []).filter((unit) => {
-          if (activeFn === null) return true;
-          return (data.entries[unit.clientId] ?? []).some((e) => e.functionId === activeFn);
-        });
+        const units = section.units ?? [];
         if (units.length === 0) return null;
         return (
           <section key={section.id} aria-label={section.label || "Seção"} className="flex flex-col gap-3">
@@ -83,14 +83,12 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               {section.label || "Seção"}
             </h2>
             {units.map((unit) => {
-              const ui = (section.units ?? []).indexOf(unit);
+              const ui = units.indexOf(unit);
               const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
               const Icon = config?.icon;
               const summary = summarizeUnit(unit, config?.label ?? unit.type);
               const startTime = timings[si]?.units[ui]?.startTime;
-              const entries = (data.entries[unit.clientId] ?? []).filter(
-                (e) => activeFn === null || e.functionId === activeFn
-              );
+              const entries = (data.entries[unit.clientId] ?? []).filter(matches);
               return (
                 <div key={unit.clientId} className="flex flex-col gap-1.5">
                   <div className="flex items-center gap-2">
@@ -101,19 +99,29 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                     <span className="min-w-0 flex-1 break-words font-display text-base font-semibold leading-[22px]">
                       {summary.title ?? summary.placeholder}
                     </span>
-                    {canEdit && (
-                      <Button type="button" variant="soft" size="sm" onClick={() => setForm({ clientId: unit.clientId })}>
-                        <Plus className="size-4" aria-hidden="true" /> Adicionar
-                      </Button>
-                    )}
                   </div>
-                  {entries.length > 0 && (
-                    <div className="flex flex-col gap-1.5 pl-14">
+                  {(canEdit || entries.length > 0) && (
+                    <div className="flex flex-col items-start gap-1.5 pl-14">
+                      {canEdit && (
+                        <Button type="button" variant="soft" size="sm" onClick={() => setForm({ clientId: unit.clientId })}>
+                          <Plus aria-hidden="true" /> Adicionar
+                        </Button>
+                      )}
                       {entries.map((entry) => (
                         <MediaEntryCard
                           key={entry.id}
                           entry={entry}
                           fn={fnById.get(entry.functionId)}
+                          functions={functions}
+                          onChangeFunction={(functionId) =>
+                            updateList(unit.clientId, (l) =>
+                              l.map((e) =>
+                                e.id === entry.id
+                                  ? { ...e, functionId, colors: fnById.get(functionId)?.usesColors ? e.colors : [] }
+                                  : e
+                              )
+                            )
+                          }
                           canEdit={canEdit}
                           onToggleDone={() =>
                             updateList(unit.clientId, (l) => l.map((e) => (e.id === entry.id ? { ...e, done: !e.done } : e)))

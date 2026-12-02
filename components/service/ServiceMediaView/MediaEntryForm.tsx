@@ -4,6 +4,7 @@ import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TogglePill } from "@/components/ui/toggle-pill";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import { cn } from "@/lib/utils";
@@ -51,19 +52,9 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
           <Label id="media-function">Função</Label>
           <div role="radiogroup" aria-labelledby="media-function" className="flex flex-wrap gap-1.5">
             {functions.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={functionId === f.id}
-                onClick={() => setFunctionId(f.id)}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-sm transition-colors",
-                  functionId === f.id ? "border-foreground bg-background font-medium" : "border-border text-muted-foreground hover:text-foreground"
-                )}
-              >
+              <TogglePill key={f.id} role="radio" pressed={functionId === f.id} color={f.color} onClick={() => setFunctionId(f.id)}>
                 {f.name}
-              </button>
+              </TogglePill>
             ))}
           </div>
         </div>
