@@ -64,7 +64,8 @@
     "more": "Mais",
     "sendFeedback": "Enviar feedback",
     "notifications": "Notificações",
-    "newCount": "{count, plural, one {# nova} other {# novas}}"
+    "newCount": "{count, plural, one {# nova} other {# novas}}",
+    "close": "Fechar"
   },
   "Modes": {
     "text": "Texto",

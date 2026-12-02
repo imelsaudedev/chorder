@@ -1,7 +1,7 @@
 "use client";
 
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { isTheme, Theme } from "@/lib/theme";
-import { cn } from "@/lib/utils";
 import { LucideIcon, Monitor, Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTheme } from "./ThemeProvider";
@@ -12,29 +12,31 @@ const OPTIONS: { value: Theme; icon: LucideIcon; labelKey: "themeSystem" | "them
   { value: "dark", icon: Moon, labelKey: "themeDark" },
 ];
 
-/** Três opções de tema (Sistema, Claro, Escuro) lado a lado, para dentro dos menus Conta e Mais. */
+/**
+ * Seletor de tema dos menus Conta e Mais: rótulo "Tema" em cima e o seletor segmentado
+ * do design system (`ToggleGroup` de escolha única) com Sistema, Claro e Escuro.
+ */
 export function ThemeOptions() {
   const t = useTranslations("Messages");
   const { theme, setTheme } = useTheme();
   return (
-    <div role="group" aria-label={t("theme")} className="grid grid-cols-3 gap-1.5">
-      {OPTIONS.map(({ value, icon: Icon, labelKey }) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={theme === value}
-          onClick={() => isTheme(value) && setTheme(value)}
-          className={cn(
-            "flex h-12 flex-col items-center justify-center gap-0.5 rounded-md border text-xs cursor-pointer",
-            theme === value
-              ? "border-secondary bg-secondary/10 text-secondary font-semibold"
-              : "border-border text-muted-foreground hover:bg-surface-muted"
-          )}
-        >
-          <Icon size={18} aria-hidden />
-          {t(labelKey)}
-        </button>
-      ))}
+    <div className="flex flex-col gap-1.5">
+      <span id="theme-options-label" className="text-xs text-muted-foreground">
+        {t("theme")}
+      </span>
+      <ToggleGroup
+        type="single"
+        value={theme}
+        aria-labelledby="theme-options-label"
+        onValueChange={(v) => isTheme(v) && setTheme(v)}
+      >
+        {OPTIONS.map(({ value, icon: Icon, labelKey }) => (
+          <ToggleGroupItem key={value} value={value} className="gap-1.5 px-2 text-xs">
+            <Icon size={16} aria-hidden />
+            {t(labelKey)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   );
 }

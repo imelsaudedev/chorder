@@ -3,16 +3,17 @@
 import { ThemeOptions } from "@/components/common/Theme/ThemeOptions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ASSIGNABLE_ROLES } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@prisma/client";
-import { Bell, Check, Eye, Loader2, LogOut, MessageCircleHeart, RotateCcw, User as UserIcon } from "lucide-react";
+import { Bell, Check, ChevronDown, Eye, Loader2, LogOut, MessageCircleHeart, RotateCcw, User as UserIcon } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { MENU_ROW_CLASS, MenuShell, MenuVariant } from "./MenuShell";
+import { MENU_BAND_CLASS, MENU_ROW_CLASS, MENU_SECTION_CLASS, MenuShell, MenuVariant } from "./MenuShell";
 
 export type AccountMenuProps = {
   variant: MenuVariant;
@@ -59,6 +60,7 @@ export default function AccountMenu({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState<UserRole[]>(activeRoles);
   const [isUpdatingPreview, setIsUpdatingPreview] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     setSelectedRoles(activeRoles);
@@ -138,7 +140,7 @@ export default function AccountMenu({
       {(close) => (
         <>
           {(user.name || user.email) && (
-            <div className="flex items-center gap-3 px-2 pb-2">
+            <div className="flex items-center gap-3 px-5 pb-4 pt-5">
               <Avatar className="size-10">
                 <AvatarImage src={user.image ?? undefined} alt="" />
                 <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-display font-semibold">
@@ -149,14 +151,11 @@ export default function AccountMenu({
                 {user.name && <p className="truncate text-sm font-semibold">{user.name}</p>}
                 {user.email && <p className="truncate text-xs text-muted-foreground">{user.email}</p>}
               </div>
-              {isPreviewing && (
-                <span className="ml-auto rounded-full bg-warning-subtle px-1.5 py-0.5 text-[10px] font-semibold text-warning-text">
-                  {t("rolePreviewActive")}
-                </span>
-              )}
             </div>
           )}
 
+          <div className={MENU_BAND_CLASS}>
+          <div className={MENU_SECTION_CLASS}>
           <Link href="/profile" onClick={close} className={MENU_ROW_CLASS}>
             <UserIcon size={20} aria-hidden className="text-muted-foreground" />
             {t("myProfile")}
@@ -176,74 +175,85 @@ export default function AccountMenu({
             <MessageCircleHeart size={20} aria-hidden className="text-muted-foreground" />
             {m("sendFeedback")}
           </Link>
-
-          <div className="px-2 py-2">
-            <ThemeOptions />
-          </div>
-
           {isRealAdmin && (
-            <div className="flex flex-col gap-1 border-t border-border px-2 pt-2">
-              <p className="flex items-center gap-1.5 py-1 text-xs font-medium text-muted-foreground">
-                <Eye className="size-3.5" aria-hidden />
-                {t("rolePreviewTitle")}
-              </p>
-              {ASSIGNABLE_ROLES.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={selectedRoles.includes(role)}
-                  disabled={isUpdatingPreview}
-                  onClick={() => toggleRole(role)}
-                  className="flex h-10 items-center gap-3 rounded-md text-left text-sm cursor-pointer hover:bg-surface-muted"
-                >
-                  <span className="flex size-4 items-center justify-center rounded border border-border-strong">
-                    {selectedRoles.includes(role) && <Check size={12} aria-hidden />}
-                  </span>
-                  {roleLabels[role]}
-                </button>
-              ))}
-              {selectedRoles.length === 0 && (
-                <p className="text-[11px] text-muted-foreground">{t("rolePreviewUserHint")}</p>
-              )}
-              <div className="flex items-center gap-1.5 py-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="h-8 flex-1 text-xs"
-                  disabled={isUpdatingPreview || (!hasSelectionChanged && isPreviewing)}
-                  onClick={() => applyPreview(selectedRoles)}
-                >
-                  {isUpdatingPreview ? <Loader2 className="size-3.5 animate-spin" /> : t("rolePreviewApply")}
-                </Button>
-                {isPreviewing && (
+            <Collapsible open={previewOpen} onOpenChange={setPreviewOpen}>
+              <CollapsibleTrigger className={cn(MENU_ROW_CLASS, "group")}>
+                <Eye size={20} aria-hidden className="text-muted-foreground" />
+                <span className="flex-1">{t("rolePreviewTitle")}</span>
+                <ChevronDown
+                  size={16}
+                  aria-hidden
+                  className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-1 pb-1 pl-2 pr-2">
+                {ASSIGNABLE_ROLES.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={selectedRoles.includes(role)}
+                    disabled={isUpdatingPreview}
+                    onClick={() => toggleRole(role)}
+                    className="flex h-11 items-center gap-3 rounded-md px-2 text-left text-sm cursor-pointer hover:bg-surface-muted sm:h-9"
+                  >
+                    <span className="flex size-4 items-center justify-center rounded border border-border-strong">
+                      {selectedRoles.includes(role) && <Check size={12} aria-hidden />}
+                    </span>
+                    {roleLabels[role]}
+                  </button>
+                ))}
+                {selectedRoles.length === 0 && (
+                  <p className="px-2 text-[11px] text-muted-foreground">{t("rolePreviewUserHint")}</p>
+                )}
+                <div className="mx-2 mt-1 flex items-center gap-1.5">
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    className="h-8 px-2 text-xs"
-                    disabled={isUpdatingPreview}
-                    aria-label={t("rolePreviewReset")}
-                    title={t("rolePreviewReset")}
-                    onClick={() => applyPreview(null)}
+                    variant="secondary"
+                    className="h-8 flex-1 text-xs"
+                    disabled={isUpdatingPreview || (!hasSelectionChanged && isPreviewing)}
+                    onClick={() => applyPreview(selectedRoles)}
                   >
-                    <RotateCcw className="size-3.5" />
+                    {isUpdatingPreview ? <Loader2 className="size-3.5 animate-spin" /> : t("rolePreviewApply")}
                   </Button>
-                )}
-              </div>
-            </div>
+                  {isPreviewing && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2 text-xs"
+                      disabled={isUpdatingPreview}
+                      aria-label={t("rolePreviewReset")}
+                      title={t("rolePreviewReset")}
+                      onClick={() => applyPreview(null)}
+                    >
+                      <RotateCcw className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           )}
+          </div>
 
-          <button
-            type="button"
-            disabled={isSigningOut}
-            onClick={handleSignOut}
-            className={cn(MENU_ROW_CLASS, "mt-1 text-danger-text hover:bg-danger-subtle")}
-          >
-            <LogOut size={20} aria-hidden />
-            <span className="font-medium">{t("logout")}</span>
-          </button>
+          <div className={cn(MENU_SECTION_CLASS, "px-5 py-3")}>
+            <ThemeOptions />
+          </div>
+
+          </div>
+
+          <div className={MENU_SECTION_CLASS}>
+            <button
+              type="button"
+              disabled={isSigningOut}
+              onClick={handleSignOut}
+              className={cn(MENU_ROW_CLASS, "text-danger-text hover:bg-danger-subtle")}
+            >
+              <LogOut size={20} aria-hidden />
+              {t("logout")}
+            </button>
+          </div>
         </>
       )}
     </MenuShell>

@@ -13,7 +13,7 @@ import prisma from "@/prisma/client";
 export async function getAccountNavs(): Promise<{ sidebar: React.ReactNode; bottom: React.ReactNode }> {
   const [session, live] = await Promise.all([auth(), getLiveUserAuth()]);
   if (!session?.user || !live.authenticated) {
-    return { sidebar: <GuestMenu variant="sidebar" />, bottom: <GuestMenu variant="bottom" /> };
+    return { sidebar: <GuestMenu key="sidebar" variant="sidebar" />, bottom: <GuestMenu key="bottom" variant="bottom" /> };
   }
 
   const isAdmin = canAccessAdmin(live.roles);
@@ -38,7 +38,7 @@ export async function getAccountNavs(): Promise<{ sidebar: React.ReactNode; bott
     unseenCount: unseen.length,
   };
   return {
-    sidebar: <AccountMenu variant="sidebar" {...props} />,
-    bottom: <AccountMenu variant="bottom" {...props} />,
+    sidebar: <AccountMenu key="sidebar" variant="sidebar" {...props} />,
+    bottom: <AccountMenu key="bottom" variant="bottom" {...props} />,
   };
 }

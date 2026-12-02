@@ -59,6 +59,35 @@ describe("AccountMenu (celular)", () => {
     expect(screen.getByText("rolePreviewTitle")).toBeInTheDocument();
   });
 
+  it("a gaveta tem um botão Fechar que a fecha sem executar nada", async () => {
+    render(<AccountMenu variant="bottom" user={user} />);
+    await open();
+    const trigger = screen.getByRole("button", { name: "account", hidden: true });
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(screen.getByRole("button", { name: "close" }));
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("Simular perfis começa recolhido e abre ao tocar", async () => {
+    render(<AccountMenu variant="bottom" user={user} isAdmin isRealAdmin />);
+    await open();
+    expect(screen.queryByRole("checkbox", { name: "roleWorship" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /rolePreviewTitle/ }));
+    expect(screen.getByRole("checkbox", { name: "roleWorship" })).toBeInTheDocument();
+  });
+
+  it("simulando, o botão de voltar ao perfil real fica dentro da lista aberta", async () => {
+    const onApplyRolePreview = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AccountMenu variant="bottom" user={user} isRealAdmin isPreviewing onApplyRolePreview={onApplyRolePreview} />
+    );
+    await open();
+    expect(screen.queryByRole("button", { name: "rolePreviewReset" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /rolePreviewTitle/ }));
+    await userEvent.click(screen.getByRole("button", { name: "rolePreviewReset" }));
+    expect(onApplyRolePreview).toHaveBeenCalledWith(null);
+  });
+
   it("Sair chama onSignOut", async () => {
     const onSignOut = vi.fn().mockResolvedValue(undefined);
     render(<AccountMenu variant="bottom" user={user} onSignOut={onSignOut} />);
@@ -74,5 +103,6 @@ describe("GuestMenu", () => {
     await open("more");
     expect(screen.getByRole("link", { name: /sendFeedback/ })).toHaveAttribute("href", "/feedback");
     expect(screen.getByRole("group", { name: "theme" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "themeDark" })).toBeInTheDocument();
   });
 });
