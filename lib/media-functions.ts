@@ -20,10 +20,10 @@ export function parseMediaFunctionFields(
   }
   if (b.color !== undefined || !partial) {
     const color = b.color ?? MEDIA_FUNCTION_PALETTE[5];
-    if (!(MEDIA_FUNCTION_PALETTE as readonly unknown[]).includes(color)) {
-      return { error: "Cor fora da paleta" };
+    if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+      return { error: "Cor inválida (use #rrggbb)" };
     }
-    data.color = color as string;
+    data.color = color.toLowerCase();
   }
   if (b.usesColors !== undefined || !partial) {
     if (b.usesColors !== undefined && typeof b.usesColors !== "boolean") {

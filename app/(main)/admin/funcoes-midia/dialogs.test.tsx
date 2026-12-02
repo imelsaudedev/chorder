@@ -20,6 +20,15 @@ describe("FunctionDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("aceita uma cor qualquer pelo seletor", async () => {
+    const onSave = vi.fn().mockResolvedValue(null);
+    render(<FunctionDialog fn={fn} open onOpenChange={vi.fn()} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText("Outra cor"), { target: { value: "#123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /Salvar/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].color).toBe("#123456");
+  });
+
   it("mostra o erro e mantém a janela aberta", async () => {
     const onSave = vi.fn().mockResolvedValue("Função já existe");
     const onOpenChange = vi.fn();

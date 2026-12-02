@@ -74,6 +74,16 @@ export default function FunctionDialog({ fn, open, onOpenChange, onSave }: Props
                   )}
                 />
               ))}
+              <input
+                type="color"
+                aria-label="Outra cor"
+                value={values.color}
+                onChange={(e) => setValues((v) => ({ ...v, color: e.target.value }))}
+                className={cn(
+                  "size-8 cursor-pointer rounded-full border bg-transparent p-0.5",
+                  (MEDIA_FUNCTION_PALETTE as readonly string[]).includes(values.color) ? "" : "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+                )}
+              />
             </div>
           </div>
 

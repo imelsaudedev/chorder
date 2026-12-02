@@ -35,7 +35,10 @@ describe("camada de mídia", () => {
       data: { name: "OBS", color: "#6b7280", usesColors: false },
     });
     expect("error" in parseMediaFunctionFields({ name: "" }, { partial: false })).toBe(true);
-    expect("error" in parseMediaFunctionFields({ name: "A", color: "#000" }, { partial: false })).toBe(true);
+    expect("error" in parseMediaFunctionFields({ name: "A", color: "azul" }, { partial: false })).toBe(true);
+    expect(parseMediaFunctionFields({ name: "A", color: "#AABBCC" }, { partial: false })).toMatchObject({
+      data: { color: "#aabbcc" },
+    });
     expect(parseMediaFunctionFields({ usesColors: true }, { partial: true })).toEqual({
       data: { usesColors: true },
     });

@@ -1,4 +1,4 @@
-/** Paleta fixa de função (hex): o `Tag` calcula o tom claro/escuro a partir daqui. */
+/** Sugestões de cor de função (hex). Qualquer cor #rrggbb vale: o `Tag` calcula o tom claro/escuro. */
 export const MEDIA_FUNCTION_PALETTE = [
   "#3b82f6", // azul
   "#10b981", // verde
@@ -8,7 +8,7 @@ export const MEDIA_FUNCTION_PALETTE = [
   "#6b7280", // cinza
 ] as const;
 
-export const MEDIA_COLOR_NAMES: Record<(typeof MEDIA_FUNCTION_PALETTE)[number], string> = {
+export const MEDIA_COLOR_NAMES: Record<string, string> = {
   "#3b82f6": "Azul",
   "#10b981": "Verde",
   "#f59e0b": "Âmbar",
