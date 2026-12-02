@@ -16,7 +16,7 @@ import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeH
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
-import { ListOrdered, Loader2, Lock, MonitorPlay, Music } from "lucide-react";
+import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -35,6 +35,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const [view, setView] = useState<ServiceViewTab>("liturgia");
   // A aba Mídia é da equipe e só existe em liturgia da igreja.
   const viewer = useViewer();
+  const [crewOpen, setCrewOpen] = useState(false);
   const showMediaTab = viewer.canViewChurchServices && service?.scope !== "PERSONAL";
 
   useEffect(() => {
@@ -147,6 +148,11 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
             </TabsTrigger>
           </TabsList>
           {service && view === "cifras" && <ServiceActionsBar />}
+          {service && view === "midia" && (
+            <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setCrewOpen(true)}>
+              <Users aria-hidden="true" /> Equipe
+            </Button>
+          )}
         </div>
 
         <TabsContent value="liturgia" className="mt-0">
@@ -162,7 +168,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
         {showMediaTab && (
           <TabsContent value="midia" className="mt-0">
             <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
-              <ServiceMediaView service={service} />
+              <ServiceMediaView service={service} crewOpen={crewOpen} onCrewOpenChange={setCrewOpen} />
             </Main>
           </TabsContent>
         )}

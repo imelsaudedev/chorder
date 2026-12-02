@@ -210,6 +210,10 @@ Dirigente (várias pessoas) na gaveta da liturgia; o pregador, no item Sermão (
 ### Quem conduz na lista, na view e no editor da liturgia
 Na linha da liturgia (`ServiceRow`), no cabeçalho da view (`ServiceHeader`) e no cabeçalho do editor de roteiro (`ServicePlanHeader`), via `components/service/LeaderAvatars`, o dirigente aparece com a foto da conta ao lado do nome, **sem chip**: avatar de 20px (`size-5`), cabe nos 22px da linha e fica na escala dos ícones de 14px; sem foto, iniciais em `secondary/15`. Com mais de uma pessoa, as fotos se sobrepõem (até 3, a primeira por cima; a de baixo é recortada com 2px de folga por máscara, sem anel colorido: o anel dependia da cor do fundo e era cortado pelo `overflow-hidden` do cabeçalho do editor) e o nome é o texto junto ("Hugo, Ana e Caio"). Sem ícone de microfone (nem na lista, nem no cabeçalho da liturgia): só a foto e o nome. Culto antigo, sem a lista de pessoas, mostra só o nome.
 
+### Camada de Mídia (02/12/2026)
+
+Aba **Mídia** do culto (`components/service/ServiceMediaView`): notas e arquivos da equipe de mídia por item do roteiro. **Cartão** (`MediaEntryCard`): fonte 12px/16px (piso do DS); fundo e borda são um tom leve da cor da função (`color-mix` da cor com `--background`, 12% e 30%), **sem borda lateral**; chip da função com `Tag size="xs"`. Em `sm`+ fica numa linha, com a coluna do chip de largura fixa (`sm:w-40`) para as descrições começarem no mesmo ponto. **Cor da função** é um hex qualquer (paleta de 6 só como sugestão em `lib/media-palette.ts`); o `Tag` calcula o par claro/escuro. Não reutilizar `unit-*` (são semânticos de tipo de item). **Bolinhas de cor** (funções com "usa cores"): 32px no formulário, 12px no cartão, seleção múltipla com anel `foreground` (nunca laranja). Filtro por função: `ToggleGroup` segmentado em linha única, rolando de lado no celular. Formulário e equipe do dia em `ResponsiveModal`. Quem não edita (só Mídia e Admin editam) não vê os botões.
+
 ### Blocos da cifra
 Cores por tipo em `components/song/unit-colors.ts` (ver 6.3 para a versão escura proposta).
 

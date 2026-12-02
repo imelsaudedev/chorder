@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Protótipo — Barra do Modo Palco</title>
+<style>
+:root{--bg:#fff;--fg:#0b1220;--mfg:#6b7688;--line:#e5e5e5;--sub:#f4f4f5;--act:#2463eb;--actf:#f8fbff;--pri:#171717;--prif:#fff;--blk:#ecfeff;--blkl:#a5f3fc;--blkf:#0e7490;--desk:#d4d4d8}
+@media (prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#f4f4f5;--mfg:#a1a1aa;--line:#3f3f46;--sub:#27272a;--act:#4b84f7;--actf:#0b1220;--pri:#f4f4f5;--prif:#18181b;--blk:#0c2a30;--blkl:#155e68;--blkf:#67e8f9;--desk:#09090b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--desk);color:var(--fg);height:100dvh;display:flex;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+
+/* painel de opções do protótipo (fora do app) */
+#opts{width:250px;flex:none;overflow:auto;padding:16px;background:var(--bg);border-right:1px solid var(--line)}
+#opts h1{font-size:15px;margin:0 0 12px}
+#opts fieldset{border:0;padding:0;margin:0 0 14px}
+#opts legend{font-weight:600;font-size:12px;color:var(--mfg);margin-bottom:6px;padding:0}
+#opts label{display:flex;gap:8px;padding:5px 0;cursor:pointer}
+#opts p{color:var(--mfg);font-size:12px;margin:0}
+#openopts,#closeopts{display:none}
+#area{flex:1;display:grid;place-items:center;overflow:hidden;position:relative}
+#device{container-type:size;position:relative;flex:none;background:var(--bg);overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #0004;user-select:none;touch-action:manipulation}
+
+@media (max-width:700px),(max-height:500px){
+  #opts{position:fixed;inset:0;width:auto;z-index:100;display:none}
+  body.showopts #opts{display:block}
+  #openopts{display:block;position:fixed;left:0;top:45%;z-index:90;border:0;border-radius:0 8px 8px 0;opacity:.85;background:#f97316;color:#fff;padding:6px 3px;font-size:10px;writing-mode:vertical-rl}
+  #closeopts{display:block;width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--sub)}
+  #device{width:100%!important;height:100%!important;transform:none!important;border:0;border-radius:0;box-shadow:none}
+  #area{display:block}
+  .devsize{display:none}
+}
+
+/* ---------- liturgia (de onde se entra) ---------- */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+#liturgy{overflow:auto;padding:20px 16px 90px}
+#liturgy h2{margin:0;font-size:28px;letter-spacing:-.04em}
+.tabs{display:inline-flex;background:var(--sub);padding:4px;border-radius:10px;margin:14px 0}
+.tabs span{padding:6px 16px;border-radius:7px}
+.tabs span.on{background:var(--bg);font-weight:600;box-shadow:0 1px 3px #0003}
+.lhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.card b{display:block}
+.card small{color:var(--mfg)}
+.card .go{margin-left:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.btn.act{background:var(--act);border-color:var(--act);color:var(--actf);font-weight:600}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--prif)}
+.btn.on{background:var(--sub);border-color:var(--mfg)}
+.btn:disabled{opacity:.35}
+#fab{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);height:52px;padding:0 24px;border-radius:99px;box-shadow:0 6px 20px #0004;white-space:nowrap}
+
+/* ---------- palco ---------- */
+#stage{background:var(--bg)}
+#top{position:absolute;inset:0 0 auto;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--line);padding:6px 12px 8px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title close" "map map";align-items:center;column-gap:8px;row-gap:4px}
+#title{grid-area:title;display:flex;gap:8px;align-items:baseline;white-space:nowrap;overflow:hidden;min-width:0}
+#title small{color:var(--mfg)}
+#title strong{font-size:18px;overflow:hidden;text-overflow:ellipsis}
+#close{grid-area:close;border:0;background:transparent;min-width:40px;min-height:40px;padding:0;font-size:16px}
+#close,.corner{transition:opacity .2s}
+.playing #close,.playing .corner{opacity:0;visibility:hidden}
+#map{grid-area:map;display:flex;gap:4px;align-items:center;overflow:hidden}
+#map i{font-style:normal;font-size:11px;font-weight:700;min-width:28px;height:26px;padding:0 5px;display:grid;place-items:center;border-radius:6px;background:var(--blk);border:1px solid var(--blkl);color:var(--blkf)}
+#map i.now{background:var(--act);border-color:var(--act);color:var(--actf);transform:scale(1.08)}
+#content{position:absolute;inset:0;overflow:auto;padding:0 16px;scrollbar-width:none}
+.song{padding-top:8px}
+.divider{display:flex;align-items:center;gap:10px;color:var(--mfg);padding:14px 0}
+.divider::before,.divider::after{content:"";height:1px;flex:1;background:var(--line)}
+.block{border:1px solid var(--blkl);background:var(--blk);border-radius:12px;padding:10px 16px;margin-bottom:14px;font-size:17px}
+.block h4{margin:0 0 6px;font-size:12px;color:var(--blkf);text-transform:uppercase}
+.line b{display:block;font-size:.9em;white-space:pre}
+.line{margin-bottom:6px;white-space:pre-wrap}
+.end{text-align:center;padding:24px 0 70cqh;color:var(--mfg)}
+
+#frame{position:absolute;inset:0;border:4px solid var(--act);pointer-events:none;z-index:8;display:none;border-radius:inherit}
+.playing #frame{display:block}
+#toast{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:9}
+#toast span{display:none;font-size:38px;font-weight:700;padding:10px 24px;border-radius:16px;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 20px #0003}
+
+/* controles de baixo: o chip central nunca muda de lugar nem de tamanho */
+#bar{position:absolute;z-index:10;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(430px,calc(100% - 20px));display:grid;grid-template-columns:1fr 48px 112px 48px 1fr;align-items:center;column-gap:8px;pointer-events:none;transition:opacity .3s}
+#bar button{pointer-events:auto}
+.corner{display:flex}
+#cornerL{justify-content:flex-start}
+#cornerR{justify-content:flex-end}
+.corner .btn,.step{width:48px;height:48px;min-width:0;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--bg);box-shadow:0 8px 28px #0003;font-size:18px}
+.play,.step{padding:0}
+.play{width:112px;height:56px;border-radius:99px;border:0;background:var(--pri);color:var(--prif);display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;line-height:1;box-shadow:0 8px 28px #0004}
+.play small{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.playing .play{background:var(--act);color:var(--actf)}
+.step{font-size:26px;visibility:hidden}
+.playing .step,.overview .step{visibility:visible}
+.step:disabled{opacity:.4;cursor:default}
+.overview .play{background:var(--bg);color:var(--mfg);border:1px solid var(--line);font-size:16px;font-weight:700;cursor:default;font-variant-numeric:tabular-nums}
+.hidden-bar #bar{opacity:0}
+.hidden-bar #bar button{pointer-events:none}
+
+/* celular deitado: topo numa linha só e controles um pouco menores */
+@container (max-height:500px){
+  #bar{bottom:8px;grid-template-columns:1fr 44px 96px 44px 1fr}
+  .play{width:96px;height:48px}
+  .step,.corner .btn{width:44px;height:44px}
+  #top{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"title map close";column-gap:12px;padding-top:4px;padding-bottom:4px}
+  #title strong{max-width:220px}
+}
+
+/* visão geral: música inteira numa tela */
+.overview #content{overflow:hidden;display:flex;flex-direction:column}
+.overview .song{display:none;columns:2 300px;column-gap:12px;padding-bottom:8px}
+.overview .song.cur{display:block}
+.overview .divider,.overview .end{display:none!important}
+.overview .block{font-size:12px;padding:6px 10px;margin-bottom:8px;break-inside:avoid}
+.overview .line{margin-bottom:0}
+</style>
+</head>
+<body>
+<button id="openopts" type="button">opções</button>
+<aside id="opts">
+  <h1>Barra do Modo Palco</h1>
+  <fieldset class="devsize"><legend>Tamanho de tela</legend>
+    <label><input type="radio" name="size" value="390x720" checked>Celular em pé</label>
+    <label><input type="radio" name="size" value="844x390">Celular deitado</label>
+    <label><input type="radio" name="size" value="820x1080">Tablet</label>
+    <label><input type="radio" name="size" value="1280x720">Desktop</label>
+  </fieldset>
+  <fieldset><legend>Como entrar</legend>
+    <p>Botão azul "Modo Palco", centralizado embaixo.</p>
+    <label><input type="checkbox" name="entry">Também "Tocar daqui" em cada música</label>
+  </fieldset>
+  <fieldset><legend>Visão geral: a barra…</legend>
+    <label><input type="radio" name="ov" value="always">1. Fica sempre visível</label>
+    <label><input type="radio" name="ov" value="auto" checked>2. Some após 3 s; toque mostra</label>
+    <label><input type="radio" name="ov" value="zones">3. Some; toque no centro mostra, laterais passam a música</label>
+  </fieldset>
+  <p>No Palco: 1 toque anda e para; 2 toques à direita ou à esquerda mudam a velocidade. Teclado: Espaço, + −, setas, Esc.<br><br>Letras e cifras são inventadas.</p>
+  <br><button id="closeopts" type="button">Voltar ao protótipo</button>
+</aside>
+
+<main id="area">
+  <div id="device">
+    <section class="screen" id="liturgy">
+      <div class="lhead"><h2>Culto de exemplo</h2></div>
+      <div><div class="tabs"><span>Roteiro</span><span class="on">Cifras</span></div></div>
+      <div id="cards"></div>
+    </section>
+    <button class="btn act" id="fab" type="button">⛶ Modo Palco</button>
+
+    <section class="screen" id="stage" hidden>
+      <div id="top"><div id="title"></div><button class="btn" type="button" id="close" data-a="exit" aria-label="Sair do Palco">✕</button><div id="map"></div></div>
+      <div id="content"></div>
+      <div id="frame"></div>
+      <div id="toast"><span></span></div>
+      <button class="btn" id="continue" type="button">▶ Toque para continuar</button>
+      <div id="hint"></div>
+      <div id="bar">
+        <div class="corner" id="cornerL"></div>
+        <button class="step" id="stepL"></button>
+        <button class="play" id="center" data-a="play"></button>
+        <button class="step" id="stepR"></button>
+        <div class="corner" id="cornerR"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const SPEEDS=[0.15,0.25,0.5,0.75,1];
+const WORDS=["Manhã que chega devagar","e a casa inteira vai cantar","a porta aberta para o céu","um canto simples e fiel","no meio de nós há luz","o passo firme nos conduz","do começo até o fim","o povo todo canta assim"];
+const SONGS=[["Música de exemplo 1","G",["I","V1","R","V2","R","P","R"]],["Música de exemplo 2","D",["V1","R","V2","R","F"]],["Música de exemplo 3","A",["I","V1","V2","R","P","R","F"]]];
+const NAMES={I:"Intro",V1:"Verso 1",V2:"Verso 2",R:"Refrão",P:"Ponte",F:"Final"};
+const st={song:0,playing:false,speed:2,mode:"scroll",entry:false,ov:"auto",carry:0,last:0,hideT:0,tapT:0,stopped:false};
+const dev=$("#device"),stage=$("#stage"),content=$("#content");
+
+content.innerHTML=SONGS.map((s,i)=>`<div class="song" data-i="${i}"><div class="divider">${i+1} · ${s[0]}</div>${s[2].map((b,j)=>`<div class="block" data-j="${j}"><h4>${NAMES[b]}</h4>${[0,1,2,3].slice(0,b==="I"||b==="F"?2:4).map(k=>`<div class="line"><b>${s[1]}            C        D</b>${WORDS[(i*3+j+k)%WORDS.length]}</div>`).join("")}</div>`).join("")}</div>`).join("")+`<div class="end">Fim do culto<br><br><button class="btn" data-a="exit">Sair do Palco</button></div>`;
+$("#cards").innerHTML=SONGS.map((s,i)=>`<div class="card"><div><b>${i+1}. ${s[0]}</b><small>Tom ${s[1]}</small></div><button class="btn go" data-start="${i}">▶ Tocar daqui</button></div>`).join("");
+
+const topH=()=>$("#top").offsetHeight;
+const songEl=i=>content.querySelector(`.song[data-i="${i}"]`);
+const songStart=i=>songEl(i).offsetTop-topH();
+
+function head(){
+  const s=SONGS[st.song];
+  $("#title").innerHTML=`<small>${st.song+1}/${SONGS.length}</small><strong>${s[0]}</strong>`;
+  let now=0;
+  if(st.mode==="scroll"){const line=content.scrollTop+topH()+content.clientHeight*.25;songEl(st.song).querySelectorAll(".block").forEach(b=>{if(b.offsetTop<=line)now=+b.dataset.j})}
+  $("#map").innerHTML=s[2].map((b,j)=>`<i class="${st.mode==="scroll"&&j===now?"now":""}">${b}</i>`).join("");
+  $$(".song").forEach((e,i)=>e.classList.toggle("cur",i===st.song));
+  fitSong();
+}
+// visão geral: reduz a música até caber na tela (o app já faz um encaixe melhor)
+function fitSong(){
+  $$(".song").forEach(e=>e.style.zoom="");
+  if(st.mode!=="overview")return;
+  const el=songEl(st.song),room=content.clientHeight-topH()-4;
+  const scale=dev.getBoundingClientRect().height/dev.offsetHeight;
+  for(let z=1;z>.55&&el.getBoundingClientRect().height/scale>room;z-=.05)el.style.zoom=z;
+}
+// cantos de baixo: alternar rolagem/visão geral à esquerda, configurações à direita
+function chrome(){
+  const fit=st.mode==="overview",btn=(a,t,l)=>`<button class="btn" type="button" data-a="${a}" aria-label="${l}">${t}</button>`;
+  $("#cornerL").innerHTML=fit?btn("scroll","↕","Rolagem"):btn("overview","▥","Visão geral");
+  $("#cornerR").innerHTML=btn("config","⚙","Configurações");
+}
+function render(){
+  stage.classList.toggle("playing",st.playing);
+  stage.classList.toggle("overview",st.mode==="overview");
+  chrome();
+  content.style.paddingTop=topH()+"px";
+  const fit=st.mode==="overview",center=$("#center");
+  center.innerHTML=fit?`${st.song+1}/${SONGS.length}`:st.playing?`❚❚<small>${SPEEDS[st.speed]}x</small>`:"▶";
+  center.setAttribute("aria-label",fit?`Música ${st.song+1} de ${SONGS.length}`:st.playing?"Pausar":"Tocar");
+  center.dataset.a=fit?"":"play";
+  const set=(el,a,text,label,off)=>{el.dataset.a=a;el.textContent=text;el.setAttribute("aria-label",label);el.disabled=off};
+  if(fit){set($("#stepL"),"prev","‹","Música anterior",st.song===0);set($("#stepR"),"next","›","Próxima música",st.song===SONGS.length-1)}
+  else{set($("#stepL"),"slower","−","Mais devagar",false);set($("#stepR"),"faster","+","Mais rápido",false)}
+  $("#continue").style.display=st.stopped&&!st.playing&&st.mode==="scroll"?"inline-flex":"none";
+  head();
+}
+function toast(text){const t=$("#toast span");t.textContent=text;t.style.display="block";clearTimeout(t.t);t.t=setTimeout(()=>t.style.display="none",1000)}
+function hint(text){const h=$("#hint");h.textContent=text;h.style.display="block";clearTimeout(h.t);h.t=setTimeout(()=>h.style.display="none",2800)}
+function showBar(){
+  stage.classList.remove("hidden-bar");clearTimeout(st.hideT);
+  if(st.mode==="overview"&&st.ov!=="always")st.hideT=setTimeout(()=>stage.classList.add("hidden-bar"),3000);
+}
+function setPlay(on){st.playing=on&&st.mode==="scroll";st.stopped=false;st.last=0;st.carry=0;render()}
+function speed(d){st.speed=Math.max(0,Math.min(SPEEDS.length-1,st.speed+d));toast(SPEEDS[st.speed]+"x");render()}
+function goSong(i){
+  if(i<0||i>=SONGS.length)return;st.song=i;st.stopped=false;render();
+  if(st.mode==="scroll")content.scrollTop=songStart(i);
+  render();
+}
+function setMode(m){
+  if(m===st.mode)return showBar();
+  if(st.mode==="scroll")st.back={song:st.song,top:content.scrollTop};
+  st.mode=m;st.playing=false;st.stopped=false;render();
+  content.scrollTop=m!=="scroll"?0:st.back?.song===st.song?st.back.top:songStart(st.song);
+  render();
+  if(m==="overview")hint(st.ov==="zones"?"Toque nas laterais para passar a música e no centro para mostrar a barra.":st.ov==="auto"?"A barra some sozinha. Toque na tela para trazê-la de volta.":"Use ‹ › para passar a música.");
+  showBar();
+}
+function enter(i){
+  $("#liturgy").hidden=true;$("#fab").hidden=true;stage.hidden=false;
+  st.song=i;st.playing=false;st.mode="scroll";st.back=null;render();content.scrollTop=songStart(i);render();showBar();
+  hint("Toque na cifra para começar. Dois toques à direita ou à esquerda mudam a velocidade.");
+  if(matchMedia("(max-width:700px),(max-height:500px)").matches)document.documentElement.requestFullscreen?.().catch(()=>{});
+}
+function exit(){st.playing=false;stage.hidden=true;$("#liturgy").hidden=false;entry();if(document.fullscreenElement)document.exitFullscreen()}
+function entry(){
+  $("#fab").hidden=!stage.hidden;
+  $$(".go").forEach(b=>b.hidden=!st.entry);
+}
+
+dev.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b){
+    if(b.id==="fab")return enter(0);
+    if(b.dataset.start)return enter(+b.dataset.start);
+    if(b.id==="continue")return setPlay(true);
+    const a=b.dataset.a;showBar();
+    if(a==="play")setPlay(!st.playing);else if(a==="slower")speed(-1);else if(a==="faster")speed(1);
+    else if(a==="prev")goSong(st.song-1);else if(a==="next")goSong(st.song+1);
+    else if(a==="scroll"||a==="overview")setMode(a);else if(a==="exit")exit();
+    else if(a==="config")hint("Aqui continuam as Configurações de hoje (tom, modo, fonte, roteiro).");
+    return;
+  }
+  if(stage.hidden||!e.target.closest("#content"))return;
+  const r=dev.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;
+  if(st.mode==="overview"){
+    if(st.ov==="zones"&&f<.25)return goSong(st.song-1);
+    if(st.ov==="zones"&&f>.75)return goSong(st.song+1);
+    if(stage.classList.contains("hidden-bar"))showBar();else if(st.ov!=="always")stage.classList.add("hidden-bar");
+    return;
+  }
+  const now=performance.now(),double=now-st.tapT<300;st.tapT=double?0:now;
+  setPlay(!st.playing);
+  if(double)speed(f>=.5?1:-1);
+});
+content.addEventListener("scroll",()=>{
+  if(st.mode!=="scroll")return;
+  let i=0;SONGS.forEach((_,k)=>{if(songStart(k)<=content.scrollTop+1)i=k});st.song=i;head();
+});
+function tick(t){
+  if(st.playing&&!stage.hidden){
+    const dt=st.last?t-st.last:0;st.last=t;st.carry+=SPEEDS[st.speed]*25*dt/1000;
+    const px=Math.floor(st.carry);st.carry-=px;
+    if(px){
+      const next=SONGS.map((_,k)=>songStart(k)).find(y=>y>content.scrollTop+1),stop=next??content.scrollHeight-content.clientHeight;
+      content.scrollTop=Math.min(content.scrollTop+px,stop);
+      if(content.scrollTop>=stop-1){st.playing=false;st.stopped=next!==undefined;render()}
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+addEventListener("keydown",e=>{
+  if(stage.hidden||e.target.tagName==="INPUT")return;
+  const k=e.key;
+  if(k==="Escape")exit();else if(k===" "||k==="Enter"){e.preventDefault();setPlay(!st.playing)}
+  else if(k==="+"||k==="=")speed(1);else if(k==="-")speed(-1);
+  else if(["ArrowRight","ArrowDown","PageDown"].includes(k)){e.preventDefault();goSong(st.song+1)}
+  else if(["ArrowLeft","ArrowUp","PageUp"].includes(k)){e.preventDefault();goSong(st.song-1)}
+});
+
+function fit(){
+  const [w,h]=$('input[name="size"]:checked').value.split("x").map(Number),area=$("#area");
+  const k=Math.min(1,(area.clientWidth-32)/w,(area.clientHeight-32)/h);
+  dev.style.width=w+"px";dev.style.height=h+"px";dev.style.transform=`scale(${k})`;
+  if(!stage.hidden){render();if(st.mode==="scroll")content.scrollTop=songStart(st.song)}
+}
+$("#opts").addEventListener("change",e=>{
+  const {name,value,checked}=e.target;
+  if(name==="size")fit();
+  if(name==="entry"){st.entry=checked;if(!stage.hidden)exit();else entry()}
+  if(name==="ov"){st.ov=value;if(!stage.hidden){setMode("overview");showBar()}}
+});
+$("#openopts").onclick=()=>document.body.classList.add("showopts");
+$("#closeopts").onclick=()=>document.body.classList.remove("showopts");
+addEventListener("resize",fit);
+fit();entry();
+</script>
+</body>
+</html>

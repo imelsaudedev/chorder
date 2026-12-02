@@ -1,0 +1,211 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Navegação e Admin</title><style>
+@font-face{font-family:Plex;src:url(../../app/fonts/ibm-plex-sans-latin-variable.woff2)}
+@font-face{font-family:Grotesk;src:url(../../app/fonts/space-grotesk-latin-600.woff2);font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0a0f1f;--mut:#6b7587;--bd:#e5e5e5;--sec:#2563eb;--sub:#fafafa;--warn:#92400e}
+body{font:14px/20px Plex,system-ui,sans-serif;color:var(--ink);background:#e4e4e7;padding:24px}
+h1{font:600 24px/1.2 Grotesk,sans-serif} h2{font:600 18px/24px Grotesk,sans-serif;margin:32px 0 4px} h3{font:600 14px/20px Plex,sans-serif;margin-bottom:8px;color:#3f4757}
+.doc{max-width:80ch;color:#52525b;margin:4px 0} ul{padding-left:20px;max-width:90ch} li{margin-bottom:4px}
+.ctl{margin:16px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center} .ctl button{height:32px;padding:0 12px;border:0;border-radius:6px;background:#fff;cursor:pointer;font:500 14px Plex} .ctl button.on{background:var(--ink);color:#fff}
+.row{display:flex;gap:24px;align-items:flex-start;overflow-x:auto;padding-bottom:12px} figure{flex:none}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.phone{width:390px;height:720px;background:#fff;border-radius:16px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.phone.mini{height:auto}
+.scr{flex:1;overflow-y:auto;scrollbar-width:none;position:relative}
+.top{padding:20px 20px 12px} .top h4{font:600 28px/32px Grotesk,sans-serif;letter-spacing:-.02em}
+.back{display:inline-flex;align-items:center;gap:4px;height:44px;margin:4px 0 0 -8px;padding:0 8px;color:var(--mut)} .back svg{width:20px;height:20px}
+.pg{padding:0 20px 24px}
+.row-i{display:flex;gap:12px;align-items:center;min-height:64px;padding:8px 0;border-bottom:1px solid var(--bd);width:100%;text-align:left}
+.ico{width:40px;height:40px;border-radius:10px;background:#eef2ff;color:var(--sec);display:grid;place-items:center;flex:none}
+.row-i b{display:block;font-weight:600} .row-i span.d{display:block;color:var(--mut);font-size:13px;line-height:18px}
+.row-i .go{margin-left:auto;color:#a1a8b8;display:flex;align-items:center;gap:8px} .row-i .go svg{width:18px;height:18px}
+.chip{font-size:12px;font-weight:600;line-height:18px;padding:0 8px;border-radius:99px;background:#fffbeb;border:1px solid #fde68a;color:var(--warn);white-space:nowrap}
+.grp{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:24px 0 0;padding-bottom:6px;border-bottom:1px solid var(--bd)}
+.card{display:flex;gap:12px;align-items:center;border:1px solid var(--bd);border-radius:10px;padding:12px;margin-top:8px} .card b{display:block}
+.card i{width:40px;height:40px;border-radius:99px;background:#dbeafe;flex:none}
+.bar{flex:none;display:flex;justify-content:space-around;align-items:flex-start;padding:8px 4px 12px;border-top:1px solid var(--bd);background:#fff;box-shadow:0 -2px 8px #0000000d}
+.tab{flex:1;min-width:0;max-width:96px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mut);font-size:12px;line-height:16px;position:relative;border-radius:8px}
+.tab.on{color:var(--sec);font-weight:600} .tab .dot{position:absolute;top:2px;left:calc(50% + 6px);width:10px;height:10px;border-radius:9px;background:#dc2626;border:2px solid #fff}
+.av{width:26px;height:26px;border-radius:99px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:600;display:grid;place-items:center;position:relative}
+.av .dot{top:-3px;left:auto;right:-4px}
+.veu{position:absolute;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s} .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;padding:8px 20px 20px;transform:translateY(105%);transition:transform .25s;max-height:90%;overflow:auto}
+.open .veu{opacity:1;pointer-events:auto} .open .sheet{transform:none}
+.pega{width:48px;height:5px;border-radius:9px;background:#d4d4d8;margin:4px auto 12px}
+.who{display:flex;gap:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--bd)} .who .av{width:44px;height:44px;font-size:15px} .who small{display:block;color:var(--mut)}
+.roles{display:flex;gap:6px;margin-top:4px} .roles span{font-size:12px;font-weight:600;padding:0 8px;border-radius:99px;background:#eef2ff;color:#1d4ed8}
+.mi{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;text-align:left;border-radius:8px} .mi svg{width:20px;height:20px;color:var(--mut)} .mi .r{margin-left:auto;color:var(--mut);font-size:13px}
+.seg{display:flex;background:#f1f2f5;border-radius:8px;padding:3px;margin-left:auto} .seg span{padding:0 10px;line-height:30px;border-radius:6px;font-size:13px} .seg .on{background:#fff;box-shadow:0 1px 2px #0002;font-weight:600}
+.sep{height:1px;background:var(--bd);margin:4px 0}
+.perigo{color:#b91c1c} .perigo svg{color:#b91c1c}
+.side{width:80px;flex:none;background:var(--sub);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:28px 0 20px;gap:20px}
+.side .tab{max-width:none;width:100%;min-height:48px} .side .grow{margin-top:auto}
+.desk{width:1040px;height:600px;background:#fff;border-radius:12px;overflow:hidden;display:flex;position:relative}
+.sub{width:232px;flex:none;border-right:1px solid var(--bd);padding:28px 12px;display:flex;flex-direction:column;gap:2px}
+.sub h5{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);padding:0 12px 8px;font-weight:600}
+.sub a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:8px;color:#3f4757;text-decoration:none} .sub a svg{width:18px;height:18px;color:var(--mut)}
+.sub a.on{background:#eef2ff;color:#1d4ed8;font-weight:600} .sub a.on svg{color:#1d4ed8} .sub .g{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);padding:16px 12px 6px;font-weight:600}
+.main{flex:1;padding:28px 40px;overflow:hidden} .main h4{font:600 32px/40px Grotesk,sans-serif;letter-spacing:-.02em;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;margin-top:16px} th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:8px 0;border-bottom:1px solid var(--bd)} td{padding:10px 0;border-bottom:1px solid var(--bd)}
+.pop{position:absolute;left:88px;bottom:16px;width:300px;background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 12px 32px #0002;padding:12px 16px;display:none;z-index:3} .desk.open .pop{display:block}
+.hoje .tab{max-width:none;flex:none;width:46px;min-height:44px;font-size:10px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 8px;border-radius:99px;margin-left:6px;vertical-align:1px} .tag.n{background:#fef3c7;color:#92400e}
+.x{position:absolute;inset:auto 8px 8px auto;font-size:12px;background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:6px}
+</style></head><body>
+<h1>Barra de navegação e Admin</h1>
+<p class="doc">Protótipo navegável (celular e desktop). Troque o <b>perfil</b> para ver o que cada pessoa enxerga. No celular, toque nas abas, no avatar (menu Conta) e nas linhas do Admin.</p>
+<div class="ctl">Perfil: <button data-p="visit">Visitante</button><button data-p="user">Usuário comum</button><button data-p="worship">Louvor</button><button data-p="media">Mídia</button><button class="on" data-p="admin">Admin</button></div>
+
+<h2>1 · Hoje, para um Admin</h2>
+<p class="doc">Sete controles na barra de baixo, sem hierarquia: quatro destinos, o sino, o tema e o avatar.</p>
+<div class="row"><figure><h3>390px</h3><div class="phone mini hoje" style="width:390px"><div class="bar" style="box-shadow:none;border:0;padding:12px 6px">
+<div class="tab on" data-i="list"></div><div class="tab" data-i="music"></div><div class="tab" data-i="fb"></div><div class="tab" data-i="shield"></div><div class="tab" data-i="bell"></div><div class="tab" data-i="sun"></div><div class="tab"><span class="av">TC</span></div></div></div></figure>
+<figure><h3>320px: cada toque tem cerca de 45px, abaixo dos 48px recomendados</h3><div class="phone mini hoje" style="width:320px"><div class="bar" style="box-shadow:none;border:0;padding:12px 2px">
+<div class="tab on" data-i="list"></div><div class="tab" data-i="music"></div><div class="tab" data-i="fb"></div><div class="tab" data-i="shield"></div><div class="tab" data-i="bell"></div><div class="tab" data-i="sun"></div><div class="tab"><span class="av">TC</span></div></div></div></figure></div>
+
+<h2>2 · Proposta no celular</h2>
+<p class="doc">Destinos na barra (no máximo 4) e tudo o que é da pessoa vira o menu <b>Conta</b>, no avatar, inclusive o Feedback. O Admin ganha um destino de trabalho.</p>
+<div class="row">
+<figure><h3>Navegue por aqui</h3><div class="phone" id="app"></div></figure>
+<figure><h3>Menu Conta (aberto)</h3><div class="phone open" id="conta"></div></figure>
+</div>
+
+<h2>3 · Admin no celular</h2>
+<p class="doc">O botão <b>Admin</b> da barra leva direto à tela inicial do Admin, sem menu no meio: <b>a própria tela é o menu das seções</b>. Dentro de uma seção, "‹ Admin" volta a ela (a barra de baixo some nas páginas de detalhe, como em todo o app). Toque nas linhas para navegar.</p>
+<div class="row" id="adminmob"></div>
+
+<h2>4 · Admin no tablet e desktop</h2>
+<p class="doc">Barra lateral de 80px como hoje, mais uma coluna de seções dentro do Admin: dá para trocar de seção sem voltar. O avatar abre o menu Conta (passe o mouse ou clique).</p>
+<div class="row"><figure><div class="desk" id="desk"></div></figure></div>
+
+<h2>O que muda e por quê</h2>
+<ul>
+<li><b>Barra de baixo com 2 a 4 destinos.</b> Sino, tema e avatar viram um só toque, <b>Conta</b>. O Admin deixa de ter 7 itens e os toques ficam acima de 48px em 320px.</li>
+<li><b>Admin ganha uma tela inicial</b> (<code>/admin</code>) com todas as seções. Hoje só <code>/admin/users</code> tem entrada pela barra. <b>Sem nenhum link na interface:</b> Tags, Catálogo, Estatísticas e Design system. A Busca semântica só tem um botão dentro de Usuários, os Modelos só um ícone no cabeçalho de Liturgias, e o Holyrics só links dentro do botão de enviar a liturgia.</li>
+<li><b>Páginas do Admin</b> mostram "‹ Admin" no topo (como "‹ Liturgias" nos Modelos). No celular a barra de baixo some nelas, como em toda página de detalhe, mas o caminho de volta é claro.</li>
+<li><b>Holyrics</b> fica só no Admin, por ora. Como a Mídia não tem Admin, o caminho dela segue sendo o botão do cabeçalho da liturgia; vamos tratar isso depois.</li>
+<li><b>Notificações</b> (novos cadastros, só Admin): ponto vermelho no avatar e no item Admin; a lista fica em Conta e a pessoa nova aparece já filtrada em Pessoas.</li>
+<li><b>Tema e simular perfis</b> ficam dentro de Conta, sem ocupar a barra.</li>
+</ul>
+<h2>5 · A barra de cada perfil</h2>
+<p class="doc">Celular (barra de baixo) e tablet/desktop (barra lateral), lado a lado. Usuário comum e Louvor têm a <b>mesma barra</b>: a diferença está no conteúdo (Louvor cria liturgias da igreja e edita músicas), como hoje.</p>
+<div id="matriz"></div>
+
+<h2>Decidido nesta rodada</h2>
+<ul><li>Feedback sai da barra e vai para <b>Conta</b> (e para <b>Mais</b>, de quem não entrou).</li><li>Modelos de liturgia ficam só no <b>Admin</b>: o ícone "Modelos" do cabeçalho de Liturgias sai (hoje já só o Admin o vê).</li><li>Design system fica no Admin, em "Sistema".</li></ul>
+<h2>Decidido também</h2>
+<ul><li>Quem não entrou tem o botão <b>Entrar</b> na barra; <b>Mais</b> guarda Feedback e Tema.</li><li>Holyrics fora da barra e do menu Conta: só no Admin. O acesso da Mídia fica para depois.</li></ul>
+<script>
+const S=(p)=>`<svg viewBox="0 0 24 24">${p}</svg>`;
+const I={
+ list:S('<path d="M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12H3M16 6H3M12 18H3"/>'),
+ music:S('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+ chat:S('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'),
+ fb:S('<path d="M2.99 13.7A2 2 0 0 1 4.7 12h14.6a2 2 0 0 1 1.7 1.7L21 21H3Z"/><path d="M12 8c2-3 5-2 5 .5S12 12 12 12 7 9 7 8.5 10 5 12 8Z"/>'),
+ shield:S('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'),
+ bell:S('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+ sun:S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-2.93 1.41-1.41m11.32-11.32 1.41-1.41M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41"/>'),
+ moon:S('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'),
+ holy:S('<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+ users:S('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
+ tpl:S('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/>'),
+ tag:S('<path d="M12.59 2.59a2 2 0 0 0-1.4-.59H4a2 2 0 0 0-2 2v7.19a2 2 0 0 0 .59 1.4l8.7 8.7a2 2 0 0 0 2.82 0l6.58-6.58a2 2 0 0 0 0-2.82Z"/><circle cx="7.5" cy="7.5" r=".5"/>'),
+ lib:S('<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>'),
+ spark:S('<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>'),
+ chart:S('<path d="M3 3v16a2 2 0 0 0 2 2h16M7 16V9M12 16V5M17 16v-5"/>'),
+ pal:S('<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.4-.15-.74-.39-1-.23-.27-.38-.62-.38-1 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9Z"/>'),
+ user:S('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+ eye:S('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'),
+ out:S('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+ more:S('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
+ chev:S('<path d="m9 18 6-6-6-6"/>'),
+ left:S('<path d="m15 18-6-6 6-6"/>'),
+ login:S('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>')};
+const LBL={list:"Liturgias",music:"Músicas",fb:"Feedback",shield:"Admin",bell:"Avisos",sun:"Tema"};
+document.querySelectorAll(".hoje .tab[data-i]").forEach(t=>{const k=t.dataset.i;t.innerHTML=I[k]+`<span>${LBL[k]}</span>`;t.style.fontSize="10px"});
+let profile="admin",screen="list",sub=null,contaOpen=false;
+const ROLES={visit:[],user:[],worship:["Louvor"],media:["Mídia"],admin:["Admin"]};
+const isAuth=()=>profile!=="visit";
+function destinos(){const d=[];if(isAuth())d.push(["list","Liturgias","list"]);d.push(["music","Músicas","music"]);
+ if(profile==="admin")d.push(["admin","Admin","shield"]);return d}
+function bar(active,sideMode){
+ const d=destinos(),n=profile==="admin";
+ const tabs=d.map(([k,l,i])=>`<button class="tab ${active===k?"on":""}" data-go="${k}">${I[i]}<span>${l}</span>${k==="admin"&&n?'<i class="dot"></i>':""}</button>`).join("");
+ const conta=isAuth()?`<button class="tab ${contaOpen?"on":""}" data-conta="1"><span class="av">TC${n?'<i class="dot"></i>':""}</span><span>Conta</span></button>`:`<button class="tab ${active==="login"?"on":""}" data-go="login">${I.login}<span>Entrar</span></button><button class="tab ${contaOpen?"on":""}" data-conta="1">${I.more}<span>Mais</span></button>`;
+ return tabs+(sideMode?`<div class="grow"></div>`:"")+conta}
+function menu(){const adm=profile==="admin";
+ if(!isAuth())return `<button class="mi" data-go="fb">${I.chat}Enviar feedback</button>
+ <div class="mi">${I.sun}Tema<span class="seg"><span class="on">Claro</span><span>Escuro</span><span>Auto</span></span></div>`;
+ return `<div class="who"><span class="av">TC</span><div><b>Tiago da Costa</b><small>tiago@exemplo.com</small><div class="roles">${ROLES[profile].map(r=>`<span>${r}</span>`).join("")||"<span>Usuário</span>"}</div></div></div>
+ <button class="mi">${I.user}Meu perfil<span class="r">${I.chev.replace('<svg','<svg style="width:16px;height:16px"')}</span></button>
+ ${adm?`<button class="mi">${I.bell}Notificações<span class="chip" style="margin-left:auto">2 novas</span></button>`:""}
+ <button class="mi" data-go="fb">${I.chat}Enviar feedback</button>
+ <div class="mi">${I.sun}Tema<span class="seg"><span class="on">Claro</span><span>Escuro</span><span>Auto</span></span></div>
+ ${adm?`<button class="mi">${I.eye}Simular perfis<span class="r">Admin</span></button>`:""}
+ <div class="sep"></div><button class="mi perigo">${I.out}Sair</button>`}
+const HUB=[["Pessoas e acesso",[["users","Pessoas","Contas e perfis (Admin, Louvor, Mídia)","2 novas"]]],
+ ["Liturgias",[["tpl","Modelos de liturgia","Esqueletos para criar cultos"]]],
+ ["Músicas",[["tag","Tags","Grupos e tags de classificação"],["lib","Catálogo","Revisar títulos, letras e tags"],["holy","Holyrics","Vincular músicas ao programa de projeção"],["spark","Busca semântica","Indexar músicas para a busca por significado"]]],
+ ["Uso",[["chart","Estatísticas","Músicas e liturgias mais usadas"]]],
+ ["Sistema",[["pal","Design system","Cores, tipografia e componentes"]]]];
+function hub(){return `<div class="top"><h4>Admin</h4></div><div class="pg">${HUB.map(([g,r])=>`<div class="grp">${g}</div>${r.map(([i,t,d,b])=>`<button class="row-i" data-sub="${t}"><span class="ico">${I[i]}</span><span><b>${t}</b><span class="d">${d}</span></span><span class="go">${b?`<span class="chip">${b}</span>`:""}${I.chev}</span></button>`).join("")}`).join("")}</div>`}
+function pessoas(){return `<div class="pg" style="padding-top:0"><a class="back" data-back="1">${I.left}Admin</a><div class="top" style="padding:0 0 12px"><h4>Pessoas</h4><span style="color:var(--mut)">Contas cadastradas no Chorder.</span></div>
+ ${[["Ana Exemplo","Admin","novo"],["Bruno Exemplo","Louvor"],["Carla Exemplo","Mídia"],["Diego Exemplo","novo"]].map(([n,r,x])=>`<div class="card"><i></i><div><b>${n}${x==="novo"||r==="novo"?'<span class="tag n">novo</span>':""}</b><span style="color:var(--mut)">${r==="novo"?"Sem perfil":r}</span></div></div>`).join("")}</div>`}
+function generic(t){return `<div class="pg" style="padding-top:0"><a class="back" data-back="1">${I.left}Admin</a><div class="top" style="padding:0 0 12px"><h4>${t}</h4></div><p style="color:var(--mut)">Conteúdo da página, como hoje.</p></div>`}
+function lista(t,items){return `<div class="top"><h4>${t}</h4></div><div class="pg">${items.map(i=>`<div class="card"><i></i><div><b>${i[0]}</b><span style="color:var(--mut)">${i[1]}</span></div></div>`).join("")}</div>`}
+function body(){
+ if(screen==="admin"&&sub)return sub==="Pessoas"?pessoas():generic(sub);
+ if(screen==="admin")return hub();
+ if(screen==="music")return lista("Músicas",[["Grande é o Senhor","Tom G"],["Santo Pra Sempre","Tom D"],["Rendição","Tom A"]]);
+ if(screen==="fb")return `<div class="top"><h4>Feedback</h4></div><div class="pg" style="color:var(--mut)">Envie sugestões e problemas (a tela de hoje, sem mudança). Sem a barra de destinos aberta: o voltar leva de volta a ${isAuth()?"Conta":"Menu"}.</div>`;
+ if(screen==="holy")return `<div class="top"><h4>Holyrics</h4></div><div class="pg" style="color:var(--mut)">Vincular músicas ao Holyrics (como hoje em /admin/holyrics).</div>`;
+ if(screen==="login")return `<div class="top"><h4>Entrar</h4></div>`;
+ return lista("Liturgias",[["Culto de Celebração","Dom, 06/12 · 07:00"],["Culto de Santa Ceia","Dom, 13/12 · 07:00"],["Culto de Natal","Qui, 24/12 · 19:00"]])}
+function matriz(){
+ const quem=[["visit","Sem login","Músicas e o botão Entrar. Feedback e Tema ficam em Mais."],["user","Usuário comum","Vê as próprias liturgias (pessoais) e as músicas."],["worship","Louvor","Mesma barra do usuário comum; cria liturgias da igreja e edita músicas."],["media","Mídia","Mesma barra do usuário comum. O Holyrics segue só pelo cabeçalho da liturgia, por ora."],["admin","Admin","Ganha o Admin, com ponto vermelho quando há novos cadastros."]];
+ const keep=[profile,contaOpen];contaOpen=false;
+ const html=quem.map(([k,t,d])=>{profile=k;const a=destinos()[0][0];
+  const m=`<div class="phone mini" style="width:390px"><div class="bar" style="box-shadow:none;border:0">${bar(a)}</div></div>`;
+  const dk=`<div class="side" style="height:300px;border-radius:12px;border:1px solid var(--bd);padding-top:16px;gap:8px">${bar(a,true)}</div>`;
+  return `<div style="display:flex;gap:24px;align-items:flex-start;margin:0 0 20px;flex-wrap:wrap"><div style="width:200px"><h3>${t}</h3><span style="color:var(--mut)">${d}</span></div><div>${m}<div style="font-size:12px;color:var(--mut);margin-top:4px">celular</div></div><div>${dk}<div style="font-size:12px;color:var(--mut);margin-top:4px">tablet e desktop</div></div></div>`}).join("");
+ [profile,contaOpen]=keep;document.getElementById("matriz").innerHTML=html}
+function frames(){
+ const keep=[profile,screen,sub,contaOpen];profile="admin";contaOpen=false;
+ const make=(t,scr,sb,sc)=>{screen=scr;sub=sb;const show=!(scr==="admin"&&sb);
+  return `<figure><h3>${t}</h3><div class="phone" data-frame="${sc}"><div class="scr">${body()}</div>${show?`<div class="bar">${bar("admin")}</div>`:""}</div></figure>`};
+ const html=make("Toque em Admin: tela inicial","admin",null,0)+make("Mais abaixo: Músicas, Uso e Sistema","admin",null,400)+make("Dentro de uma seção: ‹ Admin volta","admin","Pessoas",0);
+ [profile,screen,sub,contaOpen]=keep;
+ const el=document.getElementById("adminmob");el.innerHTML=html;
+ el.querySelectorAll("[data-frame]").forEach(f=>f.querySelector(".scr").scrollTop=+f.dataset.frame)}
+function render(){
+ const app=document.getElementById("app");const showBar=!(screen==="admin"&&sub);
+ const cur=screen==="admin"||destinos().some(d=>d[0]===screen)?screen:destinos()[0][0];
+ app.innerHTML=`<div class="scr">${body()}</div>${showBar?`<div class="bar">${bar(cur)}</div>`:""}`;
+ app.classList.toggle("open",contaOpen);
+ app.insertAdjacentHTML("beforeend",`<div class="veu" data-fecha="1"></div><div class="sheet"><i class="pega"></i>${menu()}</div>`);
+ const c=document.getElementById("conta");c.innerHTML=`<div class="scr">${hub()}</div><div class="bar">${bar("admin")}</div><div class="veu"></div><div class="sheet"><i class="pega"></i>${menu()}</div>`;
+ if(profile!=="admin")c.innerHTML=`<div class="scr">${lista("Liturgias",[["Culto de Celebração","Dom, 06/12 · 07:00"]])}</div><div class="bar">${bar("list")}</div><div class="veu"></div><div class="sheet"><i class="pega"></i>${menu()}</div>`;
+ const dk=document.getElementById("desk");
+ const nav=(a)=>`<a class="${a==="Pessoas"?"on":""}">${I.users}Pessoas${profile==="admin"?'<span class="chip" style="margin-left:auto">2</span>':""}</a>`;
+ dk.innerHTML=`<div class="side">${bar("admin",true)}</div>
+ ${profile==="admin"?`<div class="sub"><h5>Admin</h5>${nav("Pessoas")}<div class="g">Liturgias</div><a>${I.tpl}Modelos de liturgia</a><div class="g">Músicas</div><a>${I.tag}Tags</a><a>${I.lib}Catálogo</a><a>${I.holy}Holyrics</a><a>${I.spark}Busca semântica</a><div class="g">Uso</div><a>${I.chart}Estatísticas</a><div class="g">Sistema</div><a>${I.pal}Design system</a></div>
+ <div class="main"><h4>Pessoas</h4><span style="color:var(--mut)">Contas cadastradas no Chorder.</span><table><tr><th>Usuário</th><th>Perfis</th><th>Cadastro</th></tr>${[["Ana Exemplo","Admin","06/12"],["Bruno Exemplo","Louvor","05/12"],["Carla Exemplo","Mídia","02/12"],["Diego Exemplo","—","01/12"],["Elisa Exemplo","Louvor","28/11"]].map(r=>`<tr><td><b>${r[0]}</b>${r[1]==="—"?'<span class="tag n">novo</span>':""}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table></div>`
+ :`<div class="main"><h4>Liturgias</h4><span style="color:var(--mut)">Sem a coluna de seções: só o Admin tem o que organizar.</span></div>`}
+ <div class="pop"><div style="font-size:12px;color:var(--mut);margin-bottom:4px">${isAuth()?"Menu Conta":"Menu Mais"} (mesmo conteúdo do celular)</div>${menu()}</div>`;
+ matriz();frames();
+ dk.classList.toggle("open",dk.dataset.o==="1");
+}
+document.addEventListener("click",e=>{
+ const p=e.target.closest("[data-p]");if(p){profile=p.dataset.p;screen=p.dataset.p==="admin"?"admin":destinos()[0][0];sub=null;contaOpen=false;document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b===p));render();return}
+ const dk=e.target.closest("#desk");
+ if(dk&&e.target.closest("[data-conta]")){dk.dataset.o=dk.dataset.o==="1"?"0":"1";dk.classList.toggle("open",dk.dataset.o==="1");return}
+ const app=e.target.closest("#app");if(!app)return;
+ if(e.target.closest("[data-conta]")){contaOpen=true;render();return}
+ if(e.target.closest("[data-fecha]")){contaOpen=false;render();return}
+ const g=e.target.closest("[data-go]");if(g){screen=g.dataset.go;sub=null;contaOpen=false;render();return}
+ const s=e.target.closest("[data-sub]");if(s){sub=s.dataset.sub;render();return}
+ if(e.target.closest("[data-back]")){sub=null;render()}
+});
+screen="admin";render();
+</script></body></html>

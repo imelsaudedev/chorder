@@ -75,6 +75,16 @@ async function recentPreachers(): Promise<PersonRow[]> {
   return result;
 }
 
+/** Quem tem o perfil Mídia, em ordem alfabética: a equipe do dia escolhe primeiro entre eles. */
+async function mediaTeam(): Promise<PersonRow[]> {
+  return prisma.user.findMany({
+    where: { roles: { has: "MEDIA" }, name: { not: null } },
+    orderBy: { name: "asc" },
+    take: RECENT * 2,
+    select: { id: true, name: true, image: true },
+  });
+}
+
 /**
  * Pessoas com conta, para escolher quem conduz ou prega uma liturgia.
  * Só id, nome e foto: o e-mail nunca sai daqui. Qualquer pessoa logada pode buscar
@@ -84,7 +94,7 @@ async function recentPreachers(): Promise<PersonRow[]> {
  * sem isso, quem está depois das primeiras da ordem alfabética só aparecia digitando.
  *
  * `?for=preacher` troca quem vem primeiro com o campo vazio: quem pregou recentemente, em vez de quem
- * conduziu (o padrão, `?for=leader`).
+ * conduziu (o padrão, `?for=leader`). `?for=media` mostra primeiro quem tem o perfil Mídia (equipe do dia).
  */
 export async function GET(request: Request) {
   const live = await getLiveUserAuth();
@@ -94,7 +104,8 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
   const q = params.get("q")?.trim() ?? "";
-  const kind = params.get("for") === "preacher" ? "preacher" : "leader";
+  const forParam = params.get("for");
+  const kind = forParam === "preacher" || forParam === "media" ? forParam : "leader";
 
   // Campo ainda vazio: quem fez o papel nos últimos cultos da igreja vem primeiro, depois a ordem alfabética.
   // Só cultos publicados da igreja entram, para não expor liturgias pessoais de outras pessoas.
@@ -105,7 +116,13 @@ export async function GET(request: Request) {
       : null;
   const notMe = <T extends { id: string }>(list: T[]) => list.filter((p) => p.id !== current?.id);
 
-  const recentRows = q ? [] : kind === "preacher" ? await recentPreachers() : await recentLeaders();
+  const recentRows = q
+    ? []
+    : kind === "preacher"
+      ? await recentPreachers()
+      : kind === "media"
+        ? await mediaTeam()
+        : await recentLeaders();
   const recent: PersonOption[] = notMe(recentRows).flatMap((u) =>
     u.name ? [{ id: u.id, name: u.name, image: u.image, recent: true }] : []
   );

@@ -1,8 +1,24 @@
 import { ViewerProvider } from "@/components/auth/ViewerProvider";
+import messages from "@/i18n/messages/pt-BR.json";
+import { NextIntlClientProvider } from "next-intl";
 import { ClientService } from "@/prisma/models";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { SWRConfig } from "swr";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import ServiceMediaView from "./index";
 
 const functions = [
@@ -19,48 +35,90 @@ const service = {
       {
         id: "s1",
         label: "Louvor",
-        units: [{ clientId: "u1", type: "OUTRO", label: "Abertura", durationMin: 5, order: 0, metadata: null }],
+        units: [
+          {
+            clientId: "u1",
+            type: "OUTRO",
+            label: "Abertura",
+            durationMin: 5,
+            order: 0,
+            metadata: null,
+          },
+        ],
       },
     ],
   },
 } as unknown as ClientService;
 
-const entry = { id: "e1", kind: "note", functionId: 1, text: "Subir o microfone", colors: [], done: false };
+const entry = {
+  id: "e1",
+  kind: "note",
+  functionId: 1,
+  text: "Subir o microfone",
+  colors: [],
+  done: false,
+};
 
 let puts: unknown[] = [];
 let stored: { data: unknown; updatedAt: string | null };
 
 beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
-  window.matchMedia ??= ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
+  window.matchMedia ??= ((q: string) => ({
+    matches: true,
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as never;
 });
 
 beforeEach(() => {
   puts = [];
-  stored = { data: { entries: { u1: [entry] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+  stored = {
+    data: {
+      entries: { u1: [entry] },
+      crew: [{ functionId: 1, userId: null, name: "Caio" }],
+    },
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init?: RequestInit) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith("/api/people"))
+        return new Response("[]", { status: 200 });
       if (init?.method === "PUT") {
         const body = JSON.parse(init.body as string);
         puts.push(body);
         stored = { data: body.data, updatedAt: "2026-12-02T00:00:00.000Z" };
         return new Response(JSON.stringify(stored), { status: 200 });
       }
-      return new Response(JSON.stringify({ ...stored, functions }), { status: 200 });
-    })
+      return new Response(JSON.stringify({ ...stored, functions }), {
+        status: 200,
+      });
+    }),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function renderView(roles: ("MEDIA" | "WORSHIP")[]) {
+function renderView(roles: ("MEDIA" | "WORSHIP")[], crewOpen = false) {
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <ViewerProvider authenticated roles={roles}>
-        <ServiceMediaView service={service} />
+        <NextIntlClientProvider locale="pt-BR" messages={messages}>
+          <ServiceMediaView
+            service={service}
+            crewOpen={crewOpen}
+            onCrewOpenChange={() => {}}
+          />
+        </NextIntlClientProvider>
       </ViewerProvider>
-    </SWRConfig>
+    </SWRConfig>,
   );
 }
 
@@ -68,7 +126,9 @@ describe("ServiceMediaView", () => {
   it("mostra a nota; a Mídia vê os botões de edição", async () => {
     renderView(["MEDIA"]);
     expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Adicionar/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Adicionar/ }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 
@@ -85,7 +145,10 @@ describe("ServiceMediaView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Marcar como feito" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ updatedAt: "2026-12-01T00:00:00.000Z" });
-    expect((puts[0] as { data: { entries: { u1: { done: boolean }[] } } }).data.entries.u1[0].done).toBe(true);
+    expect(
+      (puts[0] as { data: { entries: { u1: { done: boolean }[] } } }).data
+        .entries.u1[0].done,
+    ).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Remover" }));
     await waitFor(() => expect(puts).toHaveLength(2));
@@ -109,10 +172,44 @@ describe("ServiceMediaView", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: "Luzes" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Roxo" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Azul" }));
-    fireEvent.change(within(dialog).getByLabelText("Nota"), { target: { value: "Fundo escuro" } });
+    fireEvent.change(within(dialog).getByLabelText("Nota"), {
+      target: { value: "Fundo escuro" },
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
     await waitFor(() => expect(puts).toHaveLength(1));
-    const list = (puts[0] as { data: { entries: { u1: { text: string; colors: string[]; functionId: number }[] } } }).data.entries.u1;
-    expect(list[1]).toMatchObject({ text: "Fundo escuro", colors: ["roxo", "azul"], functionId: 4 });
+    const list = (
+      puts[0] as {
+        data: {
+          entries: {
+            u1: { text: string; colors: string[]; functionId: number }[];
+          };
+        };
+      }
+    ).data.entries.u1;
+    expect(list[1]).toMatchObject({
+      text: "Fundo escuro",
+      colors: ["roxo", "azul"],
+      functionId: 4,
+    });
+  });
+
+  it("equipe do dia: a Mídia escolhe pessoas, o Louvor só lê", async () => {
+    const { unmount } = renderView(["MEDIA"], true);
+    const dialog = await screen.findByRole("dialog", { name: "Equipe do dia" });
+    expect(
+      within(dialog).getAllByPlaceholderText("Escolher pessoa").length,
+    ).toBeGreaterThan(0);
+    expect(within(dialog).getByText("Caio")).toBeInTheDocument();
+    unmount();
+
+    renderView(["WORSHIP"], true);
+    const readOnly = await screen.findByRole("dialog", {
+      name: "Equipe do dia",
+    });
+    expect(within(readOnly).getByText("Caio")).toBeInTheDocument();
+    expect(
+      within(readOnly).queryByPlaceholderText("Escolher pessoa"),
+    ).toBeNull();
+    expect(within(readOnly).getByText("Ninguém indicado")).toBeInTheDocument();
   });
 });

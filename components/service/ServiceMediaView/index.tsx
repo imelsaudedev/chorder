@@ -11,6 +11,7 @@ import { ClientService } from "@/prisma/models";
 import type { MediaEntry } from "@/schemas/service-media";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import CrewModal from "./CrewModal";
 import MediaEntryCard from "./MediaEntryCard";
 import MediaEntryForm from "./MediaEntryForm";
 import { useServiceMedia } from "./useServiceMedia";
@@ -18,7 +19,14 @@ import { useServiceMedia } from "./useServiceMedia";
 type FormState = { clientId: string; entry?: MediaEntry } | null;
 
 /** Aba "Mídia": as notas e arquivos da equipe de mídia, item a item do roteiro. */
-export default function ServiceMediaView({ service }: { service: ClientService | null | undefined }) {
+type Props = {
+  service: ClientService | null | undefined;
+  /** A janela da equipe do dia é aberta pelo botão ao lado das abas (no ClientPage). */
+  crewOpen?: boolean;
+  onCrewOpenChange?: (open: boolean) => void;
+};
+
+export default function ServiceMediaView({ service, crewOpen = false, onCrewOpenChange }: Props) {
   const viewer = useViewer();
   const canEdit = viewer.canEditServiceMedia;
   const { data, functions, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
@@ -122,6 +130,15 @@ export default function ServiceMediaView({ service }: { service: ClientService |
           </section>
         );
       })}
+
+      <CrewModal
+        open={crewOpen}
+        onOpenChange={(open) => onCrewOpenChange?.(open)}
+        functions={functions}
+        crew={data.crew}
+        canEdit={canEdit}
+        onChange={(crew) => void save({ ...data, crew })}
+      />
 
       {form && (
         <MediaEntryForm

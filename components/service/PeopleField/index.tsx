@@ -17,7 +17,7 @@ type PeopleFieldProps = {
   placeholder: string;
   className?: string;
   /** Quem o campo escolhe: define quem aparece primeiro ("Conduziram recentemente" × "Pregaram recentemente"). */
-  kind?: "leader" | "preacher";
+  kind?: "leader" | "preacher" | "media";
   /** Altura do campo: `lg` (44px) como os campos da gaveta (`h-11`); `default` (36px) como o `Input` padrão. */
   size?: "default" | "lg";
   /** Campo necessário e ainda vazio: borda de aviso, como os campos de texto dos itens do roteiro. */
@@ -287,7 +287,7 @@ export default function PeopleField({
               </Command.Group>
             )}
             {recent.length > 0 && !typed && (
-              <Command.Group heading={t(kind === "preacher" ? "peoplePreachedRecent" : "peopleRecent")} className={groupClass}>
+              <Command.Group heading={t(kind === "preacher" ? "peoplePreachedRecent" : kind === "media" ? "peopleMediaTeam" : "peopleRecent")} className={groupClass}>
                 {recent.map((p) => (
                   <PersonRow key={p.id} person={p} query="" onPick={add} />
                 ))}
