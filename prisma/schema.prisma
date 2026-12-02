@@ -17,9 +17,9 @@ datasource db {
 
 model Song {
   id         Int     @id @default(autoincrement())
-  legacyId   Int? @unique
+  legacyId   Int?    @unique
   title      String
-  slug       String @unique
+  slug       String  @unique
   lyrics     String
   artist     String?
   isDeleted  Boolean @default(false)
@@ -49,8 +49,8 @@ model HolyricsConfig {
 // Como um grupo de tags se apresenta na tela de Músicas (ver docs/SPEC_CATEGORIZACAO_VISAO.md).
 enum TagGroupPresentation {
   FEATURED // cards em destaque na home (grade, sem rolagem lateral)
-  SHELF    // prateleira de cards com rolagem lateral
-  FILTER   // nunca na home, só como filtro dentro da lista
+  SHELF // prateleira de cards com rolagem lateral
+  FILTER // nunca na home, só como filtro dentro da lista
 }
 
 // Cardinalidade do grupo: quantos valores uma mesma música pode ter.
@@ -91,23 +91,23 @@ model Tag {
 }
 
 model SongArrangement {
-  id        Int     @id @default(autoincrement())
-  songId    Int
+  id                    Int     @id @default(autoincrement())
+  songId                Int
   originalArrangementId Int?
-  key       String
-  name      String?
-  isDefault Boolean @default(false)
-  isDeleted Boolean @default(false)
-  isServiceArrangement Boolean @default(false)
+  key                   String
+  name                  String?
+  isDefault             Boolean @default(false)
+  isDeleted             Boolean @default(false)
+  isServiceArrangement  Boolean @default(false)
 
-  youtubeUrl   String?
+  youtubeUrl String?
 
-  song      Song @relation(fields: [songId], references: [id])
-  originalArrangement SongArrangement? @relation("OriginalArrangement", fields: [originalArrangementId], references: [id])
-  childrenArrangements SongArrangement[] @relation("OriginalArrangement")
-  serviceUnit ServiceUnit?
-  units SongUnit[]
-  audios ArrangementAudio[]
+  song                 Song               @relation(fields: [songId], references: [id])
+  originalArrangement  SongArrangement?   @relation("OriginalArrangement", fields: [originalArrangementId], references: [id])
+  childrenArrangements SongArrangement[]  @relation("OriginalArrangement")
+  serviceUnit          ServiceUnit?
+  units                SongUnit[]
+  audios               ArrangementAudio[]
 }
 
 model ArrangementAudio {
@@ -120,13 +120,13 @@ model ArrangementAudio {
 }
 
 model SongUnit {
-  id        Int     @id @default(autoincrement())
+  id            Int          @id @default(autoincrement())
   arrangementId Int
-  content   String
-  type      SongUnitType
-  order     Int
-  notes       String?
-  repeatCount Int     @default(1)
+  content       String
+  type          SongUnitType
+  order         Int
+  notes         String?
+  repeatCount   Int          @default(1)
 
   arrangement SongArrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
 }
@@ -160,27 +160,49 @@ enum ServiceSharePermission {
 }
 
 model Service {
-  id              Int           @id @default(autoincrement())
-  legacyId        Int?          @unique
-  title           String?
-  slug            String        @unique
-  worshipLeader   String?
-  date            DateTime
-  isDeleted       Boolean       @default(false)
-  status          ServiceStatus @default(PUBLISHED)
-  scope           ServiceScope  @default(CHURCH)
-  createdById     String?
-  shareToken      String?       @unique
-  plan            Json?
-  updatedAt       DateTime      @default(now()) @updatedAt
+  id            Int           @id @default(autoincrement())
+  legacyId      Int?          @unique
+  title         String?
+  slug          String        @unique
+  worshipLeader String?
+  date          DateTime
+  isDeleted     Boolean       @default(false)
+  status        ServiceStatus @default(PUBLISHED)
+  scope         ServiceScope  @default(CHURCH)
+  createdById   String?
+  shareToken    String?       @unique
+  plan          Json?
+  updatedAt     DateTime      @default(now()) @updatedAt
 
-  createdBy    User?          @relation("CreatedServices", fields: [createdById], references: [id], onDelete: SetNull)
-  leaders      ServiceLeader[]
-  shares       ServiceShare[]
+  createdBy User?           @relation("CreatedServices", fields: [createdById], references: [id], onDelete: SetNull)
+  leaders   ServiceLeader[]
+  shares    ServiceShare[]
   units     ServiceUnit[]
+  media     ServiceMedia?
 
   @@index([createdById])
   @@index([scope])
+}
+
+/// Camada da equipe de Mídia sobre o roteiro: notas e arquivos por item (chave = clientId do item) e a equipe do dia.
+/// Fica fora de `Service` de propósito: salvar aqui não muda `Service.updatedAt` nem apaga nada ao salvar o plano.
+model ServiceMedia {
+  id        Int      @id @default(autoincrement())
+  serviceId Int      @unique
+  data      Json
+  updatedAt DateTime @default(now()) @updatedAt
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+/// Funções da equipe de Mídia (Áudio, Projeção, OBS, Luzes...), editáveis no Admin.
+/// `usesColors` liga o seletor de cores (bolinhas) no formulário da nota.
+model MediaFunction {
+  id         Int     @id @default(autoincrement())
+  name       String  @unique
+  color      String  @default("#6b7280")
+  usesColors Boolean @default(false)
+  order      Int     @default(0)
 }
 
 /// Quem conduz a liturgia. Pode haver mais de uma pessoa, com ou sem conta (userId nulo = nome digitado).
@@ -249,15 +271,15 @@ enum UserRole {
 }
 
 model User {
-  id            String     @id @default(cuid())
-  name          String?
-  email         String     @unique
-  emailVerified DateTime?
-  image         String?
-  roles           UserRole[]     @default([])
+  id              String          @id @default(cuid())
+  name            String?
+  email           String          @unique
+  emailVerified   DateTime?
+  image           String?
+  roles           UserRole[]      @default([])
   accounts        Account[]
   sessions        Session[]
-  createdServices Service[]      @relation("CreatedServices")
+  createdServices Service[]       @relation("CreatedServices")
   ledServices     ServiceLeader[] @relation("ServiceLeaderUser")
   sharedServices  ServiceShare[]
   notifications   Notification[]
