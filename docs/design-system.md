@@ -280,11 +280,10 @@ A cor não é o único sinal: o bloco mostra o nome ("Final", "Introdução") e 
    `bg-white` do `body`, e o alternador (6.5).
 4. **Migração por área** (editor de cifra e blocos, barra de mídia, liturgia, Palco), conferindo claro e escuro em 390 / 768 / 1280.
 
-### 6.5 Alternador de tema (decidido em 13/11/2026)
-Componentes `ThemeMenu` (barra lateral) e `ThemeSheet` (celular) com três opções: **Sistema** (padrão), **Claro** e **Escuro**; o ícone mostra o tema atual (monitor, sol ou lua).
-- **Desktop e tablet:** botão no **rodapé da barra lateral** (`NavBar`, que hoje não tem nada ali), abrindo um menu para o lado.
-- **Celular, listas:** **4º item da barra inferior**, "Tema", no mesmo estilo dos outros (sem estado "ativo"); ao tocar abre uma folha de baixo
-  (mesmo padrão dos seletores do filtro) com as três opções. Quatro itens cabem (cerca de 97px cada em 390px).
+### 6.5 Alternador de tema (decidido em 13/11/2026; movido para Conta e Mais em 02/12/2026)
+`ThemeOptions` (`components/common/Theme/`) segue o padrão de seletor segmentado (`ToggleGroup` de escolha única) com o rótulo "Tema" em cima (`text-xs text-muted-foreground`, como em Modo e Densidade), com três opções: **Sistema** (padrão), **Claro** e **Escuro**. Não há mais botão de tema solto na barra: ele mora dentro do menu **Conta** (quem entrou) e do **Mais** (visitante).
+- **Barras (celular e lateral):** sem login = Músicas · Entrar · Mais; comum, Louvor e Mídia = Liturgias · Músicas · Conta; Admin = Liturgias · Músicas · Admin · Conta. No celular o menu abre numa gaveta de baixo; na lateral, num balão ao lado (`MenuShell`).
+- **Conta** (`NavBar/AccountMenu.tsx`): identidade, Meu perfil, Notificações (só Admin; "N novas" leva a `/admin/users?filter=unseen`), Enviar feedback, Tema, Simular perfis (só Admin real; uma linha recolhida que abre as caixas e o Aplicar, com o botão de voltar ao perfil real ao lado do Aplicar enquanto simula) e Sair. Ponto vermelho no item da barra quando há cadastros novos não vistos; anel amarelo no avatar quando simulando. **Desenho do painel:** sem padding externo, com linhas de ponta a ponta só em volta da faixa (sem linhas entre as seções do meio); identidade (no topo, com respiro de 20px) e Sair no fundo branco, e as seções do meio (links, Tema) numa faixa `surface-subtle` (`MENU_BAND_CLASS`), com o texto sempre a 20px da borda. **Mais** (`GuestMenu`): Feedback e Tema. O sino de notificações foi removido.
 - **Telas sem barra no celular** (detalhe e edição): seguem o tema do sistema; a escolha manual vale em todas as telas porque fica guardada no aparelho.
 - **Modo Palco:** segue o tema geral escolhido; não tem opção própria.
 - Descartados: alternador no cabeçalho (disputa a área de ações do título) e na tela de Feedback (pouco descobrível).

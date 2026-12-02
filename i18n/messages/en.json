@@ -59,7 +59,13 @@
     "compact": "Compact",
     "normal": "Normal",
     "invalidChordPro": "Check ChordPro directives.",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "account": "Account",
+    "more": "More",
+    "sendFeedback": "Send feedback",
+    "notifications": "Notifications",
+    "newCount": "{count, plural, one {# new} other {# new}}",
+    "close": "Close"
   },
   "Modes": {
     "text": "Text",
