@@ -1,15 +1,7 @@
 import prisma from "@/prisma/client";
 import { serviceMediaDataSchema } from "@/schemas/service-media";
 
-/** Paleta fixa de função (hex): o `Tag` calcula o tom claro/escuro a partir daqui. */
-export const MEDIA_FUNCTION_PALETTE = [
-  "#3b82f6", // azul
-  "#10b981", // verde
-  "#f59e0b", // âmbar
-  "#ec4899", // rosa
-  "#8b5cf6", // violeta
-  "#6b7280", // cinza
-] as const;
+import { MEDIA_FUNCTION_PALETTE } from "@/lib/media-palette";
 
 export type MediaFunctionFields = { name: string; color: string; usesColors: boolean };
 
