@@ -13,7 +13,7 @@ type CheckButtonProps = Omit<React.ComponentProps<"button">, "color"> & {
 
 /**
  * Caixa de marcar "feito" para linhas e cartões. Branca; ao marcar, vira um tom mais escuro do fundo em que
- * está (`color`, ou `muted` sem cor) e mostra o ✓. Alvo de toque de 32px com a caixa de 20px dentro.
+ * está (`color`, ou `muted` sem cor) e mostra um ✓ cinza bem claro. Alvo de toque de 32px com a caixa de 20px dentro.
  */
 function CheckButton({ checked, color, className, style, ...props }: CheckButtonProps) {
   return (
@@ -44,7 +44,7 @@ function CheckButton({ checked, color, className, style, ...props }: CheckButton
         }
         className={cn(
           "grid size-5 place-items-center rounded border transition-colors duration-(--motion-swap)",
-          checked ? "text-foreground" : "border-border bg-background group-hover/check:bg-surface-subtle"
+          checked ? "text-neutral-300" : "border-border bg-background group-hover/check:bg-surface-subtle"
         )}
       >
         {checked && <Check className="size-3.5" strokeWidth={3} />}
