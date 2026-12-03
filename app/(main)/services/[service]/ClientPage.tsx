@@ -36,7 +36,8 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const [publishing, setPublishing] = useState(false);
   // Começa em Liturgia (igual no servidor) e aplica a última visão do aparelho após montar.
   const [view, setView] = useState<ServiceViewTab>("liturgia");
-  // A aba Mídia é só da Mídia e do Admin (o Louvor não a vê nem lê a camada) e só existe em liturgia da igreja.
+  // A aba Mídia só aparece para Mídia e Admin, para dar uma camada a menos de informação a quem não a usa no dia a dia
+  // (não é uma proibição: a leitura da camada segue aberta a quem vê a liturgia). Só existe em liturgia da igreja.
   const viewer = useViewer();
   const [crewOpen, setCrewOpen] = useState(false);
   const showMediaTab = viewer.canEditServiceMedia && service?.scope !== "PERSONAL";
