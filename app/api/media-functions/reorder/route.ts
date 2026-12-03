@@ -1,10 +1,10 @@
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireServiceMediaEditor } from "@/lib/auth-guard";
 import prisma from "@/prisma/client";
 import { NextRequest } from "next/server";
 
 // Body: { ids: number[] } — nova ordem desejada (do primeiro ao último)
 export async function POST(request: NextRequest) {
-  const guard = await requireAdmin();
+  const guard = await requireServiceMediaEditor();
   if (!guard.ok) return guard.response;
 
   const body = await request.json().catch(() => null);

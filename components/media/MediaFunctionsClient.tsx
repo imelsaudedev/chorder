@@ -18,7 +18,7 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
   const [busy, setBusy] = useState(false);
 
   async function reload() {
-    const res = await fetch("/api/admin/media-functions");
+    const res = await fetch("/api/media-functions");
     if (res.ok) setItems(await res.json());
   }
 
@@ -27,7 +27,7 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
     if (!name) return;
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/admin/media-functions", {
+    const res = await fetch("/api/media-functions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, color: MEDIA_FUNCTION_PALETTE[items.length % MEDIA_FUNCTION_PALETTE.length] }),
@@ -41,7 +41,7 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
   }
 
   async function save(id: number, values: FunctionFormValues): Promise<string | null> {
-    const res = await fetch(`/api/admin/media-functions/${id}`, {
+    const res = await fetch(`/api/media-functions/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(values),
@@ -53,7 +53,7 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
 
   async function remove(fn: MediaFunctionRow) {
     setError(null);
-    const res = await fetch(`/api/admin/media-functions/${fn.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/media-functions/${fn.id}`, { method: "DELETE" });
     if (!res.ok) {
       const message = (await res.json().catch(() => null))?.error;
       setError(res.status === 409 ? `“${fn.name}” está em uso em alguma liturgia e não pode ser removida.` : message ?? "Não foi possível remover.");
@@ -67,7 +67,7 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
     const next = [...items];
     [next[idx], next[to]] = [next[to], next[idx]];
     setItems(next);
-    const res = await fetch("/api/admin/media-functions/reorder", {
+    const res = await fetch("/api/media-functions/reorder", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: next.map((f) => f.id) }),

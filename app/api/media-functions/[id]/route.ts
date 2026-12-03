@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireServiceMediaEditor } from "@/lib/auth-guard";
 import { isMediaFunctionInUse, parseMediaFunctionFields } from "@/lib/media-functions";
 import prisma from "@/prisma/client";
 import { NextRequest } from "next/server";
@@ -11,7 +11,7 @@ async function parseId(ctx: Ctx) {
 }
 
 export async function PATCH(request: NextRequest, ctx: Ctx) {
-  const guard = await requireAdmin();
+  const guard = await requireServiceMediaEditor();
   if (!guard.ok) return guard.response;
   const id = await parseId(ctx);
   if (id === null) return Response.json({ error: "Id inválido" }, { status: 400 });
@@ -30,7 +30,7 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(_request: NextRequest, ctx: Ctx) {
-  const guard = await requireAdmin();
+  const guard = await requireServiceMediaEditor();
   if (!guard.ok) return guard.response;
   const id = await parseId(ctx);
   if (id === null) return Response.json({ error: "Id inválido" }, { status: 400 });

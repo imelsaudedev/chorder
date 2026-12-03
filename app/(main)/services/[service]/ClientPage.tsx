@@ -16,9 +16,10 @@ import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeH
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
-import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Users } from "lucide-react";
+import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Settings, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 
@@ -149,10 +150,19 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
           </TabsList>
           {service && view === "cifras" && <ServiceActionsBar />}
           {service && view === "midia" && (
-            <Button type="button" variant="soft" size="sm" aria-label="Equipe do dia" className="max-sm:size-8 max-sm:px-0" onClick={() => setCrewOpen(true)}>
-              <Users aria-hidden="true" />
-              <span className="max-sm:sr-only">Equipe</span>
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Button type="button" variant="soft" size="sm" aria-label="Equipe do dia" className="max-sm:size-8 max-sm:px-0" onClick={() => setCrewOpen(true)}>
+                <Users aria-hidden="true" />
+                <span className="max-sm:sr-only">Equipe</span>
+              </Button>
+              {viewer.canEditServiceMedia && (
+                <Button asChild variant="outline" size="icon" className="size-8">
+                  <Link href="/midia/configuracoes" aria-label="Configurações da mídia">
+                    <Settings aria-hidden="true" />
+                  </Link>
+                </Button>
+              )}
+            </div>
           )}
         </div>
 

@@ -3,8 +3,9 @@ export const dynamic = "force-dynamic";
 import AdminBackLink from "@/components/admin/AdminBackLink";
 import Main from "@/components/common/Main";
 import PageTitleBlock from "@/components/common/PageTitleBlock";
+import MediaFunctionsClient from "@/components/media/MediaFunctionsClient";
 import prisma from "@/prisma/client";
-import MediaFunctionsClient from "./MediaFunctionsClient";
+
 
 export default async function MediaFunctionsPage() {
   const functions = await prisma.mediaFunction.findMany({ orderBy: { order: "asc" } });

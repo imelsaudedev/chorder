@@ -1,16 +1,16 @@
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireServiceMediaEditor } from "@/lib/auth-guard";
 import { parseMediaFunctionFields, type MediaFunctionFields } from "@/lib/media-functions";
 import prisma from "@/prisma/client";
 import { NextRequest } from "next/server";
 
 export async function GET() {
-  const guard = await requireAdmin();
+  const guard = await requireServiceMediaEditor();
   if (!guard.ok) return guard.response;
   return Response.json(await prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }));
 }
 
 export async function POST(request: NextRequest) {
-  const guard = await requireAdmin();
+  const guard = await requireServiceMediaEditor();
   if (!guard.ok) return guard.response;
 
   const fields = parseMediaFunctionFields(await request.json().catch(() => null), { partial: false });

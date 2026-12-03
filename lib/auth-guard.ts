@@ -3,6 +3,7 @@ import { isE2ETestMode } from "@/lib/auth-utils";
 import {
   canAccessAdmin,
   canEditChurchServices,
+  canEditServiceMedia,
   canEditSongs,
   canManageChurchServices,
   canViewChurchServices,
@@ -177,4 +178,9 @@ export function requireChurchServiceManager(): Promise<PermissionGuardResult> {
 
 export function requireSongEditor(): Promise<PermissionGuardResult> {
   return requirePermission(canEditSongs);
+}
+
+/** Camada de Mídia (notas, equipe do dia e funções): Mídia e Admin. */
+export function requireServiceMediaEditor(): Promise<PermissionGuardResult> {
+  return requirePermission(canEditServiceMedia);
 }
