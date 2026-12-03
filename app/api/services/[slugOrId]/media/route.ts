@@ -38,7 +38,13 @@ export async function GET(
     getServiceMedia(row.id),
     prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }).then(withPreferredPeople),
   ]);
-  return Response.json({ ...media, functions });
+  // Foto e nome atuais de quem está na equipe (a escala guarda só o id e o nome indicado).
+  const ids = [...new Set(media.data.crew.flatMap((m) => (m.userId ? [m.userId] : [])))];
+  const users = ids.length
+    ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, image: true } })
+    : [];
+  const people = Object.fromEntries(users.map((u) => [u.id, { name: u.name, image: u.image }]));
+  return Response.json({ ...media, functions, people });
 }
 
 export async function PUT(

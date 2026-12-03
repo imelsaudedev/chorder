@@ -30,7 +30,7 @@ type Props = {
 export default function ServiceMediaView({ service, crewOpen = false, onCrewOpenChange }: Props) {
   const viewer = useViewer();
   const canEdit = viewer.canEditServiceMedia;
-  const { data, functions, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
+  const { data, functions, people, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
   const timings = useServiceTimeline(service ?? ({ plan: null, date: new Date() } as ClientService));
   // Funções marcadas no filtro (várias); vazio = tudo. O filtro esconde só as notas de outras funções: a programação fica.
   const [filter, setFilter] = useState<number[]>([]);
@@ -122,6 +122,13 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                         entry={entry}
                         fn={fnById.get(entry.functionId)}
                         functions={functions}
+                        crew={data.crew
+                          .filter((m) => m.functionId === entry.functionId)
+                          .map((m) => ({
+                            userId: m.userId,
+                            name: (m.userId && people[m.userId]?.name) || m.name,
+                            image: (m.userId && people[m.userId]?.image) || null,
+                          }))}
                         onChangeFunction={(functionId) =>
                           updateList(unit.clientId, (l) =>
                             l.map((e) =>

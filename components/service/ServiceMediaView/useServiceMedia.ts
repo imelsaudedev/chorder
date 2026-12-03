@@ -19,6 +19,8 @@ type MediaPayload = {
   /** null enquanto nada foi salvo. */
   updatedAt: string | null;
   functions: MediaFunctionItem[];
+  /** Foto e nome atuais de quem tem conta e está na equipe do dia (por id). */
+  people: Record<string, { name: string | null; image: string | null }>;
 };
 
 async function fetchMedia(url: string): Promise<MediaPayload> {
@@ -53,8 +55,10 @@ export function useServiceMedia(slug: string | null, enabled = true) {
         await mutate();
         return false;
       }
-      const saved = (await res.json()) as Omit<MediaPayload, "functions">;
-      await mutate({ ...payload, ...saved }, { revalidate: false });
+      const saved = (await res.json()) as Omit<MediaPayload, "functions" | "people">;
+      // Mudou quem está na equipe: busca de novo para trazer a foto de quem entrou.
+      const crewChanged = JSON.stringify(payload.data.crew) !== JSON.stringify(next.crew);
+      await mutate({ ...payload, ...saved }, { revalidate: crewChanged });
       return true;
     },
     [key, payload, mutate]
@@ -63,6 +67,7 @@ export function useServiceMedia(slug: string | null, enabled = true) {
   return {
     data: payload?.data ?? null,
     functions: payload?.functions ?? [],
+    people: payload?.people ?? {},
     isLoading,
     save,
   };

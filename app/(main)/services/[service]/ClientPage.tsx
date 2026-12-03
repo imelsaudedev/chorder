@@ -20,6 +20,8 @@ import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Settings, Users } from 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import LeaderAvatars from "@/components/service/LeaderAvatars";
+import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 
@@ -38,6 +40,13 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const viewer = useViewer();
   const [crewOpen, setCrewOpen] = useState(false);
   const showMediaTab = viewer.canViewChurchServices && service?.scope !== "PERSONAL";
+  // A equipe do dia aparece no botão (fotos): é o mesmo dado da aba Mídia (o SWR divide a consulta).
+  const media = useServiceMedia(service?.slug ?? null, showMediaTab && view === "midia");
+  const crewPeople = [...new Map(media.data?.crew.map((m) => [m.userId ?? `nome:${m.name}`, m]) ?? []).values()].map((m) => ({
+    userId: m.userId,
+    name: (m.userId && media.people[m.userId]?.name) || m.name,
+    image: (m.userId && media.people[m.userId]?.image) || null,
+  }));
 
   useEffect(() => {
     const saved = readStorage<string>(VIEW_STORAGE_KEY, "liturgia");
@@ -151,9 +160,25 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
           {service && view === "cifras" && <ServiceActionsBar />}
           {service && view === "midia" && (
             <div className="flex items-center gap-1.5">
-              <Button type="button" variant="soft" aria-label="Equipe do dia" className="max-sm:size-9 max-sm:px-0" onClick={() => setCrewOpen(true)}>
+              <Button
+                type="button"
+                variant="soft"
+                aria-label={crewPeople.length > 0 ? `Equipe do dia: ${crewPeople.map((p) => p.name).join(", ")}` : "Equipe do dia"}
+                className="relative max-sm:size-9 max-sm:px-0"
+                onClick={() => setCrewOpen(true)}
+              >
                 <Users aria-hidden="true" />
                 <span className="max-sm:sr-only">Equipe</span>
+                {/* Fotos de quem está escalado (até 3, sobrepostas); no celular, só o número no canto */}
+                {crewPeople.length > 0 && <LeaderAvatars people={crewPeople} className="max-sm:hidden" />}
+                {crewPeople.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-secondary px-1 text-xs leading-none text-secondary-foreground sm:hidden"
+                  >
+                    {crewPeople.length}
+                  </span>
+                )}
               </Button>
               {viewer.canEditServiceMedia && (
                 <Button asChild variant="soft" size="icon">

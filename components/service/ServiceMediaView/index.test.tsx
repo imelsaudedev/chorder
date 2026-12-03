@@ -131,6 +131,9 @@ describe("ServiceMediaView", () => {
       screen.getByRole("button", { name: /Adicionar/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
+    // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
+    expect(screen.getByText("5 min")).toBeInTheDocument();
+    expect(screen.getByText("Equipe: Caio")).toBeInTheDocument();
   });
 
   it("o Louvor só lê: nada de botões de edição", async () => {

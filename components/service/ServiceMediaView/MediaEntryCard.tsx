@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import LeaderAvatars, { type LeaderPerson } from "@/components/service/LeaderAvatars";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import type { MediaEntry } from "@/schemas/service-media";
 import { ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
@@ -17,6 +18,8 @@ type Props = {
   entry: MediaEntry;
   fn: MediaFunctionItem | undefined;
   functions: MediaFunctionItem[];
+  /** Quem está na equipe do dia nesta função: as fotos aparecem entre a etiqueta e o texto. */
+  crew: LeaderPerson[];
   canEdit: boolean;
   onChangeFunction: (functionId: number) => void;
   onToggleDone: () => void;
@@ -37,7 +40,7 @@ function Dot({ color }: { color: string }) {
  * lateral). Tudo centralizado na vertical. A partir de `sm` fica numa linha só, com o texto a 12px da
  * etiqueta. Quem edita troca a função pela própria etiqueta.
  */
-export default function MediaEntryCard({ entry, fn, functions, canEdit, onChangeFunction, onToggleDone, onEdit, onRemove }: Props) {
+export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, onChangeFunction, onToggleDone, onEdit, onRemove }: Props) {
   const color = fn?.color ?? "#6b7280";
   const name = fn?.name ?? "Sem função";
   return (
@@ -98,6 +101,12 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
               />
             ) : null;
           })}
+          {crew.length > 0 && (
+            <>
+              <LeaderAvatars people={crew} />
+              <span className="sr-only">Equipe: {crew.map((p) => p.name).join(", ")}</span>
+            </>
+          )}
         </div>
         {/* Variante caption do DS (14px, sans 400) */}
         {/* Como o rótulo de um checkbox: clicar no texto também marca (quem edita) */}
