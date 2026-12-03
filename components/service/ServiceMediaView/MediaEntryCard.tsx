@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { CheckButton } from "@/components/ui/check-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import type { MediaEntry } from "@/schemas/service-media";
-import { Check, ChevronDown, Pencil, X } from "lucide-react";
+import { ChevronDown, Pencil, X } from "lucide-react";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
 type Props = {
@@ -46,9 +47,19 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className="flex items-center gap-2 rounded-lg border px-3 py-2"
+      className="flex items-center gap-1 rounded-lg border py-2 pl-1.5 pr-3"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+      {canEdit ? (
+        <CheckButton
+          checked={entry.done}
+          color={color}
+          onClick={onToggleDone}
+          aria-label={entry.done ? "Marcar como pendente" : "Marcar como feito"}
+        />
+      ) : (
+        entry.done && <span className="sr-only">Feito</span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-1.5 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex shrink-0 items-center gap-1.5">
           {canEdit ? (
             <DropdownMenu>
@@ -95,17 +106,6 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
       </div>
       {canEdit && (
         <div className="-mr-1.5 flex shrink-0 items-center">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={`size-8 ${entry.done ? "text-success-text" : "text-muted-foreground"}`}
-            onClick={onToggleDone}
-            aria-pressed={entry.done}
-            aria-label={entry.done ? "Marcar como pendente" : "Marcar como feito"}
-          >
-            <Check />
-          </Button>
           <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onEdit} aria-label="Editar">
             <Pencil />
           </Button>

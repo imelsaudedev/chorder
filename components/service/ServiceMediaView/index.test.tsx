@@ -142,7 +142,7 @@ describe("ServiceMediaView", () => {
   it("remove e marca como feito, gravando com o updatedAt lido", async () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
-    fireEvent.click(screen.getByRole("button", { name: "Marcar como feito" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar como feito" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ updatedAt: "2026-12-01T00:00:00.000Z" });
     expect(

@@ -1,0 +1,56 @@
+"use client"
+
+import * as React from "react"
+import { Check } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+
+type CheckButtonProps = Omit<React.ComponentProps<"button">, "color"> & {
+  checked: boolean
+  /** Tom escuro do fundo em que a caixa fica (ex.: a cor da função): é o fundo da caixa quando marcada. */
+  color?: string
+}
+
+/**
+ * Caixa de marcar "feito" para linhas e cartões. Branca; ao marcar, vira um tom mais escuro do fundo em que
+ * está (`color`, ou `muted` sem cor) e mostra o ✓. Alvo de toque de 32px com a caixa de 20px dentro.
+ */
+function CheckButton({ checked, color, className, style, ...props }: CheckButtonProps) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      data-slot="check-button"
+      data-state={checked ? "checked" : "unchecked"}
+      className={cn(
+        "group/check grid size-8 shrink-0 cursor-pointer place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        className
+      )}
+      {...props}
+    >
+      <span
+        aria-hidden="true"
+        style={
+          checked
+            ? {
+                backgroundColor: color
+                  ? `color-mix(in srgb, ${color} 45%, var(--background))`
+                  : "var(--muted)",
+                borderColor: color ? `color-mix(in srgb, ${color} 60%, var(--background))` : "var(--border)",
+                ...style,
+              }
+            : style
+        }
+        className={cn(
+          "grid size-5 place-items-center rounded border transition-colors duration-(--motion-swap)",
+          checked ? "text-foreground" : "border-border bg-background group-hover/check:bg-surface-subtle"
+        )}
+      >
+        {checked && <Check className="size-3.5" strokeWidth={3} />}
+      </span>
+    </button>
+  )
+}
+
+export { CheckButton }

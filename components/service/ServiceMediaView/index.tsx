@@ -78,67 +78,71 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         const units = section.units ?? [];
         if (units.length === 0) return null;
         return (
-          <section key={section.id} aria-label={section.label || "Seção"} className="flex flex-col gap-3">
-            <h2 className="border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <section key={section.id} aria-label={section.label || "Seção"} className="mb-4 flex flex-col">
+            <h2 className="mb-1.5 border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               {section.label || "Seção"}
             </h2>
-            {units.map((unit) => {
-              const ui = units.indexOf(unit);
+            {units.map((unit, ui) => {
               const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
               const Icon = config?.icon;
               const summary = summarizeUnit(unit, config?.label ?? unit.type);
               const startTime = timings[si]?.units[ui]?.startTime;
               const entries = (data.entries[unit.clientId] ?? []).filter(matches);
+              const isFirst = ui === 0;
+              const isLast = ui === units.length - 1;
+              // Mesma linha do tempo do Roteiro (`UnitRowContent`): horário | ícone com o fio | texto.
+              // Os cartões e o botão ficam na coluna do texto, alinhados ao título.
               return (
-                <div key={unit.clientId} className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="w-12 shrink-0 font-display text-base font-semibold tabular-nums text-muted-foreground">
-                      {startTime ? formatTime(startTime) : ""}
+                <div key={unit.clientId} className="flex">
+                  <span className="w-12 shrink-0 py-2.5 font-display text-base font-semibold leading-[22px] tabular-nums text-muted-foreground">
+                    {startTime ? formatTime(startTime) : ""}
+                  </span>
+                  <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
+                    <span className={`h-[7px] w-px shrink-0 ${isFirst ? "" : "bg-muted-foreground/40"}`} />
+                    <span className={`grid size-7 shrink-0 place-items-center ${config?.color ?? "text-muted-foreground"}`}>
+                      {Icon && <Icon className="size-5" />}
                     </span>
-                    {Icon && <Icon aria-hidden="true" className={`size-5 shrink-0 ${config?.color ?? ""}`} />}
-                    <span className="min-w-0 flex-1 break-words font-display text-base font-semibold leading-[22px]">
+                    <span className={`w-px flex-1 ${isLast ? "" : "bg-muted-foreground/40"}`} />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
+                    <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
                       {summary.title ?? summary.placeholder}
                     </span>
-                  </div>
-                  {(canEdit || entries.length > 0) && (
-                    // Alinhado ao título (horário 48px + 8 + ícone 20 + 8), não ao ícone; cartões em toda a largura
-                    <div className="flex flex-col gap-1.5 pl-[84px]">
-                      {entries.map((entry) => (
-                        <MediaEntryCard
-                          key={entry.id}
-                          entry={entry}
-                          fn={fnById.get(entry.functionId)}
-                          functions={functions}
-                          onChangeFunction={(functionId) =>
-                            updateList(unit.clientId, (l) =>
-                              l.map((e) =>
-                                e.id === entry.id
-                                  ? { ...e, functionId, colors: fnById.get(functionId)?.usesColors ? e.colors : [] }
-                                  : e
-                              )
+                    {entries.map((entry) => (
+                      <MediaEntryCard
+                        key={entry.id}
+                        entry={entry}
+                        fn={fnById.get(entry.functionId)}
+                        functions={functions}
+                        onChangeFunction={(functionId) =>
+                          updateList(unit.clientId, (l) =>
+                            l.map((e) =>
+                              e.id === entry.id
+                                ? { ...e, functionId, colors: fnById.get(functionId)?.usesColors ? e.colors : [] }
+                                : e
                             )
-                          }
-                          canEdit={canEdit}
-                          onToggleDone={() =>
-                            updateList(unit.clientId, (l) => l.map((e) => (e.id === entry.id ? { ...e, done: !e.done } : e)))
-                          }
-                          onEdit={() => setForm({ clientId: unit.clientId, entry })}
-                          onRemove={() => updateList(unit.clientId, (l) => l.filter((e) => e.id !== entry.id))}
-                        />
-                      ))}
-                      {canEdit && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="self-start"
-                          onClick={() => setForm({ clientId: unit.clientId })}
-                        >
-                          <Plus aria-hidden="true" /> Adicionar
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                          )
+                        }
+                        canEdit={canEdit}
+                        onToggleDone={() =>
+                          updateList(unit.clientId, (l) => l.map((e) => (e.id === entry.id ? { ...e, done: !e.done } : e)))
+                        }
+                        onEdit={() => setForm({ clientId: unit.clientId, entry })}
+                        onRemove={() => updateList(unit.clientId, (l) => l.filter((e) => e.id !== entry.id))}
+                      />
+                    ))}
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="self-start"
+                        onClick={() => setForm({ clientId: unit.clientId })}
+                      >
+                        <Plus aria-hidden="true" /> Adicionar
+                      </Button>
+                    )}
+                  </div>
                 </div>
               );
             })}
