@@ -32,13 +32,17 @@ describe("camada de mídia", () => {
 
   it("valida funções: nome, paleta e parcial", () => {
     expect(parseMediaFunctionFields({ name: " OBS " }, { partial: false })).toEqual({
-      data: { name: "OBS", color: "#6b7280", usesColors: false },
+      data: { name: "OBS", color: "#6b7280", usesColors: false, preferred: [] },
     });
     expect("error" in parseMediaFunctionFields({ name: "" }, { partial: false })).toBe(true);
     expect("error" in parseMediaFunctionFields({ name: "A", color: "azul" }, { partial: false })).toBe(true);
     expect(parseMediaFunctionFields({ name: "A", color: "#AABBCC" }, { partial: false })).toMatchObject({
       data: { color: "#aabbcc" },
     });
+    expect(
+      parseMediaFunctionFields({ name: "A", preferred: [{ userId: null, name: " Caio " }] }, { partial: false })
+    ).toMatchObject({ data: { preferred: [{ userId: null, name: "Caio" }] } });
+    expect("error" in parseMediaFunctionFields({ name: "A", preferred: [{ name: "" }] }, { partial: false })).toBe(true);
     expect(parseMediaFunctionFields({ usesColors: true }, { partial: true })).toEqual({
       data: { usesColors: true },
     });
