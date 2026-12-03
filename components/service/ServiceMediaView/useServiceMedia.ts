@@ -26,7 +26,12 @@ type MediaPayload = {
 async function fetchMedia(url: string): Promise<MediaPayload> {
   const res = await fetch(url);
   if (!res.ok) throw new Error("media");
-  return res.json();
+  const payload = (await res.json()) as MediaPayload;
+  // Ações salvas antes de existir o arquivo opcional não têm o campo `file`: valem como "sem arquivo".
+  const entries = Object.fromEntries(
+    Object.entries(payload.data.entries).map(([key, list]) => [key, list.map((e) => ({ ...e, file: e.file ?? "" }))])
+  );
+  return { ...payload, data: { ...payload.data, entries } };
 }
 
 /** Camada de Mídia da liturgia: lê, e salva a lista inteira com trava otimista (409 = outra pessoa salvou). */

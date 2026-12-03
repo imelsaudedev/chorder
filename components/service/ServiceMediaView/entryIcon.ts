@@ -11,7 +11,7 @@ const BY_EXTENSION: Record<string, LucideIcon> = {
  * Ícone do arquivo de uma ação da Mídia, pelo tipo deduzido da extensão do nome (imagem, slides, vídeo, áudio);
  * `FileText` para o resto (pdf, doc, sem extensão). É só visual: o tipo não é guardado.
  */
-export function fileIcon(name: string): LucideIcon {
-  const ext = name.trim().toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+export function fileIcon(name: string | null | undefined): LucideIcon {
+  const ext = (name ?? "").trim().toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
   return (ext && BY_EXTENSION[ext]) || FileText;
 }

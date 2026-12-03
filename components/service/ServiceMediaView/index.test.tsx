@@ -243,6 +243,15 @@ describe("ServiceMediaView", () => {
     expect(screen.getByText("slide-retiro.png")).toBeInTheDocument();
   });
 
+  it("ação salva antes do arquivo opcional (sem o campo file) ainda aparece", async () => {
+    stored = {
+      data: { entries: { u1: [{ id: "old", kind: "note", functionId: 1, text: "Ação antiga", colors: [], done: false }] }, crew: [] },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    renderView(["MEDIA"]);
+    expect(await screen.findByText("Ação antiga")).toBeInTheDocument();
+  });
+
   it("equipe do dia: a Mídia escolhe pessoas, o Louvor só lê", async () => {
     const { unmount } = renderView(["MEDIA"], true);
     const dialog = await screen.findByRole("dialog", { name: "Equipe do dia" });
