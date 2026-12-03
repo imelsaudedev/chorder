@@ -2,6 +2,7 @@
 
 import { useViewer } from "@/components/auth/ViewerProvider";
 import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
+import { formatDuration } from "@/components/service/ServicePlanEditor/UnitRowContent";
 import { UNIT_CONFIG, ServiceUnitTypeValue } from "@/components/service/ServicePlanEditor/unitConfig";
 import { summarizeUnit } from "@/components/service/ServicePlanEditor/unitSummary";
 import { Button } from "@/components/ui/button";
@@ -94,8 +95,13 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               // Os cartões e o botão ficam na coluna do texto, alinhados ao título.
               return (
                 <div key={unit.clientId} className="flex">
-                  <span className="w-12 shrink-0 py-2.5 font-display text-base font-semibold leading-[22px] tabular-nums text-muted-foreground">
-                    {startTime ? formatTime(startTime) : ""}
+                  <span className="flex w-12 shrink-0 flex-col py-2.5">
+                    <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
+                      {startTime ? formatTime(startTime) : ""}
+                    </span>
+                    <span className="min-h-5 whitespace-nowrap text-sm leading-5 tabular-nums text-muted-foreground">
+                      {unit.durationMin ? formatDuration(unit.durationMin) : ""}
+                    </span>
                   </span>
                   <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
                     <span className={`h-[7px] w-px shrink-0 ${isFirst ? "" : "bg-muted-foreground/40"}`} />
