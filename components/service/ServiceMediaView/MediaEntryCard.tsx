@@ -49,18 +49,16 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
       }}
       className="flex items-center rounded-lg border py-2 pl-1.5 pr-3"
     >
-      {canEdit ? (
-        <CheckButton
-          checked={entry.done}
-          color={color}
-          onClick={onToggleDone}
-          aria-label={entry.done ? "Marcar como pendente" : "Marcar como feito"}
-        />
-      ) : (
-        entry.done && <span className="sr-only">Feito</span>
-      )}
-      {/* caixa → etiqueta: 8px (eram 16px): 6px do alvo do check + 2px */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-0.5 sm:flex-row sm:items-center sm:gap-3">
+      {/* Quem só lê vê a caixa desabilitada (estado, não ação) */}
+      <CheckButton
+        checked={entry.done}
+        color={color}
+        disabled={!canEdit}
+        onClick={onToggleDone}
+        aria-label={entry.done ? (canEdit ? "Marcar como pendente" : "Feito") : canEdit ? "Marcar como feito" : "Pendente"}
+      />
+      {/* caixa → etiqueta: 8px: 4px do alvo do check + 4px */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-1 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex shrink-0 items-center gap-1.5">
           {canEdit ? (
             <DropdownMenu>

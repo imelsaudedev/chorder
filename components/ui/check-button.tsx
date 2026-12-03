@@ -13,7 +13,7 @@ type CheckButtonProps = Omit<React.ComponentProps<"button">, "color"> & {
 
 /**
  * Caixa de marcar "feito" para linhas e cartões. Branca, com a borda do fundo em que está; ao marcar, vira um tom mais escuro do fundo em que
- * está (`color`, ou `muted` sem cor) e mostra um ✓ cinza bem claro. Alvo de toque de 32px com a caixa de 20px dentro.
+ * está (`color`, ou `muted` sem cor) e mostra o ✓ (cinza bem claro quando desabilitada, só para ler). A caixa tem 24px, a altura da etiqueta de tipo. Alvo de toque de 32px com a caixa de 24px dentro.
  */
 function CheckButton({ checked, color, className, style, ...props }: CheckButtonProps) {
   return (
@@ -24,7 +24,7 @@ function CheckButton({ checked, color, className, style, ...props }: CheckButton
       data-slot="check-button"
       data-state={checked ? "checked" : "unchecked"}
       className={cn(
-        "group/check grid size-8 shrink-0 cursor-pointer place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group/check grid size-8 shrink-0 cursor-pointer place-items-center disabled:pointer-events-none disabled:cursor-default rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         className
       )}
       {...props}
@@ -40,11 +40,11 @@ function CheckButton({ checked, color, className, style, ...props }: CheckButton
           ...style,
         }}
         className={cn(
-          "grid size-5 place-items-center rounded border transition-colors duration-(--motion-swap)",
-          checked ? "text-neutral-300" : "border-border bg-background group-hover/check:bg-surface-subtle"
+          "grid size-6 place-items-center rounded border transition-colors duration-(--motion-swap)",
+          checked ? (props.disabled ? "text-neutral-300" : "text-foreground") : "border-border bg-background group-hover/check:bg-surface-subtle"
         )}
       >
-        {checked && <Check className="size-3.5" strokeWidth={3} />}
+        {checked && <Check className="size-4" strokeWidth={3} />}
       </span>
     </button>
   )
