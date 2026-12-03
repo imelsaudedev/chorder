@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import type { MediaEntry } from "@/schemas/service-media";
-import { Check, ChevronDown, FileText, Pencil, StickyNote, X } from "lucide-react";
+import { Check, ChevronDown, Pencil, X } from "lucide-react";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
 type Props = {
@@ -33,13 +33,11 @@ function Dot({ color }: { color: string }) {
 
 /**
  * Nota ou arquivo da Mídia num item do roteiro. Fundo e borda são um tom leve da cor da função (sem borda
- * lateral). Tudo centralizado na vertical. A partir de `sm` fica numa linha só, com a coluna da etiqueta de
- * largura fixa para os textos começarem no mesmo ponto em todos os cartões. Quem edita troca a função
- * pela própria etiqueta.
+ * lateral). Tudo centralizado na vertical. A partir de `sm` fica numa linha só, com o texto a 12px da
+ * etiqueta. Quem edita troca a função pela própria etiqueta.
  */
 export default function MediaEntryCard({ entry, fn, functions, canEdit, onChangeFunction, onToggleDone, onEdit, onRemove }: Props) {
   const color = fn?.color ?? "#6b7280";
-  const KindIcon = entry.kind === "file" ? FileText : StickyNote;
   const name = fn?.name ?? "Sem função";
   return (
     <div
@@ -51,8 +49,7 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
       className="flex items-center gap-2 rounded-lg border px-3 py-2"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-        <div className="flex shrink-0 items-center gap-1.5 sm:w-44">
-          <KindIcon className="size-4 shrink-0 text-muted-foreground" aria-label={entry.kind === "file" ? "Arquivo" : "Nota"} />
+        <div className="flex shrink-0 items-center gap-1.5">
           {canEdit ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

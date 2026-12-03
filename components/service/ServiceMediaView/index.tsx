@@ -101,12 +101,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                     </span>
                   </div>
                   {(canEdit || entries.length > 0) && (
-                    <div className="flex flex-col items-start gap-1.5 pl-14">
-                      {canEdit && (
-                        <Button type="button" variant="soft" size="sm" onClick={() => setForm({ clientId: unit.clientId })}>
-                          <Plus aria-hidden="true" /> Adicionar
-                        </Button>
-                      )}
+                    // Alinhado ao título (horário 48px + 8 + ícone 20 + 8), não ao ícone; cartões em toda a largura
+                    <div className="flex flex-col gap-1.5 pl-[84px]">
                       {entries.map((entry) => (
                         <MediaEntryCard
                           key={entry.id}
@@ -130,6 +126,17 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                           onRemove={() => updateList(unit.clientId, (l) => l.filter((e) => e.id !== entry.id))}
                         />
                       ))}
+                      {canEdit && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="self-start"
+                          onClick={() => setForm({ clientId: unit.clientId })}
+                        >
+                          <Plus aria-hidden="true" /> Adicionar
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
