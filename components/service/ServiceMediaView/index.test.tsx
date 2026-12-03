@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { ViewerProvider } from "@/components/auth/ViewerProvider";
 import messages from "@/i18n/messages/pt-BR.json";
 import { NextIntlClientProvider } from "next-intl";
@@ -129,14 +130,14 @@ describe("ServiceMediaView", () => {
     expect(
       screen.getByRole("button", { name: /Adicionar/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
   });
 
   it("o Louvor só lê: nada de botões de edição", async () => {
     renderView(["WORSHIP"]);
     expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Adicionar/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
   });
 
   it("remove e marca como feito, gravando com o updatedAt lido", async () => {
@@ -150,7 +151,8 @@ describe("ServiceMediaView", () => {
         .entries.u1[0].done,
     ).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remover" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Remover/ }));
     await waitFor(() => expect(puts).toHaveLength(2));
     expect((puts[1] as { data: { entries: object } }).data.entries).toEqual({});
   });

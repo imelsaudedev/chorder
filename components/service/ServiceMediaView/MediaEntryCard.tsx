@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import type { MediaEntry } from "@/schemas/service-media";
-import { ChevronDown, Pencil, X } from "lucide-react";
+import { ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
 type Props = {
@@ -47,18 +47,19 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className="flex items-center rounded-lg border py-2 pl-1.5 pr-3"
+      className="flex items-start rounded-lg border py-2 pl-1.5 pr-1.5"
     >
       {/* Quem só lê vê a caixa desabilitada (estado, não ação) */}
       <CheckButton
         checked={entry.done}
         color={color}
         disabled={!canEdit}
+        className="-my-1"
         onClick={onToggleDone}
         aria-label={entry.done ? (canEdit ? "Marcar como pendente" : "Feito") : canEdit ? "Marcar como feito" : "Pendente"}
       />
       {/* caixa → etiqueta: 8px: 4px do alvo do check + 4px */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-1 sm:flex-row sm:items-center sm:gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-1 sm:flex-row sm:items-start sm:gap-3">
         <div className="flex shrink-0 items-center gap-1.5">
           {canEdit ? (
             <DropdownMenu>
@@ -102,20 +103,27 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
         {/* Como o rótulo de um checkbox: clicar no texto também marca (quem edita) */}
         <span
           onClick={canEdit ? onToggleDone : undefined}
-          className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
+          className={`min-w-0 break-words text-sm leading-5 sm:py-0.5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
         >
           {entry.text}
         </span>
       </div>
       {canEdit && (
-        <div className="-mr-1.5 flex shrink-0 items-center">
-          <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onEdit} aria-label="Editar">
-            <Pencil />
-          </Button>
-          <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onRemove} aria-label="Remover">
-            <X />
-          </Button>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 text-muted-foreground" aria-label="Mais ações">
+              <MoreVertical />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
+              <Pencil className="size-4" aria-hidden="true" /> Editar
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onRemove} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
+              <Trash2 className="size-4" aria-hidden="true" /> Remover
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

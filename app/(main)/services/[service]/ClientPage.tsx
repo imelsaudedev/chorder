@@ -132,25 +132,26 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
       <Tabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-0">
         <div className="stage-mode-hidden flex items-center justify-between gap-2 px-page pb-4">
           <TabsList aria-label="Visão do culto" className="h-11 p-1 bg-muted/50">
-            <TabsTrigger value="liturgia" className="h-full min-w-24 px-4 cursor-pointer">
-              <ListOrdered aria-hidden="true" />
+            <TabsTrigger value="liturgia" className="h-full min-w-0 px-3 cursor-pointer sm:min-w-24 sm:px-4">
+              <ListOrdered aria-hidden="true" className="max-sm:hidden" />
               Roteiro
             </TabsTrigger>
-            <TabsTrigger value="cifras" className="h-full min-w-24 px-4 cursor-pointer">
-              <Music aria-hidden="true" />
+            <TabsTrigger value="cifras" className="h-full min-w-0 px-3 cursor-pointer sm:min-w-24 sm:px-4">
+              <Music aria-hidden="true" className="max-sm:hidden" />
               Cifras
             </TabsTrigger>
             {showMediaTab && (
-              <TabsTrigger value="midia" className="h-full min-w-24 px-4 cursor-pointer">
-                <MonitorPlay aria-hidden="true" />
+              <TabsTrigger value="midia" className="h-full min-w-0 px-3 cursor-pointer sm:min-w-24 sm:px-4">
+                <MonitorPlay aria-hidden="true" className="max-sm:hidden" />
                 Mídia
               </TabsTrigger>
             )}
           </TabsList>
           {service && view === "cifras" && <ServiceActionsBar />}
           {service && view === "midia" && (
-            <Button type="button" variant="soft" size="sm" onClick={() => setCrewOpen(true)}>
-              <Users aria-hidden="true" /> Equipe
+            <Button type="button" variant="soft" size="sm" aria-label="Equipe do dia" className="max-sm:size-8 max-sm:px-0" onClick={() => setCrewOpen(true)}>
+              <Users aria-hidden="true" />
+              <span className="max-sm:sr-only">Equipe</span>
             </Button>
           )}
         </div>
