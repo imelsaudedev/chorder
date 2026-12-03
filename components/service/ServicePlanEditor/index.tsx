@@ -9,6 +9,18 @@ import { friendlySaveError } from "@/lib/friendly-save-error";
 import { serviceProfile } from "@/lib/service-profile";
 import { ClientService, ServiceStatus } from "@/prisma/models";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { MediaNotesProvider, notesInUnit, notesLabel } from "./mediaNotes";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -67,6 +79,22 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
   const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const sections = editor.service.plan?.sections ?? [];
+
+  // Notas da Mídia (leitura aberta a quem vê a liturgia): avisam antes de remover o que a Mídia já preencheu.
+  const media = useServiceMedia(service.slug ?? null, !!service.id && service.scope !== "PERSONAL");
+  const noteCount = (key: string) => media.data?.entries[key]?.length ?? 0;
+  const [removal, setRemoval] = useState<{ notes: number; what: string; run: () => void } | null>(null);
+  function askRemoveUnit(sectionIndex: number, unitIndex: number) {
+    const unit = sections[sectionIndex]?.units?.[unitIndex];
+    const notes = unit ? notesInUnit(unit, noteCount) : 0;
+    if (notes === 0) return editor.removeUnit(sectionIndex, unitIndex);
+    setRemoval({ notes, what: "item", run: () => editor.removeUnit(sectionIndex, unitIndex) });
+  }
+  function askRemoveSection(sectionIndex: number) {
+    const notes = (sections[sectionIndex]?.units ?? []).reduce((sum, u) => sum + notesInUnit(u, noteCount), 0);
+    if (notes === 0) return editor.removeSection(sectionIndex);
+    setRemoval({ notes, what: "bloco", run: () => editor.removeSection(sectionIndex) });
+  }
   const editingUnit =
     editor.drawer.type === "edit-unit" ? findUnitByClientId(sections, editor.drawer.clientId) : null;
 
@@ -169,6 +197,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
 
   return (
     <ServiceProfileProvider value={profile}>
+    <MediaNotesProvider value={{ count: noteCount }}>
     <div className="flex flex-col h-dvh">
       {/* Header — read-only, click to edit */}
       <div ref={headerRef} className="shrink-0">
@@ -192,11 +221,11 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
             activeClientId={editingUnit?.unit.clientId}
             onAddSection={editor.addSection}
             onUpdateSection={editor.updateSection}
-            onRemoveSection={editor.removeSection}
+            onRemoveSection={askRemoveSection}
             onMoveSection={editor.moveSection}
             onAddUnit={editor.addUnit}
             onUpdateUnit={editor.updateUnit}
-            onRemoveUnit={editor.removeUnit}
+            onRemoveUnit={askRemoveUnit}
             onMoveUnit={editor.moveUnit}
             onOpenDrawer={openDrawer}
           />
@@ -312,7 +341,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
         onClose={() => openDrawer({ type: "closed" })}
         onAddUnit={editor.addUnit}
         onUpdateUnit={editor.updateUnit}
-        onRemoveUnit={editor.removeUnit}
+        onRemoveUnit={askRemoveUnit}
       />
 
       <DraftRecoveryDialog
@@ -351,6 +380,30 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
         deleting={isDeleting}
       />
     </div>
+
+    <AlertDialog open={removal !== null} onOpenChange={(open) => !open && setRemoval(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remover {removal?.what} com ações da Mídia?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Este {removal?.what} tem {removal ? notesLabel(removal.notes) : ""}. As ações não são apagadas: ficam em
+            &ldquo;Removidos do Roteiro&rdquo; na aba Mídia, para a equipe decidir o que fazer com elas.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              removal?.run();
+              setRemoval(null);
+            }}
+          >
+            Remover
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </MediaNotesProvider>
     </ServiceProfileProvider>
   );
 }

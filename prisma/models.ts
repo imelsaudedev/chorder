@@ -1,4 +1,5 @@
 import type { ServiceLeaderEntry } from "@/lib/service-leaders";
+import type { MediaSeed } from "@/schemas/service-media";
 import {
   ArrangementAudio,
   Prisma,
@@ -115,6 +116,8 @@ export type ClientServiceUnit = {
   durationMin?: number | null;
   label?: string | null;
   metadata?: Prisma.JsonValue;
+  /** Ações da Mídia pré-salvas, vindas do modelo; só existem até o culto ser criado (ver `buildSectionsFromTemplate`). */
+  mediaSeed?: MediaSeed[];
 };
 
 export type ClientServiceSection = {

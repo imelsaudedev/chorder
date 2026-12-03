@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { CheckButton } from "@/components/ui/check-button";
+import { TogglePill } from "@/components/ui/toggle-pill";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,6 +100,53 @@ const BLOCK_TYPES = [
 ] as const;
 
 /* Reexecuta os três movimentos de entrada ao trocar a chave. */
+/** Amostras de CheckButton e TogglePill (precisam de estado para responder ao clique). */
+function MarkSamples() {
+  const [done, setDone] = useState([false, true]);
+  const [picked, setPicked] = useState<number[]>([0]);
+  const fns = [
+    { name: "Áudio", color: "#3b82f6" },
+    { name: "Projeção", color: "#10b981" },
+    { name: "Luzes", color: "#f59e0b" },
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-6">
+        {[
+          ["Desmarcada", 0],
+          ["Marcada", 1],
+        ].map(([label, i]) => (
+          <div key={label as string} className="flex items-center gap-1">
+            <CheckButton
+              checked={done[i as number]}
+              color="#3b82f6"
+              aria-label={label as string}
+              onClick={() => setDone((d) => d.map((v, j) => (j === i ? !v : v)))}
+            />
+            <span className="text-sm">{label}</span>
+          </div>
+        ))}
+        <div className="flex items-center gap-1">
+          <CheckButton checked color="#3b82f6" disabled aria-label="Desabilitada" />
+          <span className="text-sm text-muted-foreground">Desabilitada</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pílulas de filtro">
+        {fns.map((f, i) => (
+          <TogglePill
+            key={f.name}
+            color={f.color}
+            pressed={picked.includes(i)}
+            onClick={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))}
+          >
+            {f.name}
+          </TogglePill>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function MotionSamples() {
   const [round, setRound] = useState(0);
   return (
@@ -628,6 +677,8 @@ export default function DesignSystemPage() {
                   <Label htmlFor="sw3" className="text-muted-foreground">Desabilitado</Label>
                 </div>
               </div>
+
+              <MarkSamples />
 
             </div>
           </Section>

@@ -1,0 +1,274 @@
+import userEvent from "@testing-library/user-event";
+import { ViewerProvider } from "@/components/auth/ViewerProvider";
+import messages from "@/i18n/messages/pt-BR.json";
+import { NextIntlClientProvider } from "next-intl";
+import { ClientService } from "@/prisma/models";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { SWRConfig } from "swr";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import ServiceMediaView from "./index";
+
+const functions = [
+  { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0, preferred: [] },
+  { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1, preferred: [{ userId: null, name: "Ana" }] },
+];
+
+const service = {
+  slug: "culto-1",
+  date: new Date("2026-12-06T10:00:00"),
+  plan: {
+    startTime: "10:00",
+    sections: [
+      {
+        id: "s1",
+        label: "Louvor",
+        units: [
+          {
+            clientId: "u1",
+            type: "FALA",
+            label: "Abertura",
+            durationMin: 5,
+            order: 0,
+            metadata: { speaker: "Pr. João", description: "Recepção e avisos iniciais" },
+          },
+        ],
+      },
+    ],
+  },
+} as unknown as ClientService;
+
+const entry = {
+  id: "e1",
+  file: "",
+  functionId: 1,
+  text: "Subir o microfone",
+  colors: [],
+  done: false,
+};
+
+let puts: unknown[] = [];
+let stored: { data: unknown; updatedAt: string | null };
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  window.matchMedia ??= ((q: string) => ({
+    matches: true,
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as never;
+});
+
+beforeEach(() => {
+  puts = [];
+  stored = {
+    data: {
+      entries: { u1: [entry] },
+      crew: [{ functionId: 1, userId: null, name: "Caio" }],
+    },
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith("/api/people"))
+        return new Response("[]", { status: 200 });
+      if (init?.method === "PUT") {
+        const body = JSON.parse(init.body as string);
+        puts.push(body);
+        stored = { data: body.data, updatedAt: "2026-12-02T00:00:00.000Z" };
+        return new Response(JSON.stringify(stored), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ...stored, functions }), {
+        status: 200,
+      });
+    }),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function renderView(roles: ("MEDIA" | "WORSHIP")[], crewOpen = false) {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <ViewerProvider authenticated roles={roles}>
+        <NextIntlClientProvider locale="pt-BR" messages={messages}>
+          <ServiceMediaView
+            service={service}
+            crewOpen={crewOpen}
+            onCrewOpenChange={() => {}}
+          />
+        </NextIntlClientProvider>
+      </ViewerProvider>
+    </SWRConfig>,
+  );
+}
+
+describe("ServiceMediaView", () => {
+  it("mostra a nota; a Mídia vê os botões de edição", async () => {
+    renderView(["MEDIA"]);
+    expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Nova ação/ }),
+    ).toBeInTheDocument();
+    // Editar e Remover direto na tira (a partir de sm); no celular o CSS mostra o menu ⋮ no lugar
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
+    // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
+    expect(screen.getByText("5 min")).toBeInTheDocument();
+    // quem faz (do Roteiro) aparece abaixo do título; a descrição não
+    expect(screen.getByText("Pr. João")).toBeInTheDocument();
+    expect(screen.queryByText("Recepção e avisos iniciais")).toBeNull();
+    expect(screen.getByText("Equipe: Caio")).toBeInTheDocument();
+  });
+
+  it("o Louvor só lê: nada de botões de edição", async () => {
+    renderView(["WORSHIP"]);
+    expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nova ação/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
+  });
+
+  it("remove e marca como feito, gravando com o updatedAt lido", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar como feito" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ updatedAt: "2026-12-01T00:00:00.000Z" });
+    expect(
+      (puts[0] as { data: { entries: { u1: { done: boolean }[] } } }).data
+        .entries.u1[0].done,
+    ).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Remover/ }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect((puts[1] as { data: { entries: object } }).data.entries).toEqual({});
+  });
+
+  it("filtra por várias funções sem esconder a programação", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    const luzes = screen.getByRole("button", { name: "Luzes" });
+    fireEvent.click(luzes);
+    expect(luzes).toHaveAttribute("aria-pressed", "true");
+    // some a nota de Áudio, mas o item do roteiro continua na tela
+    expect(screen.queryByText("Subir o microfone")).toBeNull();
+    expect(screen.getByText("Abertura")).toBeInTheDocument();
+    // marcar também Áudio traz a nota de volta (seleção múltipla)
+    fireEvent.click(screen.getByRole("button", { name: "Áudio" }));
+    expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
+    // desmarcar tudo = ver tudo
+    fireEvent.click(luzes);
+    fireEvent.click(screen.getByRole("button", { name: "Áudio" }));
+    expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
+  });
+
+  it("o Louvor vê a função como etiqueta fixa; a Mídia, como menu para trocar", async () => {
+    const { unmount } = renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.getByRole("button", { name: /Função: Áudio/ })).toBeInTheDocument();
+    unmount();
+    renderView(["WORSHIP"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.queryByRole("button", { name: /Função: Áudio/ })).toBeNull();
+    expect(within(screen.getByTestId("media-entry")).getByText("Áudio")).toBeInTheDocument();
+  });
+
+  it("adiciona uma nota de Luzes com cores", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: /Nova ação/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Luzes" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Roxo" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Azul" }));
+    fireEvent.change(within(dialog).getByLabelText("O que fazer"), {
+      target: { value: "Fundo escuro" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const list = (
+      puts[0] as {
+        data: {
+          entries: {
+            u1: { text: string; colors: string[]; functionId: number }[];
+          };
+        };
+      }
+    ).data.entries.u1;
+    expect(list[1]).toMatchObject({
+      text: "Fundo escuro",
+      colors: ["roxo", "azul"],
+      functionId: 4,
+    });
+  });
+
+  it("uma ação pode ter texto e arquivo; só o arquivo também vale, e vazia não", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: /Nova ação/ }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Salvar" });
+    expect(save).toBeDisabled(); // sem texto nem arquivo
+    fireEvent.change(within(dialog).getByLabelText("Arquivo (opcional)"), { target: { value: "slide-retiro.png" } });
+    expect(save).toBeEnabled(); // só o arquivo vale
+    fireEvent.change(within(dialog).getByLabelText("O que fazer"), { target: { value: "Projetar o cartaz" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const list = (puts[0] as { data: { entries: { u1: { text: string; file: string }[] } } }).data.entries.u1;
+    expect(list[1]).toMatchObject({ text: "Projetar o cartaz", file: "slide-retiro.png" });
+    // o cartão mostra o texto e o arquivo (etiqueta)
+    expect(await screen.findByText("Projetar o cartaz")).toBeInTheDocument();
+    expect(screen.getByText("slide-retiro.png")).toBeInTheDocument();
+  });
+
+  it("ação salva antes do arquivo opcional (sem o campo file) ainda aparece", async () => {
+    stored = {
+      data: { entries: { u1: [{ id: "old", kind: "note", functionId: 1, text: "Ação antiga", colors: [], done: false }] }, crew: [] },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    renderView(["MEDIA"]);
+    expect(await screen.findByText("Ação antiga")).toBeInTheDocument();
+  });
+
+  it("equipe do dia: a Mídia escolhe pessoas, o Louvor só lê", async () => {
+    const { unmount } = renderView(["MEDIA"], true);
+    const dialog = await screen.findByRole("dialog", { name: "Equipe do dia" });
+    expect(
+      within(dialog).getAllByPlaceholderText("Escolher pessoa").length,
+    ).toBeGreaterThan(0);
+    expect(within(dialog).getByText("Caio")).toBeInTheDocument();
+    unmount();
+
+    renderView(["WORSHIP"], true);
+    const readOnly = await screen.findByRole("dialog", {
+      name: "Equipe do dia",
+    });
+    expect(within(readOnly).getByText("Caio")).toBeInTheDocument();
+    expect(
+      within(readOnly).queryByPlaceholderText("Escolher pessoa"),
+    ).toBeNull();
+    expect(within(readOnly).getByText("Ninguém indicado")).toBeInTheDocument();
+  });
+});

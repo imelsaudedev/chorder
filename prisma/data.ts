@@ -1,4 +1,5 @@
 import { joinLeaderNames, normalizeLeaders, type ServiceLeaderEntry } from "@/lib/service-leaders";
+import { buildSeedMediaData } from "@/lib/service-media";
 import { Prisma, ServiceScope, UserRole } from "@prisma/client";
 import { timingSafeEqual } from "crypto";
 import { getLyrics } from "@/chopro/music";
@@ -1368,6 +1369,10 @@ export async function createOrUpdateService(
         },
       });
       await replaceLeaders(tx, created.id, leaders);
+      // Culto nascido de um modelo com ações da Mídia pré-salvas: cria a camada da Mídia já preenchida.
+      const functions = await tx.mediaFunction.findMany({ select: { id: true } });
+      const seeded = buildSeedMediaData(service.plan, new Set(functions.map((f) => f.id)));
+      if (seeded) await tx.serviceMedia.create({ data: { serviceId: created.id, data: seeded as unknown as Prisma.InputJsonValue } });
       return created.id;
     }
 

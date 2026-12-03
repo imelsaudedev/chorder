@@ -168,3 +168,25 @@ describe("PeopleField", () => {
     expect(container.querySelector(".min-h-11")).not.toBeNull(); // 44px, como os campos da gaveta (h-11)
   });
 });
+
+describe("PeopleField: pessoas preferenciais", () => {
+  it("mostra as preferenciais primeiro, sem excluir as demais, e escolhe quem não tem conta", () => {
+    const onChange = vi.fn();
+    render(
+      <NextIntlClientProvider locale="pt-BR" messages={messages}>
+        <PeopleField
+          value={[]}
+          onChange={onChange}
+          placeholder="Buscar"
+          preferred={[{ userId: null, name: "Zélia Convidada" }]}
+        />
+      </NextIntlClientProvider>
+    );
+    fireEvent.focus(screen.getByRole("combobox"));
+    const options = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(options[0]).toContain("Zélia Convidada");
+    expect(options.some((t) => t?.includes("Hugo Lima"))).toBe(true);
+    fireEvent.click(screen.getAllByRole("option")[0]);
+    expect(onChange).toHaveBeenCalledWith([{ userId: null, name: "Zélia Convidada" }]);
+  });
+});

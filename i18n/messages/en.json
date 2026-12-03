@@ -150,6 +150,8 @@
     "peopleRemove": "Remove {name}",
     "peopleRecent": "Led recently",
     "peoplePreachedRecent": "Preached recently",
+    "peopleMediaTeam": "Media team",
+    "peoplePreferred": "Preferred",
     "peopleAll": "People",
     "peopleYou": "you",
     "peopleEmpty": "No one found",

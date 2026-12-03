@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Protótipo — Roteiro no Modo Palco</title>
+<style>
+:root{--bg:#fff;--fg:#0b1220;--mfg:#677385;--line:#e5e5e5;--sub:#fafafa;--act:#2463eb;--actf:#f8fbff;--soft:#eef4ff;--desk:#d4d4d8}
+@media (prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#f4f4f5;--mfg:#a1a1aa;--line:#3f3f46;--sub:#222225;--act:#4b84f7;--actf:#0b1220;--soft:#1c2a49;--desk:#09090b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--desk);color:var(--fg);height:100dvh;display:flex;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+
+/* opções do protótipo (fora do app) */
+#opts{width:250px;flex:none;overflow:auto;padding:16px;background:var(--bg);border-right:1px solid var(--line)}
+#opts h1{font-size:15px;margin:0 0 12px}
+#opts label{display:block;padding:6px 0;cursor:pointer}
+#opts input[type=range]{width:100%}
+#opts p{color:var(--mfg);font-size:12px;margin:8px 0}
+#openopts,#closeopts{display:none}
+#area{flex:1;display:grid;place-items:center;overflow:hidden}
+#device{position:relative;width:390px;height:min(720px,100dvh - 24px);background:var(--bg);overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #0004;user-select:none}
+@media (max-width:700px),(max-height:500px){
+  #opts{position:fixed;inset:0;width:auto;z-index:100;display:none}
+  body.showopts #opts{display:block}
+  #openopts{display:block;position:fixed;left:0;top:45%;z-index:90;border:0;border-radius:0 8px 8px 0;background:#f97316;color:#fff;padding:6px 3px;font-size:10px;writing-mode:vertical-rl}
+  #closeopts{display:block;width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--sub)}
+  #area{display:block}
+  #device{width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
+}
+.screen{position:absolute;inset:0;background:var(--bg)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;min-width:48px;padding:0 22px;border-radius:99px;border:1px solid var(--line);background:var(--bg);box-shadow:0 8px 20px #0003;white-space:nowrap}
+.pill.act{background:var(--act);border-color:var(--act);color:var(--actf);font-weight:600}
+.round{width:48px;padding:0;font-size:20px}
+
+/* liturgia (de onde se entra) */
+#liturgy{display:flex;flex-direction:column}
+#lscroll{flex:1;overflow:auto;padding:18px 16px 90px}
+#liturgy h2{margin:0;font-size:26px;letter-spacing:-.03em}
+.tabs{display:inline-flex;background:var(--sub);border:1px solid var(--line);padding:3px;border-radius:10px;margin:14px 0}
+.tabs button{border:0;background:none;padding:7px 18px;border-radius:7px}
+.tabs button.on{background:var(--bg);font-weight:600;box-shadow:0 1px 3px #0003}
+#enter{position:absolute;left:50%;bottom:20px;transform:translateX(-50%)}
+
+/* palco */
+#top{position:absolute;inset:0 0 auto;z-index:5;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--line);padding:6px 16px 8px}
+#title{display:flex;align-items:center;gap:8px;height:40px}
+#title strong{flex:1;font-size:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#close{width:40px;height:40px;margin-right:-8px;border:0;background:none;font-size:20px}
+/* mesma posição e tamanho do botão de play */
+#clock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;justify-content:center;width:112px;height:56px;border-radius:99px;background:var(--fg);color:var(--bg);box-shadow:0 8px 20px #0003;font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#map{display:flex;gap:6px;height:36px;align-items:center;padding-top:4px}
+#map b{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;border:1px solid #a5f3fc;background:#ecfeff;color:#0e7490;font-size:12px}
+#content{position:absolute;inset:0;overflow:auto;padding:0 16px 112px;scrollbar-width:none}
+.rot{font-size:var(--fs,16px);line-height:1.375;padding-top:4px}
+.box{border:1px solid var(--line);border-radius:8px;background:var(--sub);padding:.75em 1em;margin:12px 0}
+.type{display:flex;flex:none;align-items:center;gap:.4em;font-size:.75em;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.type svg{width:1.25em;height:1.25em}
+.meta{min-width:0;font-size:.75em;font-weight:600;color:var(--mfg);text-align:right}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.name{font-weight:600}
+.detail{margin:.25em 0 0;white-space:pre-line}
+ul.detail{padding-left:1.1em}
+.divider{display:flex;align-items:center;gap:12px;padding:16px 0;color:var(--mfg);font-size:14px;font-weight:500}
+.divider::before,.divider::after{content:"";height:1px;flex:1;background:var(--line)}
+.chords{margin:10px 0;border:1px solid #a5f3fc;background:#ecfeff;color:#0b1220;border-radius:8px;padding:10px 12px;font-family:ui-monospace,monospace;font-size:.85em;white-space:pre-wrap}
+#gear{position:absolute;right:10px;bottom:14px;z-index:6}
+#gonow{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6}
+#dock{position:absolute;left:0;right:0;bottom:14px;z-index:4;display:flex;justify-content:center;align-items:center;gap:8px;pointer-events:none}
+#dock .pill{pointer-events:auto}
+#dock .play{width:112px;height:56px;background:var(--fg);color:var(--bg);margin:0 56px 0 0}
+#dock .layout{position:absolute;left:10px;bottom:4px}
+.fade{transition:opacity .3s,visibility .3s}
+#stage.quiet .fade{opacity:0;visibility:hidden}
+#sheet{position:absolute;right:10px;bottom:70px;z-index:7;width:270px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0004;padding:14px}
+#sheet p{margin:0 0 6px;font-size:12px;color:var(--mfg)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;border:0;background:none;padding:9px 0}
+.seg button.on{background:var(--act);color:var(--actf);font-weight:600}
+#hint{margin:0 0 12px;min-height:34px}
+</style>
+</head>
+<body>
+<button id="openopts">opções</button>
+<aside id="opts">
+  <h1>Roteiro no Palco</h1>
+  <label>Relógio simulado: <b id="simlabel"></b><input id="sim" type="range" min="585" max="690" value="622"></label>
+  <label><input id="run" type="checkbox"> Fazer o relógio andar (1 min por segundo)</label>
+  <p>Entre pela aba Roteiro. Em ⚙, A− e A+ mudam a fonte; o relógio aparece só em Roteiro.</p>
+  <p>Dados inventados. Cifras e Tudo aparecem simplificados.</p>
+  <button id="closeopts">Fechar opções</button>
+</aside>
+<div id="area">
+  <div id="device">
+    <div id="liturgy" class="screen">
+      <div id="lscroll">
+        <h2>Culto dominical</h2>
+        <div>Domingo, 06/12 · Dirigido por Ana</div>
+        <div class="tabs"><button data-tab="roteiro" class="on">Roteiro</button><button data-tab="cifras">Cifras</button></div>
+        <div id="preview" style="--fs:15px"></div>
+      </div>
+      <button id="enter" class="pill act">⛶ Modo Palco</button>
+    </div>
+
+    <div id="stage" class="screen" hidden>
+      <header id="top">
+        <div id="title"><strong></strong><button id="close" aria-label="Sair do Modo Palco">✕</button></div>
+        <div id="map"><b>V1</b><b>R</b><b>V2</b><b>R</b></div>
+      </header>
+      <main id="content"></main>
+      <div id="clock" role="timer" aria-label="Hora atual"></div>
+      <div id="dock">
+        <button class="pill round layout" title="Visão geral">▥</button>
+        <button class="pill round">−</button>
+        <button class="pill play" style="margin:0">▷</button>
+        <button class="pill round">+</button>
+      </div>
+      <button id="gear" class="pill round fade" aria-label="Configurações">⚙</button>
+      <div id="sheet" hidden>
+        <p>Mostrar</p>
+        <div class="seg" id="views"><button data-v="roteiro">Roteiro</button><button data-v="cifras">Cifras</button><button data-v="tudo">Tudo</button></div>
+        <p id="hint"></p>
+        <p>Tamanho da fonte</p>
+        <div class="seg"><button data-f="-1">A−</button><button data-f="1">A+</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const START = 600; // 10:00
+const ICONS = {
+  Música:["#2463eb",'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'],
+  Avisos:["#f97316",'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'],
+  Leitura:["#0891b2",'<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'],
+  Oração:["#ec4899",'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.500 3c-1.8 0-3 .5-4.5 2-1.500-1.500-2.700-2-4.500-2A5.500 5.500 0 0 0 2 8.500c0 2.300 1.500 4 3 5.500l7 7z"/>'],
+  Sermão:["#7c3aed",'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],
+  Fala:["#64748b",'<path d="m12 8-9 9 .5 3.500 3.500.500 9-9"/><circle cx="16" cy="7" r="5"/>'],
+};
+const SECTIONS = [
+  ["Abertura", [
+    {type:"Avisos",name:"Boas-vindas e avisos",who:"Ana",min:5,detail:"• Retiro de carnaval: inscrições abertas até o dia 20.\n• Café depois do culto, no salão.\n• Visitantes: procurem a equipe de recepção."},
+    {type:"Leitura",name:"Salmo 100",who:"Caio · leitura alternada",min:3,long:true,detail:"Dirigente: Cantem ao Senhor com alegria, todos os povos da terra.\nIgreja: Sirvam ao Senhor com júbilo e venham à sua presença cantando.\n\nDirigente: Saibam que o Senhor é Deus; foi ele quem nos fez.\nIgreja: Somos o seu povo, o rebanho de que ele cuida.\n\nTodos: Porque o Senhor é bom, o seu amor dura para sempre."},
+  ]],
+  ["Louvor", [
+    {type:"Música",name:"Santo, Santo, Santo",who:"Tom G",min:5,detail:"Começar só com voz e violão."},
+    {type:"Música",name:"Grande é o Senhor",who:"Tom D",min:6},
+    {type:"Oração",name:"Oração pelas famílias",who:"Hugo",min:4},
+    {type:"Música",name:"Porque Ele vive",who:"Tom A",min:5},
+  ]],
+  ["Palavra", [
+    {type:"Sermão",name:"A esperança que não falha",who:"Pr. Exemplo · Romanos 5.1-11",min:35},
+  ]],
+  ["Encerramento", [
+    {type:"Música",name:"Tua graça me basta",who:"Tom E",min:5},
+    {type:"Fala",name:"Bênção e envio",who:"Pr. Exemplo",min:2},
+  ]],
+];
+ICONS.Música && SECTIONS.forEach(([, units]) => units.forEach((u) => (u.song = u.type === "Música")));
+let t = START;
+const ITEMS = [];
+SECTIONS.forEach(([label, units]) => units.forEach((u) => { u.start = t; t += u.min; u.end = t; ITEMS.push(u); }));
+const END = t;
+const $ = (s) => document.querySelector(s);
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+const HINTS = {
+  roteiro: "Ordem do culto, com relógio.",
+  cifras: "Só as músicas, com cifra.",
+  tudo: "Músicas com cifra e os demais itens.",
+};
+const CHORDS = "G              C        D\nLinha de exemplo da cifra para tocar\nEm             C        D\nOutra linha de exemplo da música";
+let tab = "roteiro", view = "roteiro", lastChordView = "cifras", fs = 21, hideTimer;
+
+function icon(u) {
+  const [color, path] = ICONS[u.type];
+  return `<span class="type" style="color:${color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>${u.type}</span>`;
+}
+const metaOf = (u) => [u.who, u.min + "\u00a0min"].filter(Boolean).join(" · ");
+/* Três linhas: tipo | quem faz; título; conteúdo. */
+function itemHtml(u) {
+  const i = ITEMS.indexOf(u);
+  const body = !u.detail ? "" : u.type === "Avisos"
+    ? `<ul class="detail">${u.detail.split("\n").map((l) => `<li>${l.replace("• ", "")}</li>`).join("")}</ul>`
+    : `<p class="detail">${u.detail}</p>`;
+  return `<div class="box" data-i="${i}"><div class="row">${icon(u)}<span class="meta">${metaOf(u)}</span></div><p class="name" style="margin:.3em 0 0">${u.name}</p>${body}</div>`;
+}
+function roteiroHtml() { return `<div class="rot">${ITEMS.map(itemHtml).join("")}</div>`; }
+function chordsHtml(all) {
+  let n = 0;
+  return `<div class="rot">` + ITEMS.map((u) => u.song
+    ? `<div class="divider">${++n} · ${u.name}</div><div class="chords" data-name="${u.name}">${CHORDS}\n\n${CHORDS}</div>`
+    : all ? itemHtml(u) : "").join("") + `</div>`;
+}
+function applySize() { $("#content").style.setProperty("--fs", fs + "px"); layout(); }
+function layout() { $("#content").style.paddingTop = $("#top").offsetHeight + "px"; updateTitle(); }
+/* Como hoje: o cabeçalho mostra o que está no topo da tela (música ou item). */
+function updateTitle() {
+  const line = $("#top").getBoundingClientRect().bottom;
+  const el = [...document.querySelectorAll("#content .box, #content .chords")].find((b) => b.getBoundingClientRect().bottom > line + 24);
+  if (!el) return;
+  if (el.classList.contains("box")) {
+    const u = ITEMS[el.dataset.i];
+    $("#title strong").textContent = view === "roteiro" || !u.song ? `${u.type} · ${u.name}` : u.name;
+  } else $("#title strong").textContent = el.dataset.name;
+  if (view !== "roteiro") $("#map").style.visibility = el.classList.contains("chords") ? "visible" : "hidden";
+}
+function renderClock() {
+  const minute = +$("#sim").value;
+  $("#simlabel").textContent = hm(minute);
+  $("#clock").textContent = hm(minute);
+}
+
+function showControls() {
+  $("#stage").classList.remove("quiet");
+  clearTimeout(hideTimer);
+  if (view === "roteiro" && $("#sheet").hidden) hideTimer = setTimeout(() => $("#stage").classList.add("quiet"), 3000);
+}
+function setView(v) {
+  view = v;
+  if (v !== "roteiro") lastChordView = v;
+  $("#content").innerHTML = v === "roteiro" ? roteiroHtml() : chordsHtml(v === "tudo");
+  $("#content").scrollTop = 0;
+  $("#dock").hidden = v === "roteiro";
+  $("#clock").hidden = v !== "roteiro";
+  $("#map").hidden = v === "roteiro";
+  $("#map").style.visibility = "visible";
+  $("#title strong").textContent = "Culto dominical";
+  document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  $("#hint").textContent = HINTS[v];
+  renderClock();
+  applySize();
+  showControls();
+}
+function renderPreview() {
+  $("#preview").innerHTML = `<p style="color:var(--mfg)">${tab === "roteiro" ? "A aba Roteiro" : "A aba Cifras"} continua como hoje. Toque em Modo Palco.</p>`;
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+}
+
+document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; renderPreview(); }));
+$("#enter").onclick = () => {
+  $("#liturgy").hidden = true; $("#stage").hidden = false; $("#sheet").hidden = true;
+  setView(tab === "roteiro" ? "roteiro" : lastChordView);
+};
+$("#close").onclick = () => { $("#stage").hidden = true; $("#liturgy").hidden = false; clearTimeout(hideTimer); };
+$("#gear").onclick = () => { $("#sheet").hidden = !$("#sheet").hidden; showControls(); };
+document.querySelectorAll("#views button").forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+document.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { fs = Math.min(32, Math.max(17, fs + 2 * b.dataset.f)); applySize(); }));
+$("#content").onclick = () => {
+  if (!$("#sheet").hidden) { $("#sheet").hidden = true; showControls(); return; }
+  if (view !== "roteiro") return;
+  if ($("#stage").classList.contains("quiet")) showControls(); else { clearTimeout(hideTimer); $("#stage").classList.add("quiet"); }
+};
+$("#content").addEventListener("scroll", updateTitle);
+$("#sim").oninput = renderClock;
+let runner;
+$("#run").onchange = (e) => { clearInterval(runner); if (e.target.checked) runner = setInterval(() => { $("#sim").value = +$("#sim").value + 1; renderClock(); }, 1000); };
+addEventListener("keydown", (e) => {
+  if ($("#stage").hidden) return;
+  const dir = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) ? 1 : ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key) ? -1 : 0;
+  if (dir) { e.preventDefault(); $("#content").scrollBy({ top: dir * $("#content").clientHeight * 0.7, behavior: "smooth" }); }
+  if (e.key === "Escape") $("#close").click();
+});
+$("#openopts").onclick = () => document.body.classList.add("showopts");
+$("#closeopts").onclick = () => document.body.classList.remove("showopts");
+renderPreview();
+renderClock();
+</script>
+</body>
+</html>

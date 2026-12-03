@@ -488,7 +488,7 @@ export function useFetchRecentServices() {
 }
 
 /** Pessoas com conta que combinam com a busca (nome e foto), para escolher dirigente e pregador. */
-export function useFetchPeople(query: string, enabled = true, kind: "leader" | "preacher" = "leader") {
+export function useFetchPeople(query: string, enabled = true, kind: "leader" | "preacher" | "media" = "leader") {
   const { data, isLoading } = useSWR(
     enabled ? ["/api/people", query, kind] : null,
     ([url, q, k]: [string, string, string]) =>

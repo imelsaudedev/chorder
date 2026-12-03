@@ -8,19 +8,24 @@ import ServiceConfigProvider, {
 import ServiceActionsBar from "@/components/service/ServiceActionsBar";
 import ServiceHeader from "@/components/service/ServiceHeader";
 import ServiceLiturgyView from "@/components/service/ServiceLiturgyView";
+import ServiceMediaView from "@/components/service/ServiceMediaView";
+import { useViewer } from "@/components/auth/ViewerProvider";
 import ServiceView from "@/components/service/ServiceView";
 import StageEntryButton from "@/components/service/StageMode/StageEntryButton";
 import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeHistory";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
-import { ListOrdered, Loader2, Lock, Music } from "lucide-react";
+import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Settings, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import LeaderAvatars from "@/components/service/LeaderAvatars";
+import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 
-type ServiceViewTab = "liturgia" | "cifras";
+type ServiceViewTab = "liturgia" | "midia" | "cifras";
 const VIEW_STORAGE_KEY = "liturgia:visao";
 
 type ClientPageProps = { serviceSlug: string; shareToken?: string | null };
@@ -31,13 +36,27 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const [publishing, setPublishing] = useState(false);
   // Começa em Liturgia (igual no servidor) e aplica a última visão do aparelho após montar.
   const [view, setView] = useState<ServiceViewTab>("liturgia");
+  // A aba Mídia só aparece para Mídia e Admin, para dar uma camada a menos de informação a quem não a usa no dia a dia
+  // (não é uma proibição: a leitura da camada segue aberta a quem vê a liturgia). Só existe em liturgia da igreja.
+  const viewer = useViewer();
+  const [crewOpen, setCrewOpen] = useState(false);
+  const showMediaTab = viewer.canEditServiceMedia && service?.scope !== "PERSONAL";
+  // A equipe do dia aparece no botão (fotos): é o mesmo dado da aba Mídia (o SWR divide a consulta).
+  const media = useServiceMedia(service?.slug ?? null, showMediaTab && view === "midia");
+  const crewPeople = [...new Map(media.data?.crew.map((m) => [m.userId ?? `nome:${m.name}`, m]) ?? []).values()].map((m) => ({
+    userId: m.userId,
+    name: (m.userId && media.people[m.userId]?.name) || m.name,
+    image: (m.userId && media.people[m.userId]?.image) || null,
+  }));
 
   useEffect(() => {
-    if (readStorage<string>(VIEW_STORAGE_KEY, "liturgia") === "cifras") setView("cifras");
+    const saved = readStorage<string>(VIEW_STORAGE_KEY, "liturgia");
+    if (saved === "cifras") setView("cifras");
+    if (saved === "midia" && showMediaTab) setView("midia");
   }, []);
 
   function handleViewChange(next: string) {
-    const nextView: ServiceViewTab = next === "cifras" ? "cifras" : "liturgia";
+    const nextView: ServiceViewTab = next === "cifras" ? "cifras" : next === "midia" ? "midia" : "liturgia";
     setView(nextView);
     writeStorage(VIEW_STORAGE_KEY, nextView);
   }
@@ -124,16 +143,44 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
       <Tabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-0">
         <div className="stage-mode-hidden flex items-center justify-between gap-2 px-page pb-4">
           <TabsList aria-label="Visão do culto" className="h-11 p-1 bg-muted/50">
-            <TabsTrigger value="liturgia" className="h-full min-w-24 px-4 cursor-pointer">
-              <ListOrdered aria-hidden="true" />
+            <TabsTrigger value="liturgia" className="h-full min-w-0 px-3 cursor-pointer sm:min-w-24 sm:px-4">
+              <ListOrdered aria-hidden="true" className="max-sm:hidden" />
               Roteiro
             </TabsTrigger>
-            <TabsTrigger value="cifras" className="h-full min-w-24 px-4 cursor-pointer">
-              <Music aria-hidden="true" />
+            <TabsTrigger value="cifras" className="h-full min-w-0 px-3 cursor-pointer sm:min-w-24 sm:px-4">
+              <Music aria-hidden="true" className="max-sm:hidden" />
               Cifras
             </TabsTrigger>
+            {showMediaTab && (
+              <TabsTrigger value="midia" className="h-full min-w-0 px-3 cursor-pointer sm:min-w-24 sm:px-4">
+                <MonitorPlay aria-hidden="true" className="max-sm:hidden" />
+                Mídia
+              </TabsTrigger>
+            )}
           </TabsList>
           {service && view === "cifras" && <ServiceActionsBar />}
+          {service && view === "midia" && (
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="soft"
+                aria-label={crewPeople.length > 0 ? `Equipe do dia: ${crewPeople.map((p) => p.name).join(", ")}` : "Equipe do dia"}
+                className={crewPeople.length > 0 ? undefined : "max-sm:size-9 max-sm:px-0"}
+                onClick={() => setCrewOpen(true)}
+              >
+                {/* Com equipe escalada, as fotos (até 3, sobrepostas) tomam o lugar do ícone, à esquerda; no celular ficam sozinhas */}
+                {crewPeople.length > 0 ? <LeaderAvatars people={crewPeople} /> : <Users aria-hidden="true" />}
+                <span className="max-sm:sr-only">Equipe</span>
+              </Button>
+              {viewer.canEditServiceMedia && (
+                <Button asChild variant="soft" size="icon">
+                  <Link href={`/midia/configuracoes?from=${encodeURIComponent(`/services/${serviceSlug}`)}`} aria-label="Configurações da mídia">
+                    <Settings aria-hidden="true" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <TabsContent value="liturgia" className="mt-0">
@@ -145,6 +192,14 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
             {hasRoteiro && <StageEntryButton onClick={enterRoteiroStage} />}
           </Main>
         </TabsContent>
+
+        {showMediaTab && (
+          <TabsContent value="midia" className="mt-0">
+            <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
+              <ServiceMediaView service={service} crewOpen={crewOpen} onCrewOpenChange={setCrewOpen} />
+            </Main>
+          </TabsContent>
+        )}
 
         <TabsContent value="cifras" className="mt-0">
           <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">

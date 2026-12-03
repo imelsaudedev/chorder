@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Protótipo — Movimento (toggles e botões)</title>
+<style>
+:root{--bg:#fff;--fg:#0b1220;--mfg:#677385;--line:#e5e5e5;--sub:#f4f4f5;--act:#2463eb;--actf:#f8fbff;--pri:#171717;--prif:#fff;--accent:#ff8534;
+  /* biblioteca base: o preset troca só estas variáveis */
+  --press:100ms;--appear:200ms;--swap:180ms;--slide:260ms;--travel:300ms;--press-scale:.94;--from-scale:.85;
+  --ease-out:cubic-bezier(.2,0,0,1);--ease-spring:cubic-bezier(.34,1.3,.64,1);--k:1}
+@media (prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#f4f4f5;--mfg:#a1a1aa;--line:#3f3f46;--sub:#27272a;--act:#4b84f7;--actf:#0b1220;--pri:#f4f4f5;--prif:#18181b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:430px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:19px;margin:0 0 4px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--mfg);margin:28px 0 10px}
+p{color:var(--mfg);margin:0 0 8px;font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+
+/* Toque: afunda ao pressionar */
+.press{transition:transform calc(var(--press)*var(--k)) var(--ease-out),background-color calc(var(--press)*var(--k))}
+.press:active{transform:scale(var(--press-scale))}
+
+/* Deslizar: o indicador anda entre as opções */
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sub);border-radius:12px;padding:4px}
+.seg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n));border-radius:9px;background:var(--bg);box-shadow:0 1px 4px #0003;
+  transform:translateX(calc(var(--i)*100%));transition:transform calc(var(--slide)*var(--k)) var(--ease-spring)}
+.seg.blue i{background:var(--act)}
+.seg button{position:relative;height:44px;font-weight:500;color:var(--mfg);transition:color calc(var(--slide)*var(--k)),transform calc(var(--press)*var(--k))}
+.seg button:active{transform:scale(var(--press-scale))}
+.seg button.on{color:var(--fg);font-weight:600}
+.seg.blue button.on{color:var(--actf)}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.switch{position:relative;width:52px;height:30px;border-radius:99px;background:var(--line);transition:background-color calc(var(--slide)*var(--k))}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:99px;background:#fff;box-shadow:0 1px 4px #0004;
+  transition:transform calc(var(--slide)*var(--k)) var(--ease-spring),width calc(var(--press)*var(--k))}
+.switch:active::after{width:28px}
+.switch[aria-checked=true]{background:var(--act)}
+.switch[aria-checked=true]::after{transform:translateX(22px)}
+.switch[aria-checked=true]:active::after{transform:translateX(18px)}
+
+/* barra do Palco */
+#stage{position:relative;height:170px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#stage .text{padding:12px 16px;color:var(--mfg);font:13px/1.7 ui-monospace,monospace;white-space:pre}
+#frame{position:absolute;inset:0;border:4px solid var(--act);border-radius:13px;pointer-events:none;opacity:0;transition:opacity calc(var(--appear)*var(--k))}
+#stage.playing #frame{opacity:1}
+#dock{position:absolute;left:0;right:0;bottom:14px;height:48px}
+.fab{position:absolute;left:50%;top:0;width:48px;height:48px;margin-left:-24px;border-radius:99px;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 18px #0003;font-size:19px}
+/* Surgir: vem de dentro do play; os cantos somem sem sair do lugar */
+.side,.corner{transition:transform calc(var(--appear)*var(--k)) var(--ease-spring),opacity calc(var(--appear)*var(--k)),visibility calc(var(--appear)*var(--k))}
+.side{opacity:0;visibility:hidden;transform:translateX(0) scale(var(--from-scale))}
+#stage.playing .side,#stage.geral .side{opacity:1;visibility:visible;transform:translateX(var(--x)) scale(1)}
+.corner{transform:translateX(var(--x))}
+#stage.playing .corner{opacity:0;visibility:hidden;transform:translateX(var(--x)) scale(var(--from-scale))}
+.fab.press:active{transform:translateX(var(--x,0)) scale(var(--press-scale))!important}
+#play{position:absolute;left:50%;top:0;width:112px;height:48px;margin-left:-56px;border-radius:99px;background:var(--pri);color:var(--prif);box-shadow:0 8px 18px #0003;z-index:2;
+  transition:background-color calc(var(--swap)*var(--k)),color calc(var(--swap)*var(--k)),transform calc(var(--press)*var(--k)) var(--ease-out)}
+#play:active{transform:scale(var(--press-scale))}
+#stage.playing #play{background:var(--act);color:var(--actf)}
+#stage.geral #play{background:var(--bg);color:var(--mfg);border:1px solid var(--line)}
+/* Trocar: os conteúdos ocupam o mesmo lugar */
+.face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-variant-numeric:tabular-nums;
+  opacity:0;transform:scale(var(--from-scale));transition:opacity calc(var(--swap)*var(--k)),transform calc(var(--swap)*var(--k)) var(--ease-spring)}
+.face.on{opacity:1;transform:none}
+.face svg{width:20px;height:20px;fill:currentColor}
+
+.plain{display:flex;gap:10px;flex-wrap:wrap}
+.btn{height:48px;padding:0 22px;border-radius:99px;font-weight:600;background:var(--act);color:var(--actf);box-shadow:0 8px 18px #0003}
+.btn.soft{background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+/* ---- o que mais animar ---- */
+.tag{float:right;font-size:11px;letter-spacing:0;text-transform:none;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--line)}
+.tag.yes{color:var(--act);border-color:var(--act)}
+.demo{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:8px;padding:12px}
+.trigger{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.chip{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;border:1px solid #a5f3fc;background:#ecfeff;color:#0e7490;font-size:13px;font-weight:700}
+#map{position:relative;display:flex;gap:8px}
+#ring{position:absolute;top:-3px;left:-3px;width:46px;height:46px;border:3px solid var(--act);border-radius:12px;pointer-events:none;
+  transform:translateX(calc(var(--i)*48px));transition:transform calc(var(--slide)*var(--k)) var(--ease-spring)}
+/* Recolher: a altura acompanha, sem medir em JavaScript */
+.block{border:1px solid #a5f3fc;background:#ecfeff;color:#0b1220;border-radius:10px}
+.block button{display:flex;justify-content:space-between;width:100%;height:44px;align-items:center;padding:0 12px;color:#0e7490;font-weight:700}
+.block button span{transition:transform calc(var(--slide)*var(--k)) var(--ease-out)}
+.block.closed button span{transform:rotate(-90deg)}
+.fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows calc(var(--slide)*var(--k)) var(--ease-out)}
+.block.closed .fold{grid-template-rows:0fr}
+.fold>div{overflow:hidden}
+.fold p{margin:0;padding:0 12px 12px;color:#0b1220;font:13px/1.7 ui-monospace,monospace;white-space:pre}
+/* Subir: o que chega por baixo */
+#rise{height:120px;background:var(--sub)}
+.up{position:absolute;bottom:14px;opacity:0;visibility:hidden;transform:translateY(18px);
+  transition:transform calc(var(--appear)*var(--k)) var(--ease-spring),opacity calc(var(--appear)*var(--k)),visibility calc(var(--appear)*var(--k))}
+#rise.show .up{opacity:1;visibility:visible;transform:none}
+#top{left:14px;width:44px;height:44px;border-radius:99px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 80%,transparent);box-shadow:0 4px 10px #0002}
+#cont{right:14px;height:48px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:var(--bg);box-shadow:0 8px 18px #0003;font-weight:600}
+/* Pulsar: a velocidade no meio da tela */
+#speed{height:100px;display:grid;place-items:center;background:var(--sub)}
+#speed b{font-size:36px;font-variant-numeric:tabular-nums;padding:6px 22px;border-radius:16px;background:var(--bg);box-shadow:0 4px 14px #0002;
+  opacity:0;transform:scale(var(--from-scale));transition:opacity calc(var(--appear)*var(--k)),transform calc(var(--appear)*var(--k)) var(--ease-spring)}
+#speed b.on{opacity:1;transform:none}
+.two{display:flex;gap:8px}
+/* Atravessar: a tela toda muda de layout */
+#cross{height:190px;padding:0}
+.layer{position:absolute;inset:0;padding:10px;opacity:0;visibility:hidden;transform:scale(.96);
+  transition:opacity calc(var(--travel)*var(--k)),visibility calc(var(--travel)*var(--k)),transform calc(var(--travel)*var(--k)) var(--ease-out)}
+.layer.on{opacity:1;visibility:visible;transform:none}
+.layer div{border:1px solid #a5f3fc;background:#ecfeff;border-radius:8px;color:#0e7490;font-weight:700;font-size:12px;padding:8px}
+.one{display:flex;flex-direction:column;gap:8px}.one div{height:80px;flex:none}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+/* Entrar no Palco: a tela cresce a partir do botão */
+#enterdemo{height:190px}
+#full{position:absolute;inset:0;background:var(--fg);color:var(--bg);display:grid;place-content:center;gap:10px;text-align:center;
+  clip-path:circle(0% at 50% 85%);visibility:hidden;transition:clip-path calc(var(--travel)*var(--k)) var(--ease-out),visibility calc(var(--travel)*var(--k))}
+#full.on{clip-path:circle(140% at 50% 85%);visibility:visible}
+#enter{position:absolute;left:50%;bottom:14px;margin-left:-70px;width:140px}
+/* Confirmar: o botão conta o que aconteceu */
+/* A cor esmaece devagar (--tint) e os textos se cruzam no mesmo lugar */
+.save{--tint:calc(var(--slide)*2*var(--k));position:relative;overflow:hidden;isolation:isolate;width:100%;height:48px;border-radius:99px;border:1px solid transparent;background:var(--act);color:var(--actf);font-weight:600;
+  transition:background-color var(--tint) ease,color var(--tint) ease,border-color var(--tint) ease,transform calc(var(--press)*var(--k)) var(--ease-out)}
+.save:active{transform:scale(var(--press-scale))}
+.save span{position:absolute;inset:0;display:flex;gap:8px;align-items:center;justify-content:center;opacity:0;transition:opacity calc(var(--swap)*var(--k)) ease}
+.save[data-state=idle] [data-s0],.save[data-state=saving] [data-s1],.save[data-state=done] [data-s2]{opacity:1}
+/* A: o botão inteiro vira verde */
+.save.a[data-state=done]{background:#15803d;color:#fff}
+/* B: o verde avança da esquerda para a direita (sem borda, para não sobrar um fio azul) */
+.save.b{border:0}
+.save.b::before{content:"";position:absolute;inset:0;z-index:-1;background:#15803d;transform:scaleX(0);transform-origin:left;transition:transform var(--tint) var(--ease-out),opacity var(--tint) ease;opacity:0}
+.save.b[data-state=done]{color:#fff}
+.save.b[data-state=done]::before{transform:scaleX(1);opacity:1}
+/* C: esmaece para um verde claro, com contorno */
+.save.c[data-state=done]{background:#dcfce7;color:#166534;border-color:#86efac}
+.variant{margin:12px 0 4px;font-size:13px;color:var(--mfg)}
+.spin{width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::after{transition-duration:0ms!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Movimento: toggles e botões</h1>
+  <p>Escolha a intensidade e toque nos exemplos. "Câmera lenta" serve para enxergar o movimento.</p>
+  <div class="seg blue" id="level" style="--n:3;--i:1"><i></i><button data-l="discreto">Discreto</button><button data-l="medio" class="on">Médio</button><button data-l="expressivo">Expressivo</button></div>
+  <div class="row"><span>Câmera lenta</span><button class="switch" id="slow" role="switch" aria-checked="false" aria-label="Câmera lenta"></button></div>
+  <div class="row"><span>Sem animação (como hoje)</span><button class="switch" id="off" role="switch" aria-checked="false" aria-label="Sem animação"></button></div>
+  <p id="values"></p>
+
+  <h2>Deslizar</h2>
+  <div class="seg" style="--n:2;--i:0"><i></i><button class="on">Roteiro</button><button>Cifras</button></div>
+  <p style="margin-top:12px">Mostrar</p>
+  <div class="seg" style="--n:3;--i:1"><i></i><button>Roteiro</button><button class="on">Cifras</button><button>Tudo</button></div>
+  <div class="row"><span>Interruptor</span><button class="switch" role="switch" aria-checked="false" aria-label="Exemplo"></button></div>
+
+  <h2>Surgir e trocar (barra do Palco)</h2>
+  <p>Toque no play. Depois troque o modo abaixo.</p>
+  <div id="stage">
+    <div class="text">G              C        D
+Linha de exemplo da cifra
+Em             C        D
+Outra linha de exemplo</div>
+    <div id="frame"></div>
+    <div id="dock">
+      <button class="fab press corner" style="--x:-150px" aria-label="Visão geral">▥</button>
+      <button class="fab press side" style="--x:-96px" aria-label="Menos">−</button>
+      <button id="play" aria-label="Tocar">
+        <span class="face on" data-f="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span>
+        <span class="face" data-f="pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>0.5x</span>
+        <span class="face" data-f="clock">10:22</span>
+        <span class="face" data-f="geral">3/9</span>
+      </button>
+      <button class="fab press side" style="--x:96px" aria-label="Mais">+</button>
+      <button class="fab press corner" style="--x:150px" aria-label="Configurações">⚙</button>
+    </div>
+  </div>
+  <div class="seg" id="mode" style="--n:3;--i:0;margin-top:10px"><i></i><button data-m="rolagem" class="on">Rolagem</button><button data-m="geral">Visão geral</button><button data-m="roteiro">Roteiro</button></div>
+
+  <h2>Toque</h2>
+  <div class="plain"><button class="btn press">Modo Palco</button><button class="btn soft press">Toque para continuar</button></div>
+  <h2 style="margin-top:44px;border-top:1px solid var(--line);padding-top:20px">O que mais animar</h2>
+  <p>As etiquetas são a minha sugestão. Usam a mesma intensidade escolhida no topo.</p>
+
+  <h2>1 · Bloco atual no mapa <span class="tag yes">recomendo</span></h2>
+  <p>O anel anda até o bloco, em vez de pular.</p>
+  <div class="demo"><div id="map" style="--i:0"><span class="chip">V1</span><span class="chip">R</span><span class="chip">V2</span><span class="chip">R</span><span class="chip">P</span><i id="ring"></i></div></div>
+  <button class="trigger press" id="next">Próximo bloco</button>
+
+  <h2>2 · Recolher bloco <span class="tag yes">recomendo</span></h2>
+  <p>O título fica parado; só o conteúdo recolhe e a seta gira.</p>
+  <div class="block" id="block"><button>VERSO 1 <span>⌄</span></button><div class="fold"><div><p>G              C        D
+Linha de exemplo da cifra
+Em             C        D
+Outra linha de exemplo</p></div></div></div>
+
+  <h2>3 · Avisos que sobem <span class="tag yes">recomendo</span></h2>
+  <p>"Voltar ao topo" e "Toque para continuar".</p>
+  <div class="demo" id="rise"><button class="up press" id="top" aria-label="Voltar ao topo">↑</button><button class="up press" id="cont">▷ Toque para continuar</button></div>
+  <button class="trigger press" id="risebtn">Mostrar ou esconder</button>
+
+  <h2>4 · Velocidade <span class="tag yes">recomendo</span></h2>
+  <p>Aparece no meio da tela e some sozinha.</p>
+  <div class="demo" id="speed"><b>0.50x</b></div>
+  <div class="two"><button class="trigger press" data-s="-1">Mais devagar</button><button class="trigger press" data-s="1">Mais rápido</button></div>
+
+  <h2>5 · Salvar <span class="tag yes">recomendo</span></h2>
+  <p>Salvando, depois salvo, com a cor esmaecendo. Toque em cada um.</p>
+  <p class="variant"><b>A · Esmaecer</b>: azul vira verde.</p>
+  <button class="save a" data-state="idle"><span data-s0>Salvar</span><span data-s1><i class="spin"></i>Salvando</span><span data-s2>✓ Salvo</span></button>
+  <p class="variant"><b>B · Preencher</b>: o verde avança da esquerda.</p>
+  <button class="save b" data-state="idle"><span data-s0>Salvar</span><span data-s1><i class="spin"></i>Salvando</span><span data-s2>✓ Salvo</span></button>
+  <p class="variant"><b>C · Suave</b>: verde claro com contorno, mais discreto.</p>
+  <button class="save c" data-state="idle"><span data-s0>Salvar</span><span data-s1><i class="spin"></i>Salvando</span><span data-s2>✓ Salvo</span></button>
+
+  <h2>6 · Rolagem ↔ visão geral <span class="tag">testar</span></h2>
+  <p>Esmaecimento cruzado. Os blocos não viajam um a um.</p>
+  <div class="demo" id="cross">
+    <div class="layer one on"><div>VERSO 1</div><div>REFRÃO</div></div>
+    <div class="layer cols"><div>VERSO 1</div><div>REFRÃO</div><div>VERSO 2</div><div>REFRÃO</div><div>PONTE</div><div>FINAL</div></div>
+  </div>
+  <button class="trigger press" id="crossbtn">Trocar layout</button>
+
+  <h2>7 · Entrar no Modo Palco <span class="tag">opcional</span></h2>
+  <p>A tela cresce a partir do botão. É o mais chamativo de todos.</p>
+  <div class="demo" id="enterdemo"><button class="btn press" id="enter">⛶ Palco</button><div id="full"><b>Modo Palco</b><button class="trigger press" id="leave" style="width:120px;background:transparent;color:inherit">✕ Sair</button></div></div>
+
+  <h2>O que eu não animaria</h2>
+  <p>A cifra enquanto rola, o relógio, listas ao digitar na busca e a troca de música pelo pedal: quem está tocando precisa ver o resultado na hora.</p>
+</main>
+<script>
+const LEVELS = {
+  discreto:   {press:90, appear:140, swap:140, slide:180, scale:.97, from:.94, spring:1},
+  medio:      {press:100, appear:200, swap:180, slide:260, scale:.94, from:.82, spring:1.3},
+  expressivo: {press:130, appear:300, swap:240, slide:380, scale:.9, from:.6, spring:1.7},
+};
+const root = document.documentElement.style;
+let level = "medio";
+function apply() {
+  const v = LEVELS[level], off = on("#off"), slow = on("#slow");
+  root.setProperty("--press", v.press + "ms"); root.setProperty("--appear", v.appear + "ms");
+  root.setProperty("--swap", v.swap + "ms"); root.setProperty("--slide", v.slide + "ms");
+  root.setProperty("--travel", Math.round(v.slide * 1.15) + "ms"); root.setProperty("--press-scale", off ? 1 : v.scale); root.setProperty("--from-scale", v.from);
+  root.setProperty("--ease-spring", `cubic-bezier(.34,${v.spring},.64,1)`);
+  root.setProperty("--k", off ? 0 : slow ? 5 : 1);
+  document.querySelector("#values").textContent = off ? "Troca direta, sem movimento."
+    : `Toque ${v.press} ms · Surgir ${v.appear} ms · Trocar ${v.swap} ms · Deslizar ${v.slide} ms`;
+}
+const on = (s) => document.querySelector(s).getAttribute("aria-checked") === "true";
+document.querySelectorAll(".switch").forEach((b) => b.addEventListener("click", () => {
+  b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); apply();
+}));
+document.querySelectorAll(".seg").forEach((seg) => {
+  const buttons = [...seg.querySelectorAll("button")];
+  buttons.forEach((b, i) => b.addEventListener("click", () => {
+    seg.style.setProperty("--i", i);
+    buttons.forEach((x) => x.classList.toggle("on", x === b));
+    if (b.dataset.l) { level = b.dataset.l; apply(); }
+    if (b.dataset.m) setMode(b.dataset.m);
+  }));
+});
+const stage = document.querySelector("#stage");
+let mode = "rolagem", playing = false;
+function render() {
+  stage.classList.toggle("playing", mode === "rolagem" && playing);
+  stage.classList.toggle("geral", mode === "geral");
+  const face = mode === "geral" ? "geral" : mode === "roteiro" ? "clock" : playing ? "pause" : "play";
+  document.querySelectorAll(".face").forEach((f) => f.classList.toggle("on", f.dataset.f === face));
+  const [prev, next] = document.querySelectorAll(".side");
+  prev.textContent = mode === "geral" ? "‹" : "−";
+  next.textContent = mode === "geral" ? "›" : "+";
+  document.querySelector('[aria-label="Visão geral"]').style.display = mode === "roteiro" ? "none" : "";
+}
+function setMode(next) { mode = next; playing = false; render(); }
+document.querySelector("#play").addEventListener("click", () => { if (mode === "rolagem") { playing = !playing; render(); } });
+// o que mais animar
+const $ = (q) => document.querySelector(q);
+$("#next").onclick = () => { const m = $("#map"); m.style.setProperty("--i", (+m.style.getPropertyValue("--i") + 1) % 5); };
+$("#block button").onclick = () => $("#block").classList.toggle("closed");
+$("#risebtn").onclick = () => $("#rise").classList.toggle("show");
+let speed = 0.5, hideSpeed;
+document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => {
+  speed = Math.min(1, Math.max(0.15, speed + 0.1 * b.dataset.s));
+  const box = $("#speed b"); box.textContent = speed.toFixed(2) + "x"; box.classList.add("on");
+  clearTimeout(hideSpeed); hideSpeed = setTimeout(() => box.classList.remove("on"), 1000);
+}));
+document.querySelectorAll(".save").forEach((button) => (button.onclick = () => {
+  if (button.dataset.state !== "idle") return;
+  const set = (state) => (button.dataset.state = state);
+  set("saving");
+  setTimeout(() => set("done"), 900);
+  setTimeout(() => set("idle"), 3000);
+}));
+$("#crossbtn").onclick = () => document.querySelectorAll(".layer").forEach((l) => l.classList.toggle("on"));
+$("#enter").onclick = () => $("#full").classList.add("on");
+$("#leave").onclick = () => $("#full").classList.remove("on");
+apply(); render();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { LayoutTemplate, Library, MonitorPlay, Sparkles, Tags, Users, type LucideIcon } from "lucide-react";
+import { LayoutTemplate, Clapperboard, Library, MonitorPlay, Sparkles, Tags, Users, type LucideIcon } from "lucide-react";
 
 export type AdminSection = {
   id: string;
@@ -25,6 +25,7 @@ export const ADMIN_GROUPS: AdminSectionGroup[] = [
     title: "Liturgias",
     sections: [
       { id: "templates", href: "/admin/templates", title: "Modelos de liturgia", description: "Esqueletos para criar cultos", icon: LayoutTemplate },
+      { id: "funcoes-midia", href: "/admin/funcoes-midia", title: "Funções da mídia", description: "Áudio, Projeção, OBS, Luzes e outras", icon: Clapperboard },
     ],
   },
   {

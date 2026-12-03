@@ -3,6 +3,7 @@
 import { useCreateTemplate, useUpdateTemplate } from "@/app/api/api-client";
 import { DrawerState } from "@/components/service/ServicePlanEditor/hooks/usePlanEditor";
 import { ClientServiceSection, ClientServiceUnit } from "@/prisma/models";
+import { buildTemplateItems } from "@/lib/template-utils";
 import { useCallback, useState } from "react";
 
 function reorder<T>(list: T[], from: number, to: number): T[] {
@@ -132,21 +133,8 @@ export function useTemplateEditor(initial: {
   );
 
   const save = useCallback(async (): Promise<ClientServiceSection & { id?: number } | undefined> => {
-    // O template guarda só o esqueleto (o que buildSectionsFromTemplate lê): tipo, rótulo,
-    // duração e metadados de cada item — sem ids, ordem nem músicas/arranjos.
-    const items = {
-      defaultStartTime,
-      sections: sections.map((section) => ({
-        type: section.type,
-        label: section.label,
-        units: (section.units ?? []).map((unit) => ({
-          type: unit.type,
-          label: unit.label ?? null,
-          durationMin: unit.durationMin ?? null,
-          metadata: unit.metadata ?? null,
-        })),
-      })),
-    };
+    // O modelo guarda só o esqueleto e as ações da Mídia de cada item (ver `buildTemplateItems`).
+    const items = buildTemplateItems(defaultStartTime, sections);
     let result;
     if (initial.id) {
       result = await updateTemplate({ name, items });

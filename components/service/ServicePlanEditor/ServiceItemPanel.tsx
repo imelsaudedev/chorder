@@ -4,6 +4,8 @@ import { DrawerTitle } from "@/components/ui/drawer";
 import { ClientServiceUnit } from "@/prisma/models";
 import { ArrowLeft, X } from "lucide-react";
 import { forwardRef, useImperativeHandle, useRef } from "react";
+import TemplateMediaActions from "@/components/template/TemplateMediaActions";
+import { usePlanMode } from "./planMode";
 import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
 import {
   AvisosUnitForm,
@@ -110,6 +112,7 @@ const ServiceItemPanel = forwardRef<UnitFormHandle, ServiceItemPanelProps>(funct
 ) {
   const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
   const formRef = useRef<UnitFormHandle>(null);
+  const mode = usePlanMode();
 
   useImperativeHandle(ref, () => ({
     discardIfBlank: () => formRef.current?.discardIfBlank(),
@@ -183,6 +186,8 @@ const ServiceItemPanel = forwardRef<UnitFormHandle, ServiceItemPanelProps>(funct
           onDone={onClose}
         />
       )}
+      {/* No modelo: as ações da Mídia que já vêm prontas quando um culto nasce dele */}
+      {mode === "template" && <TemplateMediaActions unit={unit} onUpdate={onUpdate} />}
     </PanelShell>
   );
 });

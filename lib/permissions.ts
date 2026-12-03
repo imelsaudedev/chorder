@@ -82,3 +82,13 @@ export function canSeeUsageStats(
 ): boolean {
   return canViewChurchServices(roles);
 }
+
+/**
+ * Quem edita a camada de Mídia da liturgia (notas, arquivos e equipe do dia): Mídia e Admin.
+ * Não dá acesso ao roteiro em si: a camada é gravada à parte (`ServiceMedia`).
+ */
+export function canEditServiceMedia(
+  roles: readonly UserRole[] | null | undefined
+): boolean {
+  return hasRole(roles, "ADMIN") || hasRole(roles, "MEDIA");
+}

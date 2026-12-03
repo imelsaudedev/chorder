@@ -2,6 +2,7 @@
 
 import {
   canAccessAdmin,
+  canEditServiceMedia,
   canEditSongs,
   canSeeUsageStats,
   canUseHolyrics,
@@ -26,6 +27,8 @@ export type Viewer = {
   canViewChurchServices: boolean;
   /** Envia a setlist e vincula músicas ao Holyrics. */
   canUseHolyrics: boolean;
+  /** Edita a camada de Mídia (notas, arquivos e equipe do dia) da liturgia. */
+  canEditServiceMedia: boolean;
   /** Vê o uso das músicas em liturgias. */
   canSeeUsageStats: boolean;
   /** Quem está logado (id, nome e foto), para já vir escolhido como dirigente ao criar uma liturgia. */
@@ -45,6 +48,7 @@ export function buildViewer(
     canEditSongs: canEditSongs(safeRoles),
     canViewChurchServices: canViewChurchServices(safeRoles),
     canUseHolyrics: canUseHolyrics(safeRoles),
+    canEditServiceMedia: canEditServiceMedia(safeRoles),
     canSeeUsageStats: canSeeUsageStats(safeRoles),
     person: authenticated ? person : null,
   };
