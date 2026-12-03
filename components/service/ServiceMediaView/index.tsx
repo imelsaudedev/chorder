@@ -286,6 +286,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               <div className="flex items-center gap-2">
                 <span className="min-w-0 break-words text-sm text-muted-foreground">
                   {key.includes("#") ? "Aviso removido" : "Item removido"}
+                  {!data.labels[key] && " (origem não registrada: ação criada antes do registro)"}
                   {data.labels[key]?.aviso || data.labels[key]?.title ? ": " : ""}
                   {data.labels[key] && (
                     <span className="font-medium text-foreground">

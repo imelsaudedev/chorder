@@ -106,6 +106,8 @@ beforeEach(() => {
         "u2#gone": [note("n2", "Vinheta antiga")],
         // item removido do Roteiro
         u9: [note("n3", "Subir o playback")],
+        // órfã criada antes de a origem ser registrada: sem label
+        u8: [note("n4", "Ação sem origem")],
       },
       crew: [],
       labels: {
@@ -200,12 +202,13 @@ describe("avisos na aba Mídia", () => {
     expect(within(section).getByText(/Escola dominical/)).toBeInTheDocument();
     expect(within(section).getByText(/em Avisos/)).toBeInTheDocument();
     expect(within(section).getByText(/Louvor de entrada/)).toBeInTheDocument();
+    expect(within(section).getByText(/origem não registrada/)).toBeInTheDocument();
     // descarta só o aviso removido; o item removido continua
     await userEvent.click(
       within(section).getAllByRole("button", { name: "Descartar" })[0],
     );
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(Object.keys(puts[0].data.entries).sort()).toEqual(["u2#x1", "u9"]);
+    expect(Object.keys(puts[0].data.entries).sort()).toEqual(["u2#x1", "u8", "u9"]);
   });
 
   it("editar os avisos abre a gaveta com o formulário do Roteiro e grava só ao salvar", async () => {
