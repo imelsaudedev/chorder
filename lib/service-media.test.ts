@@ -4,7 +4,7 @@ vi.mock("@/prisma/client", () => ({ default: {} }));
 
 import { canEditServiceMedia } from "./permissions";
 import { parseMediaFunctionFields } from "./media-functions";
-import { dropEmptyKeys } from "./service-media";
+import { buildSeedMediaData, dropEmptyKeys } from "./service-media";
 import { avisoKey, orphanKeys, planEntryKeys } from "./media-keys";
 import { serviceMediaPutSchema, type MediaEntry } from "@/schemas/service-media";
 
@@ -67,5 +67,36 @@ describe("camada de mídia", () => {
     expect(parseMediaFunctionFields({ usesColors: true }, { partial: true })).toEqual({
       data: { usesColors: true },
     });
+  });
+
+  it("semeia a camada da Mídia de um culto novo com as ações do modelo", () => {
+    const plan = {
+      sections: [
+        {
+          units: [
+            {
+              clientId: "u1",
+              mediaSeed: [
+                { functionId: 1, text: "Ligar a tela", file: "", colors: [] },
+                { functionId: 99, text: "Função apagada", file: "", colors: [] },
+              ],
+            },
+            { clientId: "u2" },
+            { clientId: "u3", mediaSeed: [{ functionId: 1, text: "", file: "intro.mp4", colors: [] }] },
+          ],
+        },
+      ],
+    };
+    const data = buildSeedMediaData(plan, new Set([1]));
+    expect(Object.keys(data?.entries ?? {})).toEqual(["u1", "u3"]);
+    expect(data?.entries.u1).toHaveLength(1); // a de função apagada fica de fora
+    expect(data?.entries.u1[0]).toMatchObject({ text: "Ligar a tela", done: false, functionId: 1 });
+    expect(data?.entries.u3[0]).toMatchObject({ file: "intro.mp4", done: false });
+    expect(data?.crew).toEqual([]);
+  });
+
+  it("sem ações no modelo, não semeia nada", () => {
+    expect(buildSeedMediaData({ sections: [{ units: [{ clientId: "u1" }] }] }, new Set([1]))).toBeNull();
+    expect(buildSeedMediaData(null, new Set([1]))).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import prisma from "@/prisma/client";
 import {
   EMPTY_SERVICE_MEDIA,
+  type MediaSeed,
   serviceMediaDataSchema,
   type ServiceMediaData,
 } from "@/schemas/service-media";
@@ -27,6 +28,36 @@ export function dropEmptyKeys(data: ServiceMediaData): ServiceMediaData {
     if (data.labels[key]) labels[key] = data.labels[key];
   }
   return { entries, crew: data.crew, labels };
+}
+
+type SeedPlan = {
+  sections?: { units?: { clientId?: string; mediaSeed?: MediaSeed[] }[] }[];
+} | null | undefined;
+
+/**
+ * Camada da Mídia de um culto novo, montada com as ações pré-salvas do modelo (`mediaSeed` de cada item).
+ * Só entram ações de funções que ainda existem; `done` começa em falso e a equipe do dia, vazia. Devolve null se
+ * não há nada a semear. A origem (`labels`) fica para a primeira gravação da Mídia, que a preenche.
+ */
+export function buildSeedMediaData(plan: SeedPlan, validFunctionIds: ReadonlySet<number>): ServiceMediaData | null {
+  const entries: ServiceMediaData["entries"] = {};
+  for (const section of plan?.sections ?? []) {
+    for (const unit of section.units ?? []) {
+      if (!unit.clientId) continue;
+      const list = (unit.mediaSeed ?? [])
+        .filter((a) => validFunctionIds.has(a.functionId))
+        .map((a) => ({
+          id: crypto.randomUUID(),
+          functionId: a.functionId,
+          text: a.text,
+          file: a.file ?? "",
+          colors: a.colors ?? [],
+          done: false,
+        }));
+      if (list.length > 0) entries[unit.clientId] = list;
+    }
+  }
+  return Object.keys(entries).length > 0 ? { entries, crew: [], labels: {} } : null;
 }
 
 export async function getServiceMedia(serviceId: number): Promise<ServiceMediaRecord> {

@@ -27,6 +27,21 @@ export const mediaEntrySchema = z
   })
   .refine((e) => e.text.trim() !== "" || e.file.trim() !== "", { message: "Informe o que fazer ou o arquivo" });
 
+/**
+ * Ação da Mídia pré-salva num item de um modelo de liturgia: o que será criado, já na aba Mídia, quando um culto
+ * nasce desse modelo (sem `id` nem `done`, que só existem no culto).
+ */
+export const mediaSeedSchema = z
+  .object({
+    functionId: z.number().int(),
+    text: z.string().max(500),
+    file: z.string().max(200).default(""),
+    colors: z.array(z.enum(MEDIA_COLORS)).max(MEDIA_COLORS.length).default([]),
+  })
+  .refine((a) => a.text.trim() !== "" || a.file.trim() !== "", { message: "Informe o que fazer ou o arquivo" });
+
+export type MediaSeed = z.infer<typeof mediaSeedSchema>;
+
 export const mediaCrewMemberSchema = z.object({
   functionId: z.number().int(),
   userId: z.string().nullable(),

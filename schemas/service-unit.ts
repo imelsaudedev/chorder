@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { arrangementSchema } from "./arrangement";
+import { mediaSeedSchema } from "./service-media";
 import { songUnitSchema } from "./song-unit";
 
 // O arranjo embutido no item do culto é cópia de leitura de algo que já está salvo
@@ -32,6 +33,8 @@ export const serviceUnitSchema = z.object({
   label: z.string().nullable().optional(),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   metadata: z.any().nullable().optional(),
+  // Só ao criar o culto a partir de um modelo: ações da Mídia pré-salvas (não entram no plano; viram a camada da Mídia).
+  mediaSeed: z.array(mediaSeedSchema).max(50).optional(),
 });
 
 export type ServiceUnitSchema = z.infer<typeof serviceUnitSchema>;

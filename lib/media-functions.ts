@@ -1,3 +1,4 @@
+import { readTemplateMedia } from "@/lib/template-utils";
 import prisma from "@/prisma/client";
 import { serviceMediaDataSchema } from "@/schemas/service-media";
 
@@ -82,6 +83,14 @@ export function parseMediaFunctionFields(
 
 /** Uma função está em uso se alguma entrada ou membro da equipe de qualquer liturgia a referencia. */
 export async function isMediaFunctionInUse(functionId: number): Promise<boolean> {
+  // Ações pré-salvas nos modelos de liturgia também contam.
+  const templates = await prisma.serviceTemplate.findMany({ select: { items: true } });
+  const inTemplate = templates.some((t) =>
+    (((t.items as { sections?: { units?: { media?: unknown }[] }[] } | null)?.sections ?? [])
+      .flatMap((s) => s.units ?? [])
+      .some((u) => readTemplateMedia(u.media).some((a) => a.functionId === functionId)))
+  );
+  if (inTemplate) return true;
   const rows = await prisma.serviceMedia.findMany({ select: { data: true } });
   return rows.some((row) => {
     const parsed = serviceMediaDataSchema.safeParse(row.data);
