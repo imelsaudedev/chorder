@@ -130,6 +130,9 @@ describe("ServiceMediaView", () => {
     expect(
       screen.getByRole("button", { name: /Adicionar/ }),
     ).toBeInTheDocument();
+    // Editar e Remover direto na tira (a partir de sm); no celular o CSS mostra o menu ⋮ no lugar
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
     // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
     expect(screen.getByText("5 min")).toBeInTheDocument();
