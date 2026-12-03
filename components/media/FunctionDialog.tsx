@@ -58,7 +58,7 @@ export default function FunctionDialog({ fn, open, onOpenChange, onSave }: Props
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>Editar função</DialogTitle>
-            <DialogDescription>Como a função aparece nas notas da mídia.</DialogDescription>
+            <DialogDescription>Como a função aparece nas ações da mídia.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1.5">
@@ -100,7 +100,7 @@ export default function FunctionDialog({ fn, open, onOpenChange, onSave }: Props
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-0.5">
               <Label htmlFor="fn-uses-colors">Usa cores</Label>
-              <p className="text-xs text-muted-foreground">Mostra as bolinhas de cor ao anotar (ex.: Luzes).</p>
+              <p className="text-xs text-muted-foreground">Mostra as bolinhas de cor ao criar a ação (ex.: Luzes).</p>
             </div>
             <Switch id="fn-uses-colors" checked={values.usesColors} onCheckedChange={(checked) => setValues((v) => ({ ...v, usesColors: checked }))} />
           </div>

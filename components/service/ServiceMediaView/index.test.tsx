@@ -128,7 +128,7 @@ describe("ServiceMediaView", () => {
     renderView(["MEDIA"]);
     expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Nota ou arquivo/ }),
+      screen.getByRole("button", { name: /Nova ação/ }),
     ).toBeInTheDocument();
     // Editar e Remover direto na tira (a partir de sm); no celular o CSS mostra o menu ⋮ no lugar
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
@@ -145,7 +145,7 @@ describe("ServiceMediaView", () => {
   it("o Louvor só lê: nada de botões de edição", async () => {
     renderView(["WORSHIP"]);
     expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Nota ou arquivo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Nova ação/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
   });
 
@@ -198,12 +198,12 @@ describe("ServiceMediaView", () => {
   it("adiciona uma nota de Luzes com cores", async () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
-    fireEvent.click(screen.getByRole("button", { name: /Nota ou arquivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Nova ação/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("radio", { name: "Luzes" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Roxo" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Azul" }));
-    fireEvent.change(within(dialog).getByLabelText("Nota"), {
+    fireEvent.change(within(dialog).getByLabelText("O que fazer"), {
       target: { value: "Fundo escuro" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));

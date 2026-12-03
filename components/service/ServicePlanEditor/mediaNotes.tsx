@@ -27,4 +27,4 @@ export function notesInUnit(unit: ClientServiceUnit, count: (key: string) => num
   return total;
 }
 
-export const notesLabel = (n: number) => `${n} ${n === 1 ? "nota" : "notas"} da Mídia`;
+export const notesLabel = (n: number) => `${n} ${n === 1 ? "ação" : "ações"} da Mídia`;

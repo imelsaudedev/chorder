@@ -214,18 +214,17 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                           const all = data.entries[key] ?? [];
                           const allDone = all.length > 0 && all.every((e) => e.done);
                           const cards = renderCards(key);
-                          // Abaixo do aviso (e dos cartões dele), igual ao botão do item: só o "+", `outline` de ícone
+                          // Abaixo do aviso (e dos cartões dele), igual ao botão do item: `outline` pequeno, "+ Ação"
                           const add = canEdit && (
                             <Button
                               type="button"
                               variant="outline"
-                              size="icon"
-                              className="size-8 self-start"
-                              aria-label={`Nota ou arquivo no aviso ${n + 1}`}
-                              title="Nota ou arquivo"
+                              size="sm"
+                              className="self-start"
+                              aria-label={`Nova ação no aviso ${n + 1}`}
                               onClick={() => setForm({ clientId: key })}
                             >
-                              <Plus aria-hidden="true" />
+                              <Plus aria-hidden="true" /> Ação
                             </Button>
                           );
                           return (
@@ -252,13 +251,12 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon"
-                        className="size-8 self-start"
-                        aria-label={`Nota ou arquivo em ${summary.title ?? summary.placeholder}`}
-                        title="Nota ou arquivo"
+                        size="sm"
+                        className="self-start"
+                        aria-label={`Nova ação em ${summary.title ?? summary.placeholder}`}
                         onClick={() => setForm({ clientId: unit.clientId })}
                       >
-                        <Plus aria-hidden="true" />
+                        <Plus aria-hidden="true" /> Ação
                       </Button>
                     )}
                   </div>
@@ -275,7 +273,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
             Removidos do Roteiro
           </h2>
           <p className="text-sm leading-5 text-muted-foreground">
-            Estes itens ou avisos saíram do Roteiro, mas as notas não foram apagadas. Se voltarem, as notas voltam junto.
+            Estes itens ou avisos saíram do Roteiro, mas as ações não foram apagadas. Se voltarem, as ações voltam junto.
           </p>
           {orphans.map((key) => (
             <div key={key} className="flex flex-col gap-2">

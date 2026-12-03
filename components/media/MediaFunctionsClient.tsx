@@ -81,7 +81,7 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        As funções organizam as notas da equipe de mídia no roteiro. Uma função em uso não pode ser removida.
+        As funções organizam as ações da equipe de mídia no roteiro. Uma função em uso não pode ser removida.
       </p>
 
       <ul className="divide-y rounded-lg border bg-card">

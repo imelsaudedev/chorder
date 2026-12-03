@@ -384,9 +384,9 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
     <AlertDialog open={removal !== null} onOpenChange={(open) => !open && setRemoval(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remover {removal?.what} com notas da Mídia?</AlertDialogTitle>
+          <AlertDialogTitle>Remover {removal?.what} com ações da Mídia?</AlertDialogTitle>
           <AlertDialogDescription>
-            Este {removal?.what} tem {removal ? notesLabel(removal.notes) : ""}. As notas não são apagadas: ficam em
+            Este {removal?.what} tem {removal ? notesLabel(removal.notes) : ""}. As ações não são apagadas: ficam em
             &ldquo;Removidos do Roteiro&rdquo; na aba Mídia, para a equipe decidir o que fazer com elas.
           </AlertDialogDescription>
         </AlertDialogHeader>

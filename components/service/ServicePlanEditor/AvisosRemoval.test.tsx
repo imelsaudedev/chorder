@@ -34,7 +34,7 @@ describe("remover aviso com notas da Mídia", () => {
   it("com notas, pede confirmação na linha e só remove ao confirmar", () => {
     renderForm({ "u1#x2": 2 });
     fireEvent.click(screen.getByRole("button", { name: "Remover aviso 2" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("2 notas da Mídia");
+    expect(screen.getByRole("alert")).toHaveTextContent("2 ações da Mídia");
     expect(screen.getByLabelText("Aviso 2")).toBeInTheDocument(); // ainda está lá
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));

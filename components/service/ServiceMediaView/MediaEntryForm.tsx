@@ -39,13 +39,13 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
   }
 
   return (
-    <ResponsiveModal open={open} onOpenChange={onOpenChange} title={entry ? "Editar" : "Nota ou arquivo"}>
+    <ResponsiveModal open={open} onOpenChange={onOpenChange} title={entry ? "Editar ação" : "Nova ação"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-4 pb-6">
         <div className="flex flex-col gap-1.5">
           <Label id="media-kind">Tipo</Label>
           <ToggleGroup type="single" value={kind} aria-labelledby="media-kind" onValueChange={(v) => v && setKind(v as MediaEntry["kind"])}>
             <ToggleGroupItem value="note" className="h-9 gap-1.5 px-4">
-              <StickyNote aria-hidden="true" /> Nota
+              <StickyNote aria-hidden="true" /> Texto
             </ToggleGroupItem>
             <ToggleGroupItem value="file" className="h-9 gap-1.5 px-4">
               <FileText aria-hidden="true" /> Arquivo
@@ -65,14 +65,14 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="media-text">{kind === "file" ? "Nome do arquivo" : "Nota"}</Label>
+          <Label htmlFor="media-text">{kind === "file" ? "Nome do arquivo" : "O que fazer"}</Label>
           <Input
             id="media-text"
             className="h-11"
             value={text}
             maxLength={500}
             autoFocus
-            placeholder={kind === "file" ? "Ex.: slide-aviso-natal.png" : "O que a mídia precisa fazer"}
+            placeholder={kind === "file" ? "Ex.: slide-aviso-natal.png" : "Ex.: subir o playback"}
             onChange={(e) => setText(e.target.value)}
           />
         </div>

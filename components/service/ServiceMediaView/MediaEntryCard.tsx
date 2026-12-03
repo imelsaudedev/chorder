@@ -117,7 +117,7 @@ export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, on
             Como o rótulo de um checkbox: clicar no texto também marca (quem edita). */}
         <div className="flex min-w-0 items-start gap-1.5 sm:py-0.5">
           <KindIcon
-            aria-label={entry.kind === "file" ? "Arquivo" : "Nota"}
+            aria-label={entry.kind === "file" ? "Arquivo" : "Texto"}
             style={iconStyle}
             className="mt-0.5 size-4 shrink-0 text-(--ic) dark:text-(--ic-dark)"
           />
