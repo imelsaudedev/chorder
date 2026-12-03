@@ -164,21 +164,12 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
                 type="button"
                 variant="soft"
                 aria-label={crewPeople.length > 0 ? `Equipe do dia: ${crewPeople.map((p) => p.name).join(", ")}` : "Equipe do dia"}
-                className="relative max-sm:size-9 max-sm:px-0"
+                className={crewPeople.length > 0 ? undefined : "max-sm:size-9 max-sm:px-0"}
                 onClick={() => setCrewOpen(true)}
               >
-                <Users aria-hidden="true" />
+                {/* Com equipe escalada, as fotos (até 3, sobrepostas) tomam o lugar do ícone, à esquerda; no celular ficam sozinhas */}
+                {crewPeople.length > 0 ? <LeaderAvatars people={crewPeople} /> : <Users aria-hidden="true" />}
                 <span className="max-sm:sr-only">Equipe</span>
-                {/* Fotos de quem está escalado (até 3, sobrepostas); no celular, só o número no canto */}
-                {crewPeople.length > 0 && <LeaderAvatars people={crewPeople} className="max-sm:hidden" />}
-                {crewPeople.length > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-secondary px-1 text-xs leading-none text-secondary-foreground sm:hidden"
-                  >
-                    {crewPeople.length}
-                  </span>
-                )}
               </Button>
               {viewer.canEditServiceMedia && (
                 <Button asChild variant="soft" size="icon">
