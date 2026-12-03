@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import { cn } from "@/lib/utils";
 import type { MediaEntry } from "@/schemas/service-media";
+import { FileText, StickyNote } from "lucide-react";
 import { useState } from "react";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
@@ -43,8 +44,12 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
         <div className="flex flex-col gap-1.5">
           <Label id="media-kind">Tipo</Label>
           <ToggleGroup type="single" value={kind} aria-labelledby="media-kind" onValueChange={(v) => v && setKind(v as MediaEntry["kind"])}>
-            <ToggleGroupItem value="note" className="h-9 px-4">Nota</ToggleGroupItem>
-            <ToggleGroupItem value="file" className="h-9 px-4">Arquivo</ToggleGroupItem>
+            <ToggleGroupItem value="note" className="h-9 gap-1.5 px-4">
+              <StickyNote aria-hidden="true" /> Nota
+            </ToggleGroupItem>
+            <ToggleGroupItem value="file" className="h-9 gap-1.5 px-4">
+              <FileText aria-hidden="true" /> Arquivo
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
 

@@ -9,9 +9,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import LeaderAvatars, { type LeaderPerson } from "@/components/service/LeaderAvatars";
+import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import type { MediaEntry } from "@/schemas/service-media";
 import { ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { entryIcon } from "./entryIcon";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
 type Props = {
@@ -43,6 +45,9 @@ function Dot({ color }: { color: string }) {
 export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, onChangeFunction, onToggleDone, onEdit, onRemove }: Props) {
   const color = fn?.color ?? "#6b7280";
   const name = fn?.name ?? "Sem função";
+  const KindIcon = entryIcon(entry);
+  // Ícone na cor da função, legível nos dois temas (o mesmo cálculo do `Tag`)
+  const iconStyle = { "--ic": readableTint(color).foreground, "--ic-dark": readableTintDark(color).foreground } as React.CSSProperties;
   return (
     <div
       data-testid="media-entry"
@@ -108,14 +113,21 @@ export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, on
             </>
           )}
         </div>
-        {/* Variante caption do DS (14px, sans 400) */}
-        {/* Como o rótulo de um checkbox: clicar no texto também marca (quem edita) */}
-        <span
-          onClick={canEdit ? onToggleDone : undefined}
-          className={`min-w-0 break-words text-sm leading-5 sm:py-0.5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
-        >
-          {entry.text}
-        </span>
+        {/* Ícone do tipo (nota ou arquivo) na cor da função + texto, em caption do DS (14px, sans 400).
+            Como o rótulo de um checkbox: clicar no texto também marca (quem edita). */}
+        <div className="flex min-w-0 items-start gap-1.5 sm:py-0.5">
+          <KindIcon
+            aria-label={entry.kind === "file" ? "Arquivo" : "Nota"}
+            style={iconStyle}
+            className="mt-0.5 size-4 shrink-0 text-(--ic) dark:text-(--ic-dark)"
+          />
+          <span
+            onClick={canEdit ? onToggleDone : undefined}
+            className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
+          >
+            {entry.text}
+          </span>
+        </div>
       </div>
       {canEdit && (
         <>
