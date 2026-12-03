@@ -39,7 +39,7 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
   }
 
   return (
-    <ResponsiveModal open={open} onOpenChange={onOpenChange} title={entry ? "Editar" : "Adicionar"}>
+    <ResponsiveModal open={open} onOpenChange={onOpenChange} title={entry ? "Editar" : "Nota ou arquivo"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-4 pb-6">
         <div className="flex flex-col gap-1.5">
           <Label id="media-kind">Tipo</Label>
@@ -105,7 +105,7 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button type="submit" disabled={!canSubmit}>{entry ? "Salvar" : "Adicionar"}</Button>
+          <Button type="submit" disabled={!canSubmit}>Salvar</Button>
         </div>
       </form>
     </ResponsiveModal>

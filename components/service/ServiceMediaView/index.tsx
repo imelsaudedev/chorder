@@ -221,9 +221,10 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                               variant="outline"
                               size="sm"
                               className="self-start"
+                              aria-label={`Nota ou arquivo no aviso ${n + 1}`}
                               onClick={() => setForm({ clientId: key })}
                             >
-                              <Plus aria-hidden="true" /> Adicionar
+                              <Plus aria-hidden="true" /> Nota ou arquivo
                             </Button>
                           );
                           return (
@@ -252,9 +253,10 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                         variant="outline"
                         size="sm"
                         className="self-start"
+                        aria-label={`Nota ou arquivo em ${summary.title ?? summary.placeholder}`}
                         onClick={() => setForm({ clientId: unit.clientId })}
                       >
-                        <Plus aria-hidden="true" /> Adicionar
+                        <Plus aria-hidden="true" /> Nota ou arquivo
                       </Button>
                     )}
                   </div>

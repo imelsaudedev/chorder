@@ -165,12 +165,12 @@ describe("avisos na aba Mídia", () => {
     renderView();
     const list = await screen.findByRole("list", { name: "Avisos" });
     const second = within(list).getAllByRole("listitem")[1];
-    fireEvent.click(within(second).getByRole("button", { name: /Adicionar/ }));
+    fireEvent.click(within(second).getByRole("button", { name: "Nota ou arquivo no aviso 2" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Nota"), {
       target: { value: "Cartaz na tela" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0].data.entries["u2#x2"]).toMatchObject([
       { text: "Cartaz na tela" },
