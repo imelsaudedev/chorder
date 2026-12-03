@@ -99,7 +99,11 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
           })}
         </div>
         {/* Variante caption do DS (14px, sans 400) */}
-        <span className={`min-w-0 break-words text-sm leading-5 ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}>
+        {/* Como o rótulo de um checkbox: clicar no texto também marca (quem edita) */}
+        <span
+          onClick={canEdit ? onToggleDone : undefined}
+          className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
+        >
           {entry.text}
         </span>
       </div>
