@@ -208,18 +208,19 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       )}
                     </div>
                     {unit.type === "AVISOS" && avisoItems(unit).length > 0 && (
-                      <ol aria-label="Avisos" className="flex flex-col gap-3 border-l-2 border-border pl-3">
+                      <ol aria-label="Avisos" className="flex flex-col gap-3 border-l border-muted-foreground/40 pl-3">
                         {avisoItems(unit).map((aviso, n) => {
                           const key = avisoKey(unit.clientId, aviso.id);
                           const all = data.entries[key] ?? [];
                           const allDone = all.length > 0 && all.every((e) => e.done);
                           const cards = renderCards(key);
+                          // Abaixo do aviso (e dos cartões dele), igual ao botão do item: `outline` pequeno
                           const add = canEdit && (
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              className="h-7 gap-1 px-2 text-muted-foreground"
+                              className="self-start"
                               onClick={() => setForm({ clientId: key })}
                             >
                               <Plus aria-hidden="true" /> Adicionar
@@ -232,12 +233,11 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                                   {allDone ? <Check className="size-4 text-success-text" aria-label="Tudo feito" /> : n + 1}
                                 </span>
                                 <span className="min-w-0 flex-1 break-words text-sm leading-5 text-foreground">{aviso.text}</span>
-                                {cards.length === 0 && add}
                               </div>
-                              {cards.length > 0 && (
+                              {(cards.length > 0 || add) && (
                                 <div className="flex flex-col gap-2 pl-7">
                                   {cards}
-                                  <div className="self-start">{add}</div>
+                                  {add}
                                 </div>
                               )}
                             </li>
