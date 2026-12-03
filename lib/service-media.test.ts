@@ -31,7 +31,7 @@ describe("camada de mídia", () => {
     const plan = { sections: [{ units: [{ clientId: "a", type: "AVISOS", metadata: { items: [{ id: "x", text: "t" }] } }] }] };
     const entries = { a: [entry], [avisoKey("a", "x")]: [entry], [avisoKey("a", "gone")]: [entry], z: [entry], vazio: [] };
     expect(orphanKeys(entries, plan).sort()).toEqual([avisoKey("a", "gone"), "z"].sort());
-    expect(Object.keys(dropEmptyKeys({ entries, crew: [] }).entries).sort()).toEqual(
+    expect(Object.keys(dropEmptyKeys({ entries, crew: [], labels: {} }).entries).sort()).toEqual(
       ["a", avisoKey("a", "gone"), avisoKey("a", "x"), "z"].sort()
     );
   });

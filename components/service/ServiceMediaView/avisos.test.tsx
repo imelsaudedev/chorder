@@ -104,8 +104,14 @@ beforeEach(() => {
         "u2#x1": [note("n1", "Projetar o cartaz", true, "slide-retiro.png")],
         // aviso removido do Roteiro: as notas ficam em "Removidos do Roteiro"
         "u2#gone": [note("n2", "Vinheta antiga")],
+        // item removido do Roteiro
+        u9: [note("n3", "Subir o playback")],
       },
       crew: [],
+      labels: {
+        "u2#gone": { title: "Avisos", aviso: "Escola dominical" },
+        u9: { title: "Louvor de entrada", aviso: "" },
+      },
     },
     updatedAt: "2026-12-01T00:00:00.000Z",
   };
@@ -178,6 +184,10 @@ describe("avisos na aba Mídia", () => {
     ]);
     // as notas dos outros avisos seguem intactas
     expect(puts[0].data.entries["u2#x1"]).toHaveLength(1);
+    // grava de onde a ação veio, para a seção "Removidos do Roteiro" saber depois
+    expect(
+      (puts[0].data as unknown as { labels: Record<string, unknown> }).labels["u2#x2"],
+    ).toEqual({ title: "Avisos", aviso: "Campanha do agasalho" });
   });
 
   it("notas de aviso removido ficam em 'Removidos do Roteiro' e só saem ao descartar", async () => {
@@ -186,11 +196,16 @@ describe("avisos na aba Mídia", () => {
       name: "Removidos do Roteiro",
     });
     expect(within(section).getByText("Vinheta antiga")).toBeInTheDocument();
+    // correlaciona com a origem: o aviso (e o item em que estava) e o item removido
+    expect(within(section).getByText(/Escola dominical/)).toBeInTheDocument();
+    expect(within(section).getByText(/em Avisos/)).toBeInTheDocument();
+    expect(within(section).getByText(/Louvor de entrada/)).toBeInTheDocument();
+    // descarta só o aviso removido; o item removido continua
     await userEvent.click(
-      within(section).getByRole("button", { name: "Descartar" }),
+      within(section).getAllByRole("button", { name: "Descartar" })[0],
     );
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(Object.keys(puts[0].data.entries)).toEqual(["u2#x1"]);
+    expect(Object.keys(puts[0].data.entries).sort()).toEqual(["u2#x1", "u9"]);
   });
 
   it("editar os avisos abre a gaveta com o formulário do Roteiro e grava só ao salvar", async () => {

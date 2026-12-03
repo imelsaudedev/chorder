@@ -20,8 +20,13 @@ export type ServiceMediaRecord = {
 /** Tira as chaves vazias; as notas de itens e avisos removidos do Roteiro **ficam** (aparecem em "Removidos do Roteiro"). */
 export function dropEmptyKeys(data: ServiceMediaData): ServiceMediaData {
   const entries: ServiceMediaData["entries"] = {};
-  for (const [key, list] of Object.entries(data.entries)) if (list.length > 0) entries[key] = list;
-  return { entries, crew: data.crew };
+  const labels: ServiceMediaData["labels"] = {};
+  for (const [key, list] of Object.entries(data.entries)) {
+    if (list.length === 0) continue;
+    entries[key] = list;
+    if (data.labels[key]) labels[key] = data.labels[key];
+  }
+  return { entries, crew: data.crew, labels };
 }
 
 export async function getServiceMedia(serviceId: number): Promise<ServiceMediaRecord> {

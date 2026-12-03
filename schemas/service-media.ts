@@ -33,10 +33,21 @@ export const mediaCrewMemberSchema = z.object({
   name: z.string().min(1).max(120),
 });
 
+/**
+ * De onde a ação veio, guardado quando ela é salva: o título do item do Roteiro e, nos avisos, o texto do aviso.
+ * Serve para a seção "Removidos do Roteiro" dizer a que a ação pertencia depois que o item ou aviso sai do Roteiro.
+ */
+export const mediaLabelSchema = z.object({
+  title: z.string().max(200),
+  aviso: z.string().max(300).default(""),
+});
+
 export const serviceMediaDataSchema = z.object({
   // chave = clientId do item do roteiro
   entries: z.record(z.string(), z.array(mediaEntrySchema).max(50)),
   crew: z.array(mediaCrewMemberSchema).max(60),
+  // chave (item ou item#aviso) -> de onde veio; registros antigos não têm
+  labels: z.record(z.string(), mediaLabelSchema).default({}),
 });
 
 /** Corpo do PUT: os dados e o `updatedAt` lido (trava otimista; null = ainda não existia). */
@@ -49,4 +60,6 @@ export type MediaEntry = z.infer<typeof mediaEntrySchema>;
 export type MediaCrewMember = z.infer<typeof mediaCrewMemberSchema>;
 export type ServiceMediaData = z.infer<typeof serviceMediaDataSchema>;
 
-export const EMPTY_SERVICE_MEDIA: ServiceMediaData = { entries: {}, crew: [] };
+export type MediaLabel = z.infer<typeof mediaLabelSchema>;
+
+export const EMPTY_SERVICE_MEDIA: ServiceMediaData = { entries: {}, crew: [], labels: {} };

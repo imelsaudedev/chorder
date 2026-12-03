@@ -17,6 +17,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import AvisosEditDrawer from "./AvisosEditDrawer";
+import { planLabels } from "./planLabels";
 import CrewModal from "./CrewModal";
 import MediaEntryCard from "./MediaEntryCard";
 import MediaEntryForm from "./MediaEntryForm";
@@ -66,7 +67,12 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     const entries = { ...data.entries };
     if (list.length > 0) entries[clientId] = list;
     else delete entries[clientId];
-    void save({ ...data, entries });
+    // Atualiza de onde cada ação veio (para itens e avisos que ainda existem); os que já saíram do Roteiro
+    // mantêm o que foi guardado antes.
+    const current = planLabels(service?.plan);
+    const labels = { ...data.labels };
+    for (const key of Object.keys(entries)) if (current[key]) labels[key] = current[key];
+    void save({ ...data, entries, labels });
   }
 
   const crewOf = (functionId: number) =>
@@ -278,8 +284,15 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           {orphans.map((key) => (
             <div key={key} className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
+                <span className="min-w-0 break-words text-sm text-muted-foreground">
                   {key.includes("#") ? "Aviso removido" : "Item removido"}
+                  {data.labels[key]?.aviso || data.labels[key]?.title ? ": " : ""}
+                  {data.labels[key] && (
+                    <span className="font-medium text-foreground">
+                      &ldquo;{key.includes("#") ? data.labels[key].aviso || data.labels[key].title : data.labels[key].title}&rdquo;
+                    </span>
+                  )}
+                  {key.includes("#") && data.labels[key]?.aviso && data.labels[key].title && <> · em {data.labels[key].title}</>}
                 </span>
                 {canEdit && (
                   <Button
