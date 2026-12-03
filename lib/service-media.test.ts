@@ -8,7 +8,7 @@ import { dropEmptyKeys } from "./service-media";
 import { avisoKey, orphanKeys, planEntryKeys } from "./media-keys";
 import { serviceMediaPutSchema, type MediaEntry } from "@/schemas/service-media";
 
-const entry: MediaEntry = { id: "e1", kind: "note", functionId: 1, text: "x", colors: [], done: false };
+const entry: MediaEntry = { id: "e1", functionId: 1, text: "x", file: "", colors: [], done: false };
 
 describe("camada de mídia", () => {
   it("só Mídia e Admin editam", () => {
@@ -39,6 +39,14 @@ describe("camada de mídia", () => {
   it("valida o corpo do PUT", () => {
     const ok = { data: { entries: { a: [entry] }, crew: [] }, updatedAt: null };
     expect(serviceMediaPutSchema.safeParse(ok).success).toBe(true);
+    // uma ação precisa de texto ou de arquivo
+    const empty = { data: { entries: { a: [{ ...entry, text: " ", file: "" }] }, crew: [] }, updatedAt: null };
+    expect(serviceMediaPutSchema.safeParse(empty).success).toBe(false);
+    const onlyFile = { data: { entries: { a: [{ ...entry, text: "", file: "slide.png" }] }, crew: [] }, updatedAt: null };
+    expect(serviceMediaPutSchema.safeParse(onlyFile).success).toBe(true);
+    // registro antigo, sem o campo `file`, continua válido
+    const legacy = { data: { entries: { a: [{ id: "e1", kind: "note", functionId: 1, text: "x", colors: [], done: false }] }, crew: [] }, updatedAt: null };
+    expect(serviceMediaPutSchema.safeParse(legacy).success).toBe(true);
     const bad = { data: { entries: { a: [{ ...entry, colors: ["neon"] }] }, crew: [] }, updatedAt: null };
     expect(serviceMediaPutSchema.safeParse(bad).success).toBe(false);
   });

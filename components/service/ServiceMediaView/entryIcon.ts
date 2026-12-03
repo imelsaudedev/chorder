@@ -1,5 +1,4 @@
-import type { MediaEntry } from "@/schemas/service-media";
-import { FileText, Film, Image as ImageIcon, Music, Presentation, StickyNote, type LucideIcon } from "lucide-react";
+import { FileText, Film, Image as ImageIcon, Music, Presentation, type LucideIcon } from "lucide-react";
 
 const BY_EXTENSION: Record<string, LucideIcon> = {
   png: ImageIcon, jpg: ImageIcon, jpeg: ImageIcon, gif: ImageIcon, webp: ImageIcon, svg: ImageIcon, heic: ImageIcon,
@@ -9,12 +8,10 @@ const BY_EXTENSION: Record<string, LucideIcon> = {
 };
 
 /**
- * Ícone do cartão da Mídia: nota = `StickyNote`; arquivo = pelo tipo deduzido da extensão do nome
- * (imagem, slides, vídeo, áudio) e `FileText` para o resto (pdf, doc, sem extensão). É só visual: o tipo
- * não é guardado.
+ * Ícone do arquivo de uma ação da Mídia, pelo tipo deduzido da extensão do nome (imagem, slides, vídeo, áudio);
+ * `FileText` para o resto (pdf, doc, sem extensão). É só visual: o tipo não é guardado.
  */
-export function entryIcon(entry: Pick<MediaEntry, "kind" | "text">): LucideIcon {
-  if (entry.kind === "note") return StickyNote;
-  const ext = entry.text.trim().toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+export function fileIcon(name: string): LucideIcon {
+  const ext = name.trim().toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
   return (ext && BY_EXTENSION[ext]) || FileText;
 }

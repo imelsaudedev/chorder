@@ -1,21 +1,17 @@
-import { FileText, Film, Image as ImageIcon, Music, Presentation, StickyNote } from "lucide-react";
+import { FileText, Film, Image as ImageIcon, Music, Presentation } from "lucide-react";
 import { describe, expect, it } from "vitest";
-import { entryIcon } from "./entryIcon";
+import { fileIcon } from "./entryIcon";
 
-describe("entryIcon", () => {
-  it("nota usa StickyNote, sem olhar o texto", () => {
-    expect(entryIcon({ kind: "note", text: "foto.png" })).toBe(StickyNote);
-  });
-
-  it("arquivo escolhe o ícone pela extensão", () => {
-    expect(entryIcon({ kind: "file", text: "aviso-natal.PNG" })).toBe(ImageIcon);
-    expect(entryIcon({ kind: "file", text: "culto.pptx" })).toBe(Presentation);
-    expect(entryIcon({ kind: "file", text: "abertura.mp4" })).toBe(Film);
-    expect(entryIcon({ kind: "file", text: "playback.mp3" })).toBe(Music);
+describe("fileIcon", () => {
+  it("escolhe o ícone pela extensão", () => {
+    expect(fileIcon("aviso-natal.PNG")).toBe(ImageIcon);
+    expect(fileIcon("culto.pptx")).toBe(Presentation);
+    expect(fileIcon("abertura.mp4")).toBe(Film);
+    expect(fileIcon("playback.mp3")).toBe(Music);
   });
 
   it("outros e sem extensão ficam com FileText", () => {
-    expect(entryIcon({ kind: "file", text: "ordem.pdf" })).toBe(FileText);
-    expect(entryIcon({ kind: "file", text: "slides do aviso" })).toBe(FileText);
+    expect(fileIcon("ordem.pdf")).toBe(FileText);
+    expect(fileIcon("slides do aviso")).toBe(FileText);
   });
 });

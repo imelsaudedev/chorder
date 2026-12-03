@@ -62,11 +62,11 @@ const service = {
   },
 } as unknown as ClientService;
 
-const note = (id: string, text: string, done = false) => ({
+const note = (id: string, text: string, done = false, file = "") => ({
   id,
-  kind: "note",
   functionId: 1,
   text,
+  file,
   colors: [],
   done,
 });
@@ -101,7 +101,7 @@ beforeEach(() => {
   stored = {
     data: {
       entries: {
-        "u2#x1": [note("n1", "slide-retiro.png", true)],
+        "u2#x1": [note("n1", "Projetar o cartaz", true, "slide-retiro.png")],
         // aviso removido do Roteiro: as notas ficam em "Removidos do Roteiro"
         "u2#gone": [note("n2", "Vinheta antiga")],
       },
@@ -155,7 +155,8 @@ describe("avisos na aba Mídia", () => {
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText("Retiro de jovens")).toBeInTheDocument();
-    expect(within(items[0]).getByText("slide-retiro.png")).toBeInTheDocument();
+    expect(within(items[0]).getByText("Projetar o cartaz")).toBeInTheDocument();
+    expect(within(items[0]).getByText("slide-retiro.png")).toBeInTheDocument(); // o arquivo, numa etiqueta
     expect(within(items[0]).getByLabelText("Tudo feito")).toBeInTheDocument();
     // o segundo ainda não tem notas: mostra o número
     expect(within(items[1]).getByText("2")).toBeInTheDocument();

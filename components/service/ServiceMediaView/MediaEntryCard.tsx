@@ -13,7 +13,7 @@ import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import type { MediaEntry } from "@/schemas/service-media";
 import { ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
-import { entryIcon } from "./entryIcon";
+import { fileIcon } from "./entryIcon";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
 type Props = {
@@ -45,7 +45,7 @@ function Dot({ color }: { color: string }) {
 export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, onChangeFunction, onToggleDone, onEdit, onRemove }: Props) {
   const color = fn?.color ?? "#6b7280";
   const name = fn?.name ?? "Sem função";
-  const KindIcon = entryIcon(entry);
+  const FileIcon = fileIcon(entry.file);
   // Ícone na cor da função, legível nos dois temas (o mesmo cálculo do `Tag`)
   const iconStyle = { "--ic": readableTint(color).foreground, "--ic-dark": readableTintDark(color).foreground } as React.CSSProperties;
   return (
@@ -113,20 +113,30 @@ export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, on
             </>
           )}
         </div>
-        {/* Ícone do tipo (nota ou arquivo) na cor da função + texto, em caption do DS (14px, sans 400).
-            Como o rótulo de um checkbox: clicar no texto também marca (quem edita). */}
-        <div className="flex min-w-0 items-start gap-1.5 sm:py-0.5">
-          <KindIcon
-            aria-label={entry.kind === "file" ? "Arquivo" : "Texto"}
-            style={iconStyle}
-            className="mt-0.5 size-4 shrink-0 text-(--ic) dark:text-(--ic-dark)"
-          />
-          <span
-            onClick={canEdit ? onToggleDone : undefined}
-            className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
-          >
-            {entry.text}
-          </span>
+        {/* A ação: o que fazer (caption do DS, 14px) e, se houver, o arquivo a usar numa etiqueta com o ícone do tipo,
+            na cor da função. Como o rótulo de um checkbox, clicar no texto também marca (quem edita). */}
+        <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 sm:py-0.5">
+          {entry.text && (
+            <span
+              onClick={canEdit ? onToggleDone : undefined}
+              className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${entry.done ? "text-muted-foreground line-through" : "text-foreground"}`}
+            >
+              {entry.text}
+            </span>
+          )}
+          {entry.file && (
+            <span
+              className={`inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-background/70 px-1.5 text-xs leading-5 ${entry.done ? "text-muted-foreground" : "text-foreground"}`}
+            >
+              <FileIcon
+                aria-hidden="true"
+                style={iconStyle}
+                className="size-3.5 shrink-0 text-(--ic) dark:text-(--ic-dark)"
+              />
+              <span className="sr-only">Arquivo: </span>
+              <span className="truncate">{entry.file}</span>
+            </span>
+          )}
         </div>
       </div>
       {canEdit && (

@@ -53,7 +53,7 @@ const service = {
 
 const entry = {
   id: "e1",
-  kind: "note",
+  file: "",
   functionId: 1,
   text: "Subir o microfone",
   colors: [],
@@ -222,6 +222,25 @@ describe("ServiceMediaView", () => {
       colors: ["roxo", "azul"],
       functionId: 4,
     });
+  });
+
+  it("uma ação pode ter texto e arquivo; só o arquivo também vale, e vazia não", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: /Nova ação/ }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Salvar" });
+    expect(save).toBeDisabled(); // sem texto nem arquivo
+    fireEvent.change(within(dialog).getByLabelText("Arquivo (opcional)"), { target: { value: "slide-retiro.png" } });
+    expect(save).toBeEnabled(); // só o arquivo vale
+    fireEvent.change(within(dialog).getByLabelText("O que fazer"), { target: { value: "Projetar o cartaz" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const list = (puts[0] as { data: { entries: { u1: { text: string; file: string }[] } } }).data.entries.u1;
+    expect(list[1]).toMatchObject({ text: "Projetar o cartaz", file: "slide-retiro.png" });
+    // o cartão mostra o texto e o arquivo (etiqueta)
+    expect(await screen.findByText("Projetar o cartaz")).toBeInTheDocument();
+    expect(screen.getByText("slide-retiro.png")).toBeInTheDocument();
   });
 
   it("equipe do dia: a Mídia escolhe pessoas, o Louvor só lê", async () => {

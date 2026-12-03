@@ -11,14 +11,21 @@ export const MEDIA_COLORS = [
   "branco",
 ] as const;
 
-export const mediaEntrySchema = z.object({
-  id: z.string().min(1).max(64),
-  kind: z.enum(["note", "file"]),
-  functionId: z.number().int(),
-  text: z.string().max(500),
-  colors: z.array(z.enum(MEDIA_COLORS)).max(MEDIA_COLORS.length),
-  done: z.boolean(),
-});
+/**
+ * Uma ação da Mídia: o que fazer (texto) e, se for o caso, o arquivo a usar (só o nome: o arquivo em si não é
+ * guardado). Precisa de pelo menos um dos dois.
+ */
+export const mediaEntrySchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    functionId: z.number().int(),
+    text: z.string().max(500),
+    // Registros antigos não têm o campo: valem como "sem arquivo".
+    file: z.string().max(200).default(""),
+    colors: z.array(z.enum(MEDIA_COLORS)).max(MEDIA_COLORS.length),
+    done: z.boolean(),
+  })
+  .refine((e) => e.text.trim() !== "" || e.file.trim() !== "", { message: "Informe o que fazer ou o arquivo" });
 
 export const mediaCrewMemberSchema = z.object({
   functionId: z.number().int(),
