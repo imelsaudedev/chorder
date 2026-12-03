@@ -35,6 +35,7 @@ export default function CrewModal({ open, onOpenChange, functions, crew, canEdit
               {canEdit ? (
                 <PeopleField
                   kind="media"
+                  preferred={f.preferred}
                   size="lg"
                   placeholder="Escolher pessoa"
                   value={people.map((m) => ({ userId: m.userId, name: m.name }))}

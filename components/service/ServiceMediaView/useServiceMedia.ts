@@ -11,6 +11,7 @@ export type MediaFunctionItem = {
   color: string;
   usesColors: boolean;
   order: number;
+  preferred: { userId: string | null; name: string; image?: string | null }[];
 };
 
 type MediaPayload = {

@@ -3,8 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import MediaFunctionsClient from "./MediaFunctionsClient";
 
 const initial = [
-  { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0 },
-  { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1 },
+  { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0, preferred: [] },
+  { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1, preferred: [{ userId: null, name: "Ana" }] },
 ];
 
 let calls: { url: string; method: string; body?: unknown }[];
@@ -35,6 +35,7 @@ describe("MediaFunctionsClient", () => {
     render(<MediaFunctionsClient initialFunctions={initial} />);
     expect(screen.getByText("Áudio")).toBeInTheDocument();
     expect(screen.getByText("usa cores")).toBeInTheDocument();
+    expect(screen.getByText("Ana")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Nome da nova função"), { target: { value: "Palco" } });
     fireEvent.click(screen.getByRole("button", { name: /Adicionar/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));

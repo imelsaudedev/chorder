@@ -202,6 +202,8 @@ model MediaFunction {
   name       String  @unique
   color      String  @default("#6b7280")
   usesColors Boolean @default(false)
+  /// Pessoas preferenciais da função (`[{ userId: string | null, name }]`): vêm primeiro ao escolher a equipe do dia.
+  preferred  Json    @default("[]")
   order      Int     @default(0)
 }
 

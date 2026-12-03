@@ -1,5 +1,7 @@
 "use client";
 
+import PeopleField from "@/components/service/PeopleField";
+import type { ServiceLeaderEntry } from "@/lib/service-leaders";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,8 +12,15 @@ import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
-export type MediaFunctionRow = { id: number; name: string; color: string; usesColors: boolean; order: number };
-export type FunctionFormValues = { name: string; color: string; usesColors: boolean };
+export type MediaFunctionRow = {
+  id: number;
+  name: string;
+  color: string;
+  usesColors: boolean;
+  order: number;
+  preferred: { userId: string | null; name: string; image?: string | null }[];
+};
+export type FunctionFormValues = { name: string; color: string; usesColors: boolean; preferred: ServiceLeaderEntry[] };
 
 type Props = {
   fn: MediaFunctionRow;
@@ -27,6 +36,7 @@ export default function FunctionDialog({ fn, open, onOpenChange, onSave }: Props
     name: fn.name,
     color: fn.color,
     usesColors: fn.usesColors,
+    preferred: fn.preferred.map((p) => ({ userId: p.userId, name: p.name })),
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +103,19 @@ export default function FunctionDialog({ fn, open, onOpenChange, onSave }: Props
               <p className="text-xs text-muted-foreground">Mostra as bolinhas de cor ao anotar (ex.: Luzes).</p>
             </div>
             <Switch id="fn-uses-colors" checked={values.usesColors} onCheckedChange={(checked) => setValues((v) => ({ ...v, usesColors: checked }))} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="fn-preferred">Pessoas preferenciais</Label>
+            <PeopleField
+              id="fn-preferred"
+              kind="media"
+              size="lg"
+              placeholder="Adicionar pessoa"
+              value={values.preferred}
+              onChange={(preferred) => setValues((v) => ({ ...v, preferred }))}
+            />
+            <p className="text-xs text-muted-foreground">Aparecem primeiro ao escolher a equipe do dia; qualquer outra pessoa continua disponível.</p>
           </div>
 
           {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}

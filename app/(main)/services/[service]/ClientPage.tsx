@@ -151,13 +151,13 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
           {service && view === "cifras" && <ServiceActionsBar />}
           {service && view === "midia" && (
             <div className="flex items-center gap-1.5">
-              <Button type="button" variant="soft" size="sm" aria-label="Equipe do dia" className="max-sm:size-8 max-sm:px-0" onClick={() => setCrewOpen(true)}>
+              <Button type="button" variant="soft" aria-label="Equipe do dia" className="max-sm:size-9 max-sm:px-0" onClick={() => setCrewOpen(true)}>
                 <Users aria-hidden="true" />
                 <span className="max-sm:sr-only">Equipe</span>
               </Button>
               {viewer.canEditServiceMedia && (
-                <Button asChild variant="outline" size="icon" className="size-8">
-                  <Link href="/midia/configuracoes" aria-label="Configurações da mídia">
+                <Button asChild variant="soft" size="icon">
+                  <Link href={`/midia/configuracoes?from=${encodeURIComponent(`/services/${serviceSlug}`)}`} aria-label="Configurações da mídia">
                     <Settings aria-hidden="true" />
                   </Link>
                 </Button>
@@ -178,7 +178,8 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
 
         {showMediaTab && (
           <TabsContent value="midia" className="mt-0">
-            <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
+            {/* pt-0: os filtros ficam a 16px das abas (o `pb-4` delas), como a barra de filtros das listas */}
+            <Main className="pt-0 pb-4 sm:pb-5 lg:pb-8">
               <ServiceMediaView service={service} crewOpen={crewOpen} onCrewOpenChange={setCrewOpen} />
             </Main>
           </TabsContent>

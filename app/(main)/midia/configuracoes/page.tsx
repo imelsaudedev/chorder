@@ -7,22 +7,28 @@ import PageTitleBlock from "@/components/common/PageTitleBlock";
 import MediaFunctionsClient from "@/components/media/MediaFunctionsClient";
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import { canEditServiceMedia, canUseHolyrics } from "@/lib/permissions";
+import { withPreferredPeople } from "@/lib/media-functions";
 import prisma from "@/prisma/client";
 import { ChevronRight, MonitorPlay } from "lucide-react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
 // Fora de `admin/` (só de Admin): é da equipe de Mídia, que gerencia aqui o que é dela.
-export default async function MediaSettingsPage() {
+// `?from=/services/<slug>`: volta para a liturgia de onde a pessoa veio (só caminhos de liturgia).
+const FROM_SERVICE = /^\/services\/[A-Za-z0-9_-]+$/;
+
+export default async function MediaSettingsPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const { from } = await searchParams;
+  const back = from && FROM_SERVICE.test(from) ? { href: from, text: "Liturgia" } : { href: "/services", text: "Liturgias" };
   const live = await getLiveUserAuth();
   if (!live.authenticated) redirect("/login?callbackUrl=%2Fmidia%2Fconfiguracoes");
   if (!canEditServiceMedia(live.roles)) return <AccessDeniedView />;
 
-  const functions = await prisma.mediaFunction.findMany({ orderBy: { order: "asc" } });
+  const functions = await withPreferredPeople(await prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }));
 
   return (
     <>
-      <PageTitleBlock title="Configurações da mídia" backLink={<BackLink href="/services" text="Liturgias" />} />
+      <PageTitleBlock title="Configurações da mídia" backLink={<BackLink href={back.href} text={back.text} />} />
       <Main>
         <div className="flex max-w-2xl flex-col gap-10">
           <section aria-labelledby="media-functions-title" className="flex flex-col gap-3">

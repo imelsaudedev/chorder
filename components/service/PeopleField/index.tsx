@@ -18,6 +18,8 @@ type PeopleFieldProps = {
   className?: string;
   /** Quem o campo escolhe: define quem aparece primeiro ("Conduziram recentemente" × "Pregaram recentemente"). */
   kind?: "leader" | "preacher" | "media";
+  /** Pessoas preferenciais deste campo: vêm primeiro na lista ("Preferenciais"), sem excluir as demais. */
+  preferred?: { userId: string | null; name: string; image?: string | null }[];
   /** Altura do campo: `lg` (44px) como os campos da gaveta (`h-11`); `default` (36px) como o `Input` padrão. */
   size?: "default" | "lg";
   /** Campo necessário e ainda vazio: borda de aviso, como os campos de texto dos itens do roteiro. */
@@ -76,6 +78,7 @@ export default function PeopleField({
   placeholder,
   className,
   kind = "leader",
+  preferred,
   size = "default",
   warn = false,
   id,
@@ -103,18 +106,27 @@ export default function PeopleField({
   const full = max !== undefined && !single && value.length >= max;
   const hasSingleValue = single && value.length > 0;
   const chosenIds = new Set(value.map((v) => v.userId).filter(Boolean));
-  const suggestions = people.filter((p) => !chosenIds.has(p.id));
+  const typed = text.trim();
+  // Preferenciais: primeiro e sempre que ainda não foram escolhidas; a busca também as filtra pelo nome.
+  const preferredRows = (preferred ?? [])
+    .filter((p) => !(p.userId && chosenIds.has(p.userId)) && !value.some((v) => sameName(v.name, p.name)))
+    .filter((p) => !typed || p.name.toLocaleLowerCase("pt-BR").includes(typed.toLocaleLowerCase("pt-BR")))
+    .map((p) => ({ id: p.userId ?? `nome-${p.name}`, name: p.name, image: p.image ?? null, account: !!p.userId }));
+  const preferredIds = new Set(preferredRows.map((p) => p.id));
+  const suggestions = people.filter((p) => !chosenIds.has(p.id) && !preferredIds.has(p.id));
   const mine = suggestions.filter((p) => p.me);
   const recent = suggestions.filter((p) => p.recent && !p.me);
   const others = suggestions.filter((p) => !p.recent && !p.me);
-  const typed = text.trim();
   const canAddFree =
-    typed !== "" && !suggestions.some((p) => sameName(p.name, typed)) && !value.some((v) => sameName(v.name, typed));
-  const nothing = suggestions.length === 0 && !canAddFree;
+    typed !== "" &&
+    !suggestions.some((p) => sameName(p.name, typed)) &&
+    !preferredRows.some((p) => sameName(p.name, typed)) &&
+    !value.some((v) => sameName(v.name, typed));
+  const nothing = suggestions.length === 0 && preferredRows.length === 0 && !canAddFree;
 
   // Item marcado: controlado, para o primeiro da lista ficar marcado também depois que a busca
   // (que espera a digitação parar) troca as sugestões. Sem isso o Enter não faria nada.
-  const shown = typed ? suggestions : [...mine, ...recent, ...others];
+  const shown = [...preferredRows, ...(typed ? suggestions : [...mine, ...recent, ...others])];
   const firstValue = shown[0] ? `pessoa-${shown[0].id}` : canAddFree ? "adicionar-sem-conta" : "";
   const [active, setActive] = useState("");
   useEffect(() => setActive(firstValue), [firstValue]);
@@ -279,6 +291,13 @@ export default function PeopleField({
               <Command.Empty className="px-2 py-3 text-sm text-muted-foreground">{t("peopleEmpty")}</Command.Empty>
             )}
 
+            {preferredRows.length > 0 && (
+              <Command.Group heading={t("peoplePreferred")} className={groupClass}>
+                {preferredRows.map((p) => (
+                  <PersonRow key={p.id} person={p} query={typed} onPick={add} />
+                ))}
+              </Command.Group>
+            )}
             {mine.length > 0 && !typed && (
               <Command.Group className={groupClass}>
                 {mine.map((p) => (
@@ -333,13 +352,13 @@ function PersonRow({
   query,
   onPick,
 }: {
-  person: { id: string; name: string; image: string | null; me?: boolean };
+  person: { id: string; name: string; image: string | null; me?: boolean; account?: boolean };
   query: string;
   onPick: (entry: ServiceLeaderEntry) => void;
 }) {
   const t = useTranslations("ServiceData");
   return (
-    <Command.Item value={`pessoa-${person.id}`} onSelect={() => onPick({ userId: person.id, name: person.name })} className={itemClass}>
+    <Command.Item value={`pessoa-${person.id}`} onSelect={() => onPick({ userId: person.account === false ? null : person.id, name: person.name })} className={itemClass}>
       <Avatar className="size-8" aria-hidden>
         {person.image && <AvatarImage src={person.image} alt="" />}
         <AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback>

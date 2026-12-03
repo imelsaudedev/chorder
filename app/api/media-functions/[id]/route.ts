@@ -1,6 +1,7 @@
 import { requireServiceMediaEditor } from "@/lib/auth-guard";
-import { isMediaFunctionInUse, parseMediaFunctionFields } from "@/lib/media-functions";
+import { isMediaFunctionInUse, parseMediaFunctionFields, withPreferredPeople } from "@/lib/media-functions";
 import prisma from "@/prisma/client";
+import type { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -20,7 +21,13 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
   if ("error" in fields) return Response.json({ error: fields.error }, { status: 400 });
 
   try {
-    return Response.json(await prisma.mediaFunction.update({ where: { id }, data: fields.data }));
+    const { preferred, ...rest } = fields.data;
+    const updated = await prisma.mediaFunction.update({
+      where: { id },
+      data: { ...rest, ...(preferred ? { preferred: preferred as unknown as Prisma.InputJsonValue } : {}) },
+    });
+    const [withPeople] = await withPreferredPeople([updated]);
+    return Response.json(withPeople);
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === "P2025") return Response.json({ error: "Não encontrada" }, { status: 404 });

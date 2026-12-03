@@ -5,6 +5,7 @@ import {
   saveServiceMedia,
   ServiceMediaConflictError,
 } from "@/lib/service-media";
+import { withPreferredPeople } from "@/lib/media-functions";
 import { retrieveService } from "@/prisma/data";
 import prisma from "@/prisma/client";
 import { serviceMediaPutSchema } from "@/schemas/service-media";
@@ -35,7 +36,7 @@ export async function GET(
   if (!row) return new Response("Service not found", { status: 404 });
   const [media, functions] = await Promise.all([
     getServiceMedia(row.id),
-    prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }),
+    prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }).then(withPreferredPeople),
   ]);
   return Response.json({ ...media, functions });
 }

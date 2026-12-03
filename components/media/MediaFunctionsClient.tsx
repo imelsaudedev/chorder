@@ -90,6 +90,11 @@ export default function MediaFunctionsClient({ initialFunctions }: Props) {
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Tag label={fn.name} color={fn.color} size="sm" />
               {fn.usesColors && <span className="text-xs text-muted-foreground">usa cores</span>}
+              {fn.preferred.length > 0 && (
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  {fn.preferred.map((p) => p.name).join(", ")}
+                </span>
+              )}
             </div>
             <Button type="button" variant="ghost" size="icon" aria-label={`Subir ${fn.name}`} disabled={i === 0} onClick={() => move(fn.id, "up")}>
               <ChevronUp className="size-4" />

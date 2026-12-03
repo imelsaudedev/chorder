@@ -23,8 +23,8 @@ import {
 import ServiceMediaView from "./index";
 
 const functions = [
-  { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0 },
-  { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1 },
+  { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0, preferred: [] },
+  { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1, preferred: [{ userId: null, name: "Ana" }] },
 ];
 
 const service = {

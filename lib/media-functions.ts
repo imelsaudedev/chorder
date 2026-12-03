@@ -3,7 +3,38 @@ import { serviceMediaDataSchema } from "@/schemas/service-media";
 
 import { MEDIA_FUNCTION_PALETTE } from "@/lib/media-palette";
 
-export type MediaFunctionFields = { name: string; color: string; usesColors: boolean };
+export type PreferredPerson = { userId: string | null; name: string; image?: string | null };
+export type MediaFunctionFields = { name: string; color: string; usesColors: boolean; preferred: PreferredPerson[] };
+
+/** Lê `preferred` do banco (JSON) de forma segura. */
+export function readPreferred(value: unknown): PreferredPerson[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((v) => {
+    const o = v as { userId?: unknown; name?: unknown };
+    return typeof o?.name === "string" && o.name.trim()
+      ? [{ userId: typeof o.userId === "string" ? o.userId : null, name: o.name }]
+      : [];
+  });
+}
+
+/** Funções com `preferred` já lido e a foto atual de cada conta (a foto não é guardada: vem da conta). */
+export async function withPreferredPeople<T extends { preferred: unknown }>(
+  functions: T[]
+): Promise<(Omit<T, "preferred"> & { preferred: PreferredPerson[] })[]> {
+  const parsed = functions.map((f) => ({ ...f, preferred: readPreferred(f.preferred) }));
+  const ids = [...new Set(parsed.flatMap((f) => f.preferred.flatMap((p) => (p.userId ? [p.userId] : []))))];
+  const users = ids.length
+    ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, image: true } })
+    : [];
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return parsed.map((f) => ({
+    ...f,
+    preferred: f.preferred.map((p) => {
+      const u = p.userId ? byId.get(p.userId) : undefined;
+      return { userId: p.userId, name: u?.name ?? p.name, image: u?.image ?? null };
+    }),
+  }));
+}
 
 /** Valida o corpo do POST (completo) ou do PATCH (parcial) das funções. */
 export function parseMediaFunctionFields(
@@ -30,6 +61,21 @@ export function parseMediaFunctionFields(
       return { error: "usesColors deve ser booleano" };
     }
     data.usesColors = (b.usesColors as boolean | undefined) ?? false;
+  }
+  if (b.preferred !== undefined) {
+    if (!Array.isArray(b.preferred) || b.preferred.length > 20) return { error: "Pessoas preferenciais inválidas (até 20)" };
+    const list: PreferredPerson[] = [];
+    for (const item of b.preferred) {
+      const o = item as { userId?: unknown; name?: unknown };
+      const name = typeof o?.name === "string" ? o.name.trim() : "";
+      if (!name || name.length > 120 || (o.userId != null && typeof o.userId !== "string")) {
+        return { error: "Pessoa preferencial inválida" };
+      }
+      list.push({ userId: (o.userId as string | null | undefined) ?? null, name });
+    }
+    data.preferred = list;
+  } else if (!partial) {
+    data.preferred = [];
   }
   return { data };
 }

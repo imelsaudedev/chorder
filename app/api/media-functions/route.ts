@@ -1,12 +1,13 @@
 import { requireServiceMediaEditor } from "@/lib/auth-guard";
-import { parseMediaFunctionFields, type MediaFunctionFields } from "@/lib/media-functions";
+import { parseMediaFunctionFields, withPreferredPeople, type MediaFunctionFields } from "@/lib/media-functions";
 import prisma from "@/prisma/client";
+import type { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 
 export async function GET() {
   const guard = await requireServiceMediaEditor();
   if (!guard.ok) return guard.response;
-  return Response.json(await prisma.mediaFunction.findMany({ orderBy: { order: "asc" } }));
+  return Response.json(await withPreferredPeople(await prisma.mediaFunction.findMany({ orderBy: { order: "asc" } })));
 }
 
 export async function POST(request: NextRequest) {
@@ -26,7 +27,8 @@ export async function POST(request: NextRequest) {
     select: { order: true },
   });
   const created = await prisma.mediaFunction.create({
-    data: { ...data, order: (last?.order ?? -1) + 1 },
+    data: { ...data, preferred: data.preferred as unknown as Prisma.InputJsonValue, order: (last?.order ?? -1) + 1 },
   });
-  return Response.json(created, { status: 201 });
+  const [withPeople] = await withPreferredPeople([created]);
+  return Response.json(withPeople, { status: 201 });
 }
