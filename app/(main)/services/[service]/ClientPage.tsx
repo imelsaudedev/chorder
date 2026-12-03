@@ -178,8 +178,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
 
         {showMediaTab && (
           <TabsContent value="midia" className="mt-0">
-            {/* pt-0: os filtros ficam a 16px das abas (o `pb-4` delas), como a barra de filtros das listas */}
-            <Main className="pt-0 pb-4 sm:pb-5 lg:pb-8">
+            <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
               <ServiceMediaView service={service} crewOpen={crewOpen} onCrewOpenChange={setCrewOpen} />
             </Main>
           </TabsContent>

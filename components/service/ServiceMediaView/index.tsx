@@ -62,7 +62,9 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   return (
     <div className="flex flex-col gap-4">
       {/* Filtro por função: várias podem estar marcadas; uma linha só, rola de lado no celular */}
-      <div role="group" aria-label="Filtrar por função" className="-mx-page flex gap-1.5 overflow-x-auto px-page no-scrollbar">
+      {/* pt-2: o primeiro elemento fica a 32px das abas, como o título da primeira seção do Roteiro
+          (pb-4 das abas + pt-2 do Main + 8px do cabeçalho de 32px com o texto centralizado) */}
+      <div role="group" aria-label="Filtrar por função" className="-mx-page flex gap-1.5 overflow-x-auto px-page pt-2 no-scrollbar">
         {functions.map((f) => (
           <TogglePill
             key={f.id}
