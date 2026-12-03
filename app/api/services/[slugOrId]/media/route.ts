@@ -16,6 +16,10 @@ async function loadService(slugOrId: string) {
   if (!live.authenticated) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) } as const;
   }
+  // A camada de Mídia é só da Mídia e do Admin, para ler e para gravar: o Louvor recebe 403.
+  if (!canEditServiceMedia(live.roles)) {
+    return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) } as const;
+  }
   // `retrieveService` já aplica a visibilidade da liturgia (igreja, pessoal, compartilhada).
   const service = await retrieveService(slugOrId, { userId: live.userId, roles: live.roles });
   if (!service) return { error: new Response("Service not found", { status: 404 }) } as const;

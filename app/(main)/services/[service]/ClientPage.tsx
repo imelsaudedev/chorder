@@ -36,10 +36,10 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const [publishing, setPublishing] = useState(false);
   // Começa em Liturgia (igual no servidor) e aplica a última visão do aparelho após montar.
   const [view, setView] = useState<ServiceViewTab>("liturgia");
-  // A aba Mídia é da equipe e só existe em liturgia da igreja.
+  // A aba Mídia é só da Mídia e do Admin (o Louvor não a vê nem lê a camada) e só existe em liturgia da igreja.
   const viewer = useViewer();
   const [crewOpen, setCrewOpen] = useState(false);
-  const showMediaTab = viewer.canViewChurchServices && service?.scope !== "PERSONAL";
+  const showMediaTab = viewer.canEditServiceMedia && service?.scope !== "PERSONAL";
   // A equipe do dia aparece no botão (fotos): é o mesmo dado da aba Mídia (o SWR divide a consulta).
   const media = useServiceMedia(service?.slug ?? null, showMediaTab && view === "midia");
   const crewPeople = [...new Map(media.data?.crew.map((m) => [m.userId ?? `nome:${m.name}`, m]) ?? []).values()].map((m) => ({
