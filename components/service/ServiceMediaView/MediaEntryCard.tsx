@@ -118,21 +118,39 @@ export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, on
         </span>
       </div>
       {canEdit && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 text-muted-foreground" aria-label="Mais ações">
-              <MoreVertical />
+        <>
+          {/* A partir de `sm`: Editar e Remover direto na tira; no celular, num menu ⋮ (menos botões no espaço apertado) */}
+          <div className="-my-1 flex shrink-0 items-start max-sm:hidden">
+            <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onEdit} aria-label="Editar">
+              <Pencil />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
-              <Pencil className="size-4" aria-hidden="true" /> Editar
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onRemove} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
-              <Trash2 className="size-4" aria-hidden="true" /> Remover
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground hover:text-destructive"
+              onClick={onRemove}
+              aria-label="Remover"
+            >
+              <Trash2 />
+            </Button>
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 text-muted-foreground sm:hidden" aria-label="Mais ações">
+                <MoreVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
+                <Pencil className="size-4" aria-hidden="true" /> Editar
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onRemove} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
+                <Trash2 className="size-4" aria-hidden="true" /> Remover
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
       )}
     </div>
   );
