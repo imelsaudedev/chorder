@@ -214,17 +214,18 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                           const all = data.entries[key] ?? [];
                           const allDone = all.length > 0 && all.every((e) => e.done);
                           const cards = renderCards(key);
-                          // Abaixo do aviso (e dos cartões dele), igual ao botão do item: `outline` pequeno
+                          // Abaixo do aviso (e dos cartões dele), igual ao botão do item: só o "+", `outline` de ícone
                           const add = canEdit && (
                             <Button
                               type="button"
                               variant="outline"
-                              size="sm"
-                              className="self-start"
+                              size="icon"
+                              className="size-8 self-start"
                               aria-label={`Nota ou arquivo no aviso ${n + 1}`}
+                              title="Nota ou arquivo"
                               onClick={() => setForm({ clientId: key })}
                             >
-                              <Plus aria-hidden="true" /> Nota ou arquivo
+                              <Plus aria-hidden="true" />
                             </Button>
                           );
                           return (
@@ -251,12 +252,13 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        className="self-start"
+                        size="icon"
+                        className="size-8 self-start"
                         aria-label={`Nota ou arquivo em ${summary.title ?? summary.placeholder}`}
+                        title="Nota ou arquivo"
                         onClick={() => setForm({ clientId: unit.clientId })}
                       >
-                        <Plus aria-hidden="true" /> Nota ou arquivo
+                        <Plus aria-hidden="true" />
                       </Button>
                     )}
                   </div>
