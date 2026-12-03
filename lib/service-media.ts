@@ -17,29 +17,11 @@ export type ServiceMediaRecord = {
   updatedAt: string | null;
 };
 
-/** Tira as entradas de itens que não existem mais no roteiro (clientIds do plano). */
-export function pruneOrphanEntries(
-  data: ServiceMediaData,
-  validClientIds: ReadonlySet<string>
-): ServiceMediaData {
+/** Tira as chaves vazias; as notas de itens e avisos removidos do Roteiro **ficam** (aparecem em "Removidos do Roteiro"). */
+export function dropEmptyKeys(data: ServiceMediaData): ServiceMediaData {
   const entries: ServiceMediaData["entries"] = {};
-  for (const [clientId, list] of Object.entries(data.entries)) {
-    if (validClientIds.has(clientId) && list.length > 0) entries[clientId] = list;
-  }
+  for (const [key, list] of Object.entries(data.entries)) if (list.length > 0) entries[key] = list;
   return { entries, crew: data.crew };
-}
-
-/** clientIds dos itens do plano (JSON de `Service.plan`). */
-export function planClientIds(plan: unknown): Set<string> {
-  const ids = new Set<string>();
-  const sections = (plan as { sections?: { units?: { clientId?: unknown }[] }[] } | null)
-    ?.sections;
-  for (const section of sections ?? []) {
-    for (const unit of section.units ?? []) {
-      if (typeof unit.clientId === "string") ids.add(unit.clientId);
-    }
-  }
-  return ids;
 }
 
 export async function getServiceMedia(serviceId: number): Promise<ServiceMediaRecord> {
@@ -58,10 +40,9 @@ export async function getServiceMedia(serviceId: number): Promise<ServiceMediaRe
  */
 export async function saveServiceMedia(
   serviceId: number,
-  plan: unknown,
   input: { data: ServiceMediaData; updatedAt: string | null }
 ): Promise<ServiceMediaRecord> {
-  const data = pruneOrphanEntries(input.data, planClientIds(plan));
+  const data = dropEmptyKeys(input.data);
 
   if (input.updatedAt === null) {
     try {

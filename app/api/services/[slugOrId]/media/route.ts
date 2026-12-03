@@ -68,12 +68,12 @@ export async function PUT(
 
   const row = await prisma.service.findUnique({
     where: { slug: loaded.service.slug },
-    select: { id: true, plan: true },
+    select: { id: true },
   });
   if (!row) return new Response("Service not found", { status: 404 });
 
   try {
-    return Response.json(await saveServiceMedia(row.id, row.plan, parsed.data));
+    return Response.json(await saveServiceMedia(row.id, parsed.data));
   } catch (error) {
     if (error instanceof ServiceMediaConflictError) {
       return NextResponse.json({ error: "conflict" }, { status: 409 });

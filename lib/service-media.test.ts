@@ -4,7 +4,8 @@ vi.mock("@/prisma/client", () => ({ default: {} }));
 
 import { canEditServiceMedia } from "./permissions";
 import { parseMediaFunctionFields } from "./media-functions";
-import { planClientIds, pruneOrphanEntries } from "./service-media";
+import { dropEmptyKeys } from "./service-media";
+import { avisoKey, orphanKeys, planEntryKeys } from "./media-keys";
 import { serviceMediaPutSchema, type MediaEntry } from "@/schemas/service-media";
 
 const entry: MediaEntry = { id: "e1", kind: "note", functionId: 1, text: "x", colors: [], done: false };
@@ -17,10 +18,22 @@ describe("camada de mídia", () => {
     expect(canEditServiceMedia([])).toBe(false);
   });
 
-  it("poda entradas de itens que saíram do roteiro", () => {
-    const plan = { sections: [{ units: [{ clientId: "a" }, { clientId: "b" }] }] };
-    const data = { entries: { a: [entry], z: [entry], b: [] }, crew: [] };
-    expect(pruneOrphanEntries(data, planClientIds(plan)).entries).toEqual({ a: [entry] });
+  it("as chaves do plano incluem itens e avisos", () => {
+    const plan = {
+      sections: [
+        { units: [{ clientId: "a", type: "FALA" }, { clientId: "b", type: "AVISOS", metadata: { items: [{ id: "x", text: "t" }] } }] },
+      ],
+    };
+    expect([...planEntryKeys(plan)].sort()).toEqual(["a", "b", avisoKey("b", "x"), "b"].filter((v, i, l) => l.indexOf(v) === i).sort());
+  });
+
+  it("notas de itens ou avisos removidos ficam como órfãs, não são apagadas", () => {
+    const plan = { sections: [{ units: [{ clientId: "a", type: "AVISOS", metadata: { items: [{ id: "x", text: "t" }] } }] }] };
+    const entries = { a: [entry], [avisoKey("a", "x")]: [entry], [avisoKey("a", "gone")]: [entry], z: [entry], vazio: [] };
+    expect(orphanKeys(entries, plan).sort()).toEqual([avisoKey("a", "gone"), "z"].sort());
+    expect(Object.keys(dropEmptyKeys({ entries, crew: [] }).entries).sort()).toEqual(
+      ["a", avisoKey("a", "gone"), avisoKey("a", "x"), "z"].sort()
+    );
   });
 
   it("valida o corpo do PUT", () => {

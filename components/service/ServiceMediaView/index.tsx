@@ -4,18 +4,26 @@ import { useViewer } from "@/components/auth/ViewerProvider";
 import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
 import { formatDuration } from "@/components/service/ServicePlanEditor/UnitRowContent";
 import { UNIT_CONFIG, ServiceUnitTypeValue } from "@/components/service/ServicePlanEditor/unitConfig";
-import { summarizeUnit } from "@/components/service/ServicePlanEditor/unitSummary";
+import { summarizeUnit, type AvisosMeta } from "@/components/service/ServicePlanEditor/unitSummary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TogglePill } from "@/components/ui/toggle-pill";
 import { ClientService } from "@/prisma/models";
 import type { MediaEntry } from "@/schemas/service-media";
-import { Plus } from "lucide-react";
+import { avisoKey, orphanKeys } from "@/lib/media-keys";
+import type { AvisosState } from "@/lib/avisos-merge";
+import { Check, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+import { useSWRConfig } from "swr";
+import AvisosEditDrawer from "./AvisosEditDrawer";
 import CrewModal from "./CrewModal";
 import MediaEntryCard from "./MediaEntryCard";
 import MediaEntryForm from "./MediaEntryForm";
 import { useServiceMedia } from "./useServiceMedia";
+
+const avisoItems = (unit: { metadata?: unknown }) =>
+  ((unit.metadata as AvisosMeta | null)?.items ?? []).filter((i) => i.text.trim());
 
 type FormState = { clientId: string; entry?: MediaEntry } | null;
 
@@ -35,6 +43,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   // Funções marcadas no filtro (várias); vazio = tudo. O filtro esconde só as notas de outras funções: a programação fica.
   const [filter, setFilter] = useState<number[]>([]);
   const [form, setForm] = useState<FormState>(null);
+  const [avisosEdit, setAvisosEdit] = useState<string | null>(null);
+  const { mutate: mutateKey } = useSWRConfig();
 
   if (!service || isLoading || !data) {
     return (
@@ -58,6 +68,68 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     else delete entries[clientId];
     void save({ ...data, entries });
   }
+
+  const crewOf = (functionId: number) =>
+    data.crew
+      .filter((m) => m.functionId === functionId)
+      .map((m) => ({
+        userId: m.userId,
+        name: (m.userId && people[m.userId]?.name) || m.name,
+        image: (m.userId && people[m.userId]?.image) || null,
+      }));
+
+  /** Cartões da Mídia de uma chave (item do roteiro ou aviso), já filtrados pelas funções marcadas. */
+  function renderCards(key: string, { readOnly = false }: { readOnly?: boolean } = {}) {
+    return (data?.entries[key] ?? []).filter(matches).map((entry) => (
+      <MediaEntryCard
+        key={entry.id}
+        entry={entry}
+        fn={fnById.get(entry.functionId)}
+        functions={functions}
+        crew={crewOf(entry.functionId)}
+        onChangeFunction={(functionId) =>
+          updateList(key, (l) =>
+            l.map((e) =>
+              e.id === entry.id ? { ...e, functionId, colors: fnById.get(functionId)?.usesColors ? e.colors : [] } : e
+            )
+          )
+        }
+        canEdit={canEdit && !readOnly}
+        onToggleDone={() => updateList(key, (l) => l.map((e) => (e.id === entry.id ? { ...e, done: !e.done } : e)))}
+        onEdit={() => setForm({ clientId: key, entry })}
+        onRemove={() => updateList(key, (l) => l.filter((e) => e.id !== entry.id))}
+      />
+    ));
+  }
+
+  /** Grava os avisos de um item no culto (o servidor mescla por id) e atualiza a tela. */
+  async function saveAvisos(unitClientId: string, base: AvisosState, next: AvisosState): Promise<boolean> {
+    const res = await fetch(`/api/services/${service!.slug}/avisos`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unitClientId, base, next }),
+    });
+    if (!res.ok) {
+      toast.error(
+        res.status === 409
+          ? "O roteiro mudou ao mesmo tempo. Atualizei; tente salvar de novo."
+          : "Não foi possível salvar os avisos."
+      );
+      await mutateKey(`/api/services/${service!.slug}`);
+      return false;
+    }
+    const { conflicts } = (await res.json()) as { conflicts: string[] };
+    await mutateKey(`/api/services/${service!.slug}`);
+    if (conflicts.length > 0) {
+      toast.info("Alguns avisos também foram alterados por outra pessoa; valeu a versão mais recente.");
+    }
+    return true;
+  }
+
+  const orphans = orphanKeys(data.entries, service.plan);
+  const avisosUnit = avisosEdit
+    ? (service.plan?.sections ?? []).flatMap((sec) => sec.units ?? []).find((u) => u.clientId === avisosEdit)
+    : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -90,7 +162,6 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               const Icon = config?.icon;
               const summary = summarizeUnit(unit, config?.label ?? unit.type);
               const startTime = timings[si]?.units[ui]?.startTime;
-              const entries = (data.entries[unit.clientId] ?? []).filter(matches);
               const isFirst = ui === 0;
               const isLast = ui === units.length - 1;
               // Mesma linha do tempo do Roteiro (`UnitRowContent`): horário | ícone com o fio | texto.
@@ -115,43 +186,66 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                   <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
                     {/* Quem faz, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
                     <div className="flex min-w-0 flex-col">
-                      <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
-                        {summary.title ?? summary.placeholder}
-                      </span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
+                          {summary.title ?? summary.placeholder}
+                        </span>
+                        {unit.type === "AVISOS" && canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 shrink-0 gap-1 px-2 text-muted-foreground"
+                            aria-label="Editar avisos"
+                            onClick={() => setAvisosEdit(unit.clientId)}
+                          >
+                            <Pencil aria-hidden="true" /> Editar
+                          </Button>
+                        )}
+                      </div>
                       {summary.subtitle && (
                         <span className="break-words text-sm leading-5 text-muted-foreground">{summary.subtitle}</span>
                       )}
                     </div>
-                    {entries.map((entry) => (
-                      <MediaEntryCard
-                        key={entry.id}
-                        entry={entry}
-                        fn={fnById.get(entry.functionId)}
-                        functions={functions}
-                        crew={data.crew
-                          .filter((m) => m.functionId === entry.functionId)
-                          .map((m) => ({
-                            userId: m.userId,
-                            name: (m.userId && people[m.userId]?.name) || m.name,
-                            image: (m.userId && people[m.userId]?.image) || null,
-                          }))}
-                        onChangeFunction={(functionId) =>
-                          updateList(unit.clientId, (l) =>
-                            l.map((e) =>
-                              e.id === entry.id
-                                ? { ...e, functionId, colors: fnById.get(functionId)?.usesColors ? e.colors : [] }
-                                : e
-                            )
-                          )
-                        }
-                        canEdit={canEdit}
-                        onToggleDone={() =>
-                          updateList(unit.clientId, (l) => l.map((e) => (e.id === entry.id ? { ...e, done: !e.done } : e)))
-                        }
-                        onEdit={() => setForm({ clientId: unit.clientId, entry })}
-                        onRemove={() => updateList(unit.clientId, (l) => l.filter((e) => e.id !== entry.id))}
-                      />
-                    ))}
+                    {unit.type === "AVISOS" && avisoItems(unit).length > 0 && (
+                      <ol aria-label="Avisos" className="flex flex-col gap-3 border-l-2 border-border pl-3">
+                        {avisoItems(unit).map((aviso, n) => {
+                          const key = avisoKey(unit.clientId, aviso.id);
+                          const all = data.entries[key] ?? [];
+                          const allDone = all.length > 0 && all.every((e) => e.done);
+                          const cards = renderCards(key);
+                          const add = canEdit && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-muted-foreground"
+                              onClick={() => setForm({ clientId: key })}
+                            >
+                              <Plus aria-hidden="true" /> Adicionar
+                            </Button>
+                          );
+                          return (
+                            <li key={aviso.id} className="flex flex-col gap-2">
+                              <div className="flex items-start gap-2">
+                                <span className="grid h-5 w-5 shrink-0 place-items-center text-sm leading-5 tabular-nums text-muted-foreground">
+                                  {allDone ? <Check className="size-4 text-success-text" aria-label="Tudo feito" /> : n + 1}
+                                </span>
+                                <span className="min-w-0 flex-1 break-words text-sm leading-5 text-foreground">{aviso.text}</span>
+                                {cards.length === 0 && add}
+                              </div>
+                              {cards.length > 0 && (
+                                <div className="flex flex-col gap-2 pl-7">
+                                  {cards}
+                                  <div className="self-start">{add}</div>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                    {renderCards(unit.clientId)}
                     {canEdit && (
                       <Button
                         type="button"
@@ -170,6 +264,49 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           </section>
         );
       })}
+
+      {orphans.length > 0 && (
+        <section aria-label="Removidos do Roteiro" className="mb-4 flex flex-col gap-3">
+          <h2 className="border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Removidos do Roteiro
+          </h2>
+          <p className="text-sm leading-5 text-muted-foreground">
+            Estes itens ou avisos saíram do Roteiro, mas as notas não foram apagadas. Se voltarem, as notas voltam junto.
+          </p>
+          {orphans.map((key) => (
+            <div key={key} className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  {key.includes("#") ? "Aviso removido" : "Item removido"}
+                </span>
+                {canEdit && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-muted-foreground"
+                    onClick={() => updateList(key, () => [])}
+                  >
+                    Descartar
+                  </Button>
+                )}
+              </div>
+              {renderCards(key, { readOnly: true })}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {avisosUnit && (
+        <AvisosEditDrawer
+          key={avisosUnit.clientId}
+          open
+          onOpenChange={(open) => !open && setAvisosEdit(null)}
+          unit={avisosUnit}
+          onSave={(base, next) => saveAvisos(avisosUnit.clientId, base, next)}
+          noteCount={(key) => data.entries[key]?.length ?? 0}
+        />
+      )}
 
       <CrewModal
         open={crewOpen}

@@ -18,6 +18,8 @@ import { ClientServiceUnit } from "@/prisma/models";
 import { GripVertical, Minus, Plus, Trash2 } from "lucide-react";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { usePlanMode } from "./planMode";
+import { avisoKey } from "@/lib/media-keys";
+import { useMediaNoteCount, notesLabel } from "./mediaNotes";
 import { AvisosMeta, FalaMeta, LeituraMeta, OutroMeta, SermaoMeta } from "./unitSummary";
 
 // Formulários de edição por tipo de item (exceto Música, que tem fluxo
@@ -659,7 +661,12 @@ export const AvisosUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
       setItems((prev) => prev.map((item) => (item.id === id ? { ...item, text } : item)));
     }
 
+    // Aviso com notas da Mídia: pede confirmação na própria linha antes de remover.
+    const noteCount = useMediaNoteCount();
+    const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
     function removeItem(id: string) {
+      if (noteCount(avisoKey(unit.clientId, id)) > 0 && confirmRemoveId !== id) return setConfirmRemoveId(id);
+      setConfirmRemoveId(null);
       setItems((prev) => prev.filter((item) => item.id !== id));
     }
 
@@ -716,6 +723,8 @@ export const AvisosUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
                 onRemove={() => removeItem(item.id)}
                 onMove={moveItem}
                 onAnnounce={setAnnouncement}
+                mediaNotes={confirmRemoveId === item.id ? noteCount(avisoKey(unit.clientId, item.id)) : 0}
+                onCancelRemove={() => setConfirmRemoveId(null)}
               />
             ))}
           </div>
@@ -742,6 +751,8 @@ function SortableAvisoRow({
   onRemove,
   onMove,
   onAnnounce,
+  mediaNotes,
+  onCancelRemove,
 }: {
   item: { id: string; text: string };
   index: number;
@@ -751,6 +762,9 @@ function SortableAvisoRow({
   onRemove: () => void;
   onMove: (from: number, to: number) => void;
   onAnnounce: (message: string) => void;
+  /** Quando maior que 0, a linha pede confirmação: o aviso tem notas da Mídia. */
+  mediaNotes: number;
+  onCancelRemove: () => void;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
@@ -775,6 +789,7 @@ function SortableAvisoRow({
   }
 
   return (
+    <>
     <div ref={rowRef} data-sort-item={`aviso-${formId}`} className="relative flex items-center">
       <div
         ref={handleRef}
@@ -808,6 +823,25 @@ function SortableAvisoRow({
         <Trash2 className="w-4 h-4" />
       </button>
     </div>
+    {mediaNotes > 0 && (
+      <div
+        role="alert"
+        className="flex flex-col gap-2 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning-text"
+      >
+        <span>
+          Este aviso tem {notesLabel(mediaNotes)}. Se remover, elas ficam em &ldquo;Removidos do Roteiro&rdquo; na aba Mídia.
+        </span>
+        <span className="flex gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={onCancelRemove}>
+            Cancelar
+          </Button>
+          <Button type="button" size="sm" variant="destructive" onClick={onRemove}>
+            Remover mesmo assim
+          </Button>
+        </span>
+      </div>
+    )}
+    </>
   );
 }
 
