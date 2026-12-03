@@ -113,9 +113,15 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                     <span className={`w-px flex-1 ${isLast ? "" : "bg-muted-foreground/40"}`} />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
-                    <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
-                      {summary.title ?? summary.placeholder}
-                    </span>
+                    {/* Quem faz, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
+                    <div className="flex min-w-0 flex-col">
+                      <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
+                        {summary.title ?? summary.placeholder}
+                      </span>
+                      {summary.subtitle && (
+                        <span className="break-words text-sm leading-5 text-muted-foreground">{summary.subtitle}</span>
+                      )}
+                    </div>
                     {entries.map((entry) => (
                       <MediaEntryCard
                         key={entry.id}

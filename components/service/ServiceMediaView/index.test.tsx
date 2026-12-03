@@ -39,11 +39,11 @@ const service = {
         units: [
           {
             clientId: "u1",
-            type: "OUTRO",
+            type: "FALA",
             label: "Abertura",
             durationMin: 5,
             order: 0,
-            metadata: null,
+            metadata: { speaker: "Pr. João", description: "Recepção e avisos iniciais" },
           },
         ],
       },
@@ -133,6 +133,9 @@ describe("ServiceMediaView", () => {
     expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
     // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
     expect(screen.getByText("5 min")).toBeInTheDocument();
+    // quem faz (do Roteiro) aparece abaixo do título; a descrição não
+    expect(screen.getByText("Pr. João")).toBeInTheDocument();
+    expect(screen.queryByText("Recepção e avisos iniciais")).toBeNull();
     expect(screen.getByText("Equipe: Caio")).toBeInTheDocument();
   });
 
