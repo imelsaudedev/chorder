@@ -47,7 +47,7 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className="flex items-center gap-1 rounded-lg border py-2 pl-1.5 pr-3"
+      className="flex items-center rounded-lg border py-2 pl-1.5 pr-3"
     >
       {canEdit ? (
         <CheckButton
@@ -59,7 +59,8 @@ export default function MediaEntryCard({ entry, fn, functions, canEdit, onChange
       ) : (
         entry.done && <span className="sr-only">Feito</span>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-1.5 sm:flex-row sm:items-center sm:gap-3">
+      {/* caixa → etiqueta: 8px (eram 16px): 6px do alvo do check + 2px */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-0.5 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex shrink-0 items-center gap-1.5">
           {canEdit ? (
             <DropdownMenu>

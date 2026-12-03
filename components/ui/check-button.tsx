@@ -12,7 +12,7 @@ type CheckButtonProps = Omit<React.ComponentProps<"button">, "color"> & {
 }
 
 /**
- * Caixa de marcar "feito" para linhas e cartões. Branca; ao marcar, vira um tom mais escuro do fundo em que
+ * Caixa de marcar "feito" para linhas e cartões. Branca, com a borda do fundo em que está; ao marcar, vira um tom mais escuro do fundo em que
  * está (`color`, ou `muted` sem cor) e mostra um ✓ cinza bem claro. Alvo de toque de 32px com a caixa de 20px dentro.
  */
 function CheckButton({ checked, color, className, style, ...props }: CheckButtonProps) {
@@ -31,17 +31,14 @@ function CheckButton({ checked, color, className, style, ...props }: CheckButton
     >
       <span
         aria-hidden="true"
-        style={
-          checked
-            ? {
-                backgroundColor: color
-                  ? `color-mix(in srgb, ${color} 45%, var(--background))`
-                  : "var(--muted)",
-                borderColor: color ? `color-mix(in srgb, ${color} 60%, var(--background))` : "var(--border)",
-                ...style,
-              }
-            : style
-        }
+        style={{
+          // A borda segue a do cartão (`color` a 30%); marcada, a caixa escurece (45%).
+          ...(color ? { borderColor: `color-mix(in srgb, ${color} 30%, var(--background))` } : undefined),
+          ...(checked
+            ? { backgroundColor: color ? `color-mix(in srgb, ${color} 45%, var(--background))` : "var(--muted)" }
+            : undefined),
+          ...style,
+        }}
         className={cn(
           "grid size-5 place-items-center rounded border transition-colors duration-(--motion-swap)",
           checked ? "text-neutral-300" : "border-border bg-background group-hover/check:bg-surface-subtle"

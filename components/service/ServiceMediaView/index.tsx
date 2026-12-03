@@ -142,8 +142,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                         type="button"
                         variant="outline"
                         size="sm"
-                        // gap de 4px até o cartão (metade dos 8px entre os cartões); cantos e borda como os do cartão
-                        className="-mt-1 self-start rounded-lg border-border"
+                        className="self-start"
                         onClick={() => setForm({ clientId: unit.clientId })}
                       >
                         <Plus aria-hidden="true" /> Adicionar
