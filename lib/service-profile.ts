@@ -1,13 +1,15 @@
 import type { ServiceUnitTypeValue } from "@/components/service/ServicePlanEditor/unitConfig";
 import type { ClientServiceSection, ServiceScope } from "@/prisma/models";
 
+// Ordem do seletor "Adicionar item" (grade de 3 colunas): cada linha junta tipos
+// parecidos. Louvor e voz; Palavra e comunicação; artes e o genérico.
 const ALL_ITEM_TYPES: ServiceUnitTypeValue[] = [
   "SONG",
   "FALA",
-  "LEITURA",
   "ORACAO",
-  "AVISOS",
+  "LEITURA",
   "SERMAO",
+  "AVISOS",
   "VIDEO",
   "ENCENACAO",
   "OUTRO",
@@ -63,7 +65,7 @@ export const SERVICE_PROFILES: Record<ServiceScope, ServiceProfile> = {
     leader: "conduz",
     // Sem Avisos, Sermão, Vídeo e Encenação: são da programação da comunidade, não de um
     // roteiro de grupo pequeno ou playlist.
-    itemTypes: ["SONG", "LEITURA", "ORACAO", "FALA", "OUTRO"],
+    itemTypes: ["SONG", "FALA", "ORACAO", "LEITURA", "OUTRO"],
     defaultSection: { type: "ESPECIAL", label: "Roteiro" },
     chooseSectionType: false,
     toastOnSave: true,

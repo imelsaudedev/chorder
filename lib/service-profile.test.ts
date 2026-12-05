@@ -29,7 +29,7 @@ describe("serviceProfile", () => {
       chooseSectionType: false,
       toastOnSave: true,
     });
-    expect(p.itemTypes).toEqual(["SONG", "LEITURA", "ORACAO", "FALA", "OUTRO"]);
+    expect(p.itemTypes).toEqual(["SONG", "FALA", "ORACAO", "LEITURA", "OUTRO"]);
     expect(p.itemTypes).not.toContain("AVISOS");
     expect(p.itemTypes).not.toContain("SERMAO");
     // Vídeo e Encenação são só da liturgia da igreja
