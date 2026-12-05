@@ -3,11 +3,11 @@ import {
   BookOpen,
   CircleEllipsis,
   Drama,
-  Film,
   Heart,
   MessageSquare,
   Mic2,
   Music,
+  RectangleHorizontalPlay,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,7 +62,7 @@ export const UNIT_CONFIG: Record<ServiceUnitTypeValue, UnitConfig> = {
   // Só na liturgia da igreja (`lib/service-profile.ts`).
   VIDEO: {
     label: "Vídeo",
-    icon: Film,
+    icon: RectangleHorizontalPlay,
     color: "text-unit-video",
   },
   ENCENACAO: {

@@ -142,7 +142,7 @@ Código compartilhado em `components/song/SongsFilterBar` (`useStickyBar`, `stic
 
 ### Itens da liturgia (editor e leitura)
 Tipos e cores em `components/service/ServicePlanEditor/unitConfig.ts`: Música (emerald-600), Fala (blue-500), Leitura (amber-600),
-Oração (pink-500), Avisos (orange-500), Sermão (violet-600), **Vídeo (cyan-600, ícone `Film`)**, **Encenação (fuchsia-600, ícone `Drama`)**, **Outro (slate-500, ícone `CircleEllipsis`)**; no escuro, a versão 400 de cada um (`--unit-*` em `app/globals.css`). Vídeo e Encenação são **só da liturgia da igreja** (`lib/service-profile.ts`). O **link ou arquivo do vídeo** (`ItemLink`) aparece abaixo do título, com ícone de link (endereço) ou clipe (nome de arquivo): na aba Mídia o endereço abre em outra aba, em `secondary`; no Roteiro é texto em `muted-foreground` (a linha é um botão). Na música: título
+Oração (pink-500), Avisos (orange-500), Sermão (violet-600), **Vídeo (red-600, ícone `RectangleHorizontalPlay`)**, **Encenação (fuchsia-600, ícone `Drama`)**, **Outro (slate-500, ícone `CircleEllipsis`)**; no escuro, a versão 400 de cada um (`--unit-*` em `app/globals.css`). Vídeo e Encenação são **só da liturgia da igreja** (`lib/service-profile.ts`). O **link ou arquivo do vídeo** (`ItemLink`) aparece abaixo do título, com ícone de link (endereço) ou clipe (nome de arquivo): na aba Mídia o endereço abre em outra aba, em `secondary`; no Roteiro é texto em `muted-foreground` (a linha é um botão). Na música: título
 próprio e comentário só naquela liturgia (`metadata.title` e `metadata.comment`); o comentário aparece abaixo do tom, como os sub-itens.
 
 **Leitura:** linha do tempo sem cartões (`UnitRowContent`), descrição inteira.
