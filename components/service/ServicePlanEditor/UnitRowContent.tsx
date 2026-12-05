@@ -1,10 +1,10 @@
 "use client";
 
+import { useUnitTypes } from "./UnitTypesProvider";
 import ItemLink from "@/components/service/ItemLink";
 import { ClientServiceUnit } from "@/prisma/models";
 import { CircleAlert, Flag } from "lucide-react";
 import { formatTime } from "./hooks/useServiceTimeline";
-import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
 import { usePlanMode } from "./planMode";
 import UnitTypeLabel, { TYPE_LABEL_PULL } from "./UnitTypeLabel";
 import { summarizeUnit } from "./unitSummary";
@@ -33,7 +33,7 @@ export default function UnitRowContent({
   isLast = false,
   boxed = false,
 }: UnitRowContentProps) {
-  const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
+  const config = useUnitTypes().config(unit.type);
   const Icon = config?.icon;
   const mode = usePlanMode();
   const summary = summarizeUnit(unit, config?.label ?? unit.type, mode);

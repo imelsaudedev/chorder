@@ -2,7 +2,7 @@
 
 import { ClientServiceSection } from "@/prisma/models";
 import { createContext, useContext, useMemo } from "react";
-import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
+import { useUnitTypes } from "./UnitTypesProvider";
 
 /**
  * Nome do tipo ao lado do ícone, na cor dele, na lista do Roteiro e da Mídia. Só a partir
@@ -26,8 +26,6 @@ export const TYPE_LABEL_COLUMN = "hidden shrink-0 text-sm font-semibold leading-
  */
 export const TYPE_LABEL_PULL = { timeline: "lg:-ml-[5px]", boxed: "lg:-ml-0.5" } as const;
 
-const ALL_LABELS = Object.values(UNIT_CONFIG).map((c) => c.label);
-
 /** Nomes dos tipos presentes na lista; sem provedor valem todos. */
 const TypeColumnContext = createContext<string[] | null>(null);
 
@@ -39,17 +37,19 @@ export function TypeColumnProvider({
   sections: ClientServiceSection[];
   children: React.ReactNode;
 }) {
+  const unitTypes = useUnitTypes();
   const key = sections.flatMap((s) => (s.units ?? []).map((u) => u.type)).join(",");
   const labels = useMemo(() => {
     const types = new Set(key ? key.split(",") : []);
-    return [...types].map((t) => UNIT_CONFIG[t as ServiceUnitTypeValue]?.label ?? t);
-  }, [key]);
+    return [...types].map((t) => unitTypes.label(t));
+  }, [key, unitTypes]);
   return <TypeColumnContext.Provider value={labels}>{children}</TypeColumnContext.Provider>;
 }
 
 export default function UnitTypeLabel({ type, className = "" }: { type?: string; className?: string }) {
-  const labels = useContext(TypeColumnContext) ?? ALL_LABELS;
-  const config = type ? UNIT_CONFIG[type as ServiceUnitTypeValue] : undefined;
+  const unitTypes = useUnitTypes();
+  const labels = useContext(TypeColumnContext) ?? unitTypes.allLabels;
+  const config = type ? unitTypes.config(type) : undefined;
   return (
     <span className={`${TYPE_LABEL_COLUMN} ${className}`} aria-hidden={config ? undefined : true}>
       <span className="grid pr-[13px]">

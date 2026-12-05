@@ -1,5 +1,6 @@
 "use client";
 
+import { useUnitTypes } from "./UnitTypesProvider";
 import { ServiceSaveError, useDeleteService } from "@/app/api/api-client";
 import ConfirmDiscardDialog from "@/components/common/ConfirmDiscardDialog";
 import FormFooter from "@/components/common/FormFooter";
@@ -54,6 +55,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
   const viewUrl = service.slug ? `/services/${service.slug}` : "/services";
 
   const editor = usePlanEditor(service);
+  const unitTypes = useUnitTypes();
   const draft = usePlanDraft(service, editor.service, editor.isDirty);
   const { mutate } = useSWRConfig();
   const { deleteService, isMutating: isDeleting } = useDeleteService(service.id ?? 0);
@@ -163,7 +165,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
       }
       const friendly =
         err instanceof ServiceSaveError && err.status === 400
-          ? friendlySaveError(err.message, editor.service)
+          ? friendlySaveError(err.message, editor.service, unitTypes.label)
           : null;
       toast.error("Não foi possível salvar o culto.", {
         description: friendly ?? "Tente novamente em instantes.",

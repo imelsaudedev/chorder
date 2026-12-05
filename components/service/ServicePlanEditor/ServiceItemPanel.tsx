@@ -6,7 +6,8 @@ import { ArrowLeft, X } from "lucide-react";
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import TemplateMediaActions from "@/components/template/TemplateMediaActions";
 import { usePlanMode } from "./planMode";
-import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
+import { ServiceUnitTypeValue } from "./unitConfig";
+import { useUnitTypes } from "./UnitTypesProvider";
 import {
   AvisosUnitForm,
   EncenacaoUnitForm,
@@ -43,7 +44,7 @@ export function PanelShell({
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  const config = UNIT_CONFIG[iconType];
+  const config = useUnitTypes().config(iconType);
   const Icon = config?.icon;
   const isDrawer = variant === "drawer";
 
@@ -112,7 +113,7 @@ const ServiceItemPanel = forwardRef<UnitFormHandle, ServiceItemPanelProps>(funct
   { unit, isNew, variant = "panel", onUpdate, onDiscard, onClose },
   ref
 ) {
-  const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
+  const config = useUnitTypes().config(unit.type);
   const formRef = useRef<UnitFormHandle>(null);
   const mode = usePlanMode();
 
