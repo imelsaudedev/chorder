@@ -3,10 +3,11 @@ import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
 /**
  * Nome do tipo ao lado do ícone, na cor dele, na lista do Roteiro e da Mídia. Só a partir
  * de `lg` (desktop e tablet na horizontal); no celular e no tablet em pé fica só o ícone.
- * A coluna tem largura fixa (cabe "Encenação"), para o título de todos os itens começar
- * na mesma linha vertical. Sem `type` vira só o espaço (ex.: "Término previsto").
+ * A coluna tem largura fixa, para o título de todos os itens começar na mesma linha
+ * vertical: 84px = "Encenação", o nome mais longo (71px em 14px semibold), mais 13px de
+ * vão até o título. Sem `type` vira só o espaço (ex.: "Término previsto").
  */
-export const TYPE_LABEL_COLUMN = "hidden w-24 shrink-0 pr-2 lg:block";
+export const TYPE_LABEL_COLUMN = "hidden w-[5.25rem] shrink-0 lg:block";
 
 /**
  * Aproxima o nome do ícone: metade do vão que a coluna do ícone deixaria. A linha toda
