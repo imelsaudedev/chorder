@@ -141,14 +141,14 @@ Sticky no topo (`sticky top-0 z-30 -mx-page px-page py-2`); no celular some ao d
 Código compartilhado em `components/song/SongsFilterBar` (`useStickyBar`, `stickyBarClasses`).
 
 ### Itens da liturgia (editor e leitura)
-Tipos e ícones em `components/service/ServicePlanEditor/unitConfig.ts`; cores nos tokens `--unit-*` de `app/globals.css` (05/12/2026). **Paleta em OKLCH, por família:** todos com a mesma claridade e saturação, só o tom muda, e tipos parecidos ficam vizinhos no círculo. Claro: claridade 56,5% e saturação 0,19; Avisos, Música, Fala e Leitura, que nessa claridade não alcançam a saturação na tela, sobem para 60–64% (contraste ≥ 3,5:1 sobre branco). Escuro: 76,5% e 0,14 (contraste ≥ 8:1 sobre #111113).
+Tipos e ícones em `components/service/ServicePlanEditor/unitConfig.ts`; cores nos tokens `--unit-*` de `app/globals.css` (05/12/2026). **Paleta em OKLCH, por família:** todos com a mesma claridade e saturação, só o tom muda, e tipos parecidos ficam vizinhos no círculo. Claro: claridade 56,5% e saturação 0,19; Avisos, Música, Fala e Leitura, que nessa claridade não alcançam a saturação na tela, sobem para 60–64% (contraste ≥ 3,5:1 sobre branco). Escuro: 76,5% e 0,14 (contraste ≥ 8:1 sobre #111113). **Exceção de propósito: Fala** fica bem mais escura (46% e 0,079 no claro, 68% e 0,10 no escuro): na claridade comum o verde-azulado se confundia com a Música e a Leitura vizinhas; escura, fica a 12+ de todos.
 
 | Tipo | Ícone | Tom | Família |
 |---|---|---|---|
 | Vídeo | `RectangleHorizontalPlay` | 27 (vermelho) | Artes |
 | Avisos | `Bell` | 75 (âmbar) | Comunicação |
-| Música | `Music` | 145 (verde) | Louvor |
-| Fala | `Mic2` | 195 (verde-azulado) | Voz |
+| Música | `Music` | 130 (verde-amarelado) | Louvor |
+| Fala | `Mic2` | 195 (verde-azulado **escuro**: 46% no claro, 68% no escuro) | Voz |
 | Leitura | `BookOpen` | 235 (azul) | Palavra |
 | Sermão | `BookBookmark` | 272 (anil) | Palavra |
 | Oração | `HandsFolded` | 308 (roxo) | Oração |

@@ -531,8 +531,8 @@
   --block-text-handle-hover: oklch(92.9% 0.013 255.508);
 
   /* Itens da liturgia: ícone no tom de antes. Funções de acorde: dominante secundário (âmbar), relativo (violeta). */
-  --unit-song: oklch(60.5% 0.190 145);
-  --unit-fala: oklch(61.5% 0.105 195);
+  --unit-song: oklch(61.5% 0.166 130);
+  --unit-fala: oklch(46.0% 0.079 195);
   --unit-leitura: oklch(62.0% 0.132 235);
   --unit-oracao: oklch(56.5% 0.190 308);
   --unit-avisos: oklch(63.5% 0.134 75);
@@ -737,8 +737,8 @@
   --block-text-handle-hover: #34343a;
 
   /* Itens da liturgia no tom 400 no escuro. */
-  --unit-song: oklch(76.5% 0.140 145);
-  --unit-fala: oklch(76.5% 0.131 195);
+  --unit-song: oklch(76.5% 0.140 130);
+  --unit-fala: oklch(68.0% 0.100 195);
   --unit-leitura: oklch(76.5% 0.140 235);
   --unit-oracao: oklch(76.5% 0.140 308);
   --unit-avisos: oklch(76.5% 0.140 75);
