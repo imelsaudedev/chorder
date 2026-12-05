@@ -1,14 +1,16 @@
 "use client";
 
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
+import { useKeyboardViewport } from "@/hooks/useKeyboardViewport";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ClientServiceSection, ClientServiceUnit } from "@/prisma/models";
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { DrawerState, findUnitByClientId } from "../hooks/usePlanEditor";
 import ServiceItemPanel from "../ServiceItemPanel";
 import { UnitFormHandle } from "../ServiceItemForms";
 import { usePlanMode } from "../planMode";
 import SongFlow from "../SongFlow";
+import { CompactDrawerProvider, revealFocused } from "../compactDrawer";
 
 type ServiceItemDrawerProps = {
   drawerState: DrawerState;
@@ -27,6 +29,14 @@ type ServiceItemDrawerProps = {
 // (ver ServicePlanEditor). Música abre em tela cheia; os outros tipos, de
 // baixo no celular e pela direita a partir de `sm` (como o ResponsiveModal).
 // A gaveta de baixo é alta e fixa: com o teclado aberto sobra o máximo de tela.
+//
+// Teclado na gaveta de baixo (celular, itens que não são música): o ajuste
+// automático do vaul (`repositionInputs`) fica desligado, porque mede a gaveta
+// no meio da animação e adivinha se o teclado está aberto, e errava a altura.
+// Aqui a gaveta acompanha a área visível acima do teclado
+// (`useKeyboardViewport`), o campo em foco é rolado para a vista
+// (`revealFocused`) e os formulários entram no modo compacto
+// (`CompactDrawerProvider`: sem foco automático e texto longo em tela de foco).
 export default function ServiceItemDrawer({
   drawerState,
   sections,
@@ -49,6 +59,28 @@ export default function ServiceItemDrawer({
   const isSong = isAddSong || isSongFlow;
   const isOpen = isAddSong || !!found;
   const isNew = drawerState.type === "edit-unit" && !!drawerState.isNew;
+  const compact = !isSong && !isWide;
+
+  const keyboard = useKeyboardViewport(isOpen && compact);
+  const escapeRef = useRef<(() => void) | null>(null);
+  const compactValue = useMemo(() => ({ escapeRef }), []);
+
+  // Teclado abriu, fechou ou a área visível mudou: traz o campo em foco para a vista.
+  useEffect(() => {
+    if (!keyboard) return;
+    const frame = requestAnimationFrame(() => revealFocused());
+    return () => cancelAnimationFrame(frame);
+  }, [keyboard]);
+
+  // Com o teclado aberto a gaveta ocupa exatamente a área visível; a borda de
+  // baixo acompanha o topo do teclado (o iPhone pode deslocar a área visível).
+  const keyboardStyle = keyboard
+    ? {
+        height: keyboard.height,
+        maxHeight: keyboard.height,
+        bottom: Math.max(0, keyboard.layoutHeight - keyboard.height - keyboard.offsetTop),
+      }
+    : undefined;
 
   function handleOpenChange(open: boolean) {
     if (open) return;
@@ -65,8 +97,18 @@ export default function ServiceItemDrawer({
       open={isOpen}
       onOpenChange={handleOpenChange}
       direction={isSong || !isWide ? "bottom" : "right"}
+      repositionInputs={!compact}
     >
       <DrawerContent
+        style={compact ? keyboardStyle : undefined}
+        // Trocar de campo com o teclado já aberto: mantém o novo campo à vista.
+        onFocus={compact ? () => requestAnimationFrame(() => revealFocused()) : undefined}
+        // Na tela de foco de um texto longo, o Esc fecha só ela.
+        onEscapeKeyDown={(e) => {
+          if (!escapeRef.current) return;
+          e.preventDefault();
+          escapeRef.current();
+        }}
         className={
           isSong
             ? "data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none"
@@ -97,17 +139,19 @@ export default function ServiceItemDrawer({
           />
         )}
         {found && !isSongFlow && (
-          <ServiceItemPanel
-            ref={formRef}
-            key={found.unit.clientId}
-            variant="drawer"
-            unit={found.unit}
-            isNew={isNew}
-            onUpdate={(changes) => onUpdateUnit(found.sectionIndex, found.unitIndex, changes)}
-            onDiscard={() => onRemoveUnit(found.sectionIndex, found.unitIndex)}
-            // o ✕ e o "concluir" também descartam o item novo que ficou em branco
-            onClose={() => handleOpenChange(false)}
-          />
+          <CompactDrawerProvider value={compact ? compactValue : null}>
+            <ServiceItemPanel
+              ref={formRef}
+              key={found.unit.clientId}
+              variant="drawer"
+              unit={found.unit}
+              isNew={isNew}
+              onUpdate={(changes) => onUpdateUnit(found.sectionIndex, found.unitIndex, changes)}
+              onDiscard={() => onRemoveUnit(found.sectionIndex, found.unitIndex)}
+              // o ✕ e o "concluir" também descartam o item novo que ficou em branco
+              onClose={() => handleOpenChange(false)}
+            />
+          </CompactDrawerProvider>
         )}
       </DrawerContent>
     </Drawer>
