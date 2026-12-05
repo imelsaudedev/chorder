@@ -348,3 +348,16 @@ model VerificationToken {
 
   @@id([identifier, token])
 }
+
+/// Ajustes do Admin nos tipos de item do roteiro (Admin → Tipos de item): nome, tom da cor
+/// e ordem. Só guarda o que mudou: sem linha (ou campo nulo), vale o padrão do código
+/// (`components/service/ServicePlanEditor/unitConfig.ts`). Não cria nem remove tipos.
+model ServiceItemTypeSetting {
+  /// Tipo do item (`SONG`, `FALA`... como em `schemas/service-unit.ts`).
+  type      String   @id
+  label     String?
+  /// Tom da cor, 0–359°. Claro e escuro saem de `lib/item-type-colors.ts`.
+  hue       Int?
+  order     Int?
+  updatedAt DateTime @updatedAt
+}

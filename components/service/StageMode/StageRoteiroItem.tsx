@@ -1,27 +1,33 @@
 "use client";
 
+import { useUnitTypes } from "@/components/service/ServicePlanEditor/UnitTypesProvider";
 import { ServiceUnitTypeValue, UNIT_CONFIG } from "@/components/service/ServicePlanEditor/unitConfig";
 import { summarizeUnit } from "@/components/service/ServicePlanEditor/unitSummary";
 import { ClientServiceUnit } from "@/prisma/models";
 import { useContext } from "react";
 import { RoteiroTimesContext } from "./roteiroTimes";
 
-// Nomes dos tipos vêm do mesmo registro do editor, para tipo novo aparecer aqui sem lista à parte.
-export function roteiroTypeLabel(unit: ClientServiceUnit): string {
-  return UNIT_CONFIG[unit.type as ServiceUnitTypeValue]?.label ?? "Item";
+type TypeLabel = (type: string) => string;
+// Nomes dos tipos vêm do mesmo registro do editor; quem tem o hook passa o nome ajustado
+// no Admin (`useUnitTypes().label`).
+const defaultLabel: TypeLabel = (type) => UNIT_CONFIG[type as ServiceUnitTypeValue]?.label ?? "Item";
+
+export function roteiroTypeLabel(unit: ClientServiceUnit, typeLabel: TypeLabel = defaultLabel): string {
+  return UNIT_CONFIG[unit.type as ServiceUnitTypeValue] ? typeLabel(unit.type) : "Item";
 }
 
 /** Título que aparece na caixa e no cabeçalho do Palco: o rótulo do item, ou o tipo quando não há rótulo. */
-export function roteiroTitle(unit: ClientServiceUnit): string {
-  return summarizeUnit(unit, roteiroTypeLabel(unit)).title ?? roteiroTypeLabel(unit);
+export function roteiroTitle(unit: ClientServiceUnit, typeLabel: TypeLabel = defaultLabel): string {
+  const type = roteiroTypeLabel(unit, typeLabel);
+  return summarizeUnit(unit, type).title ?? type;
 }
 
 // Espaço que não quebra: "3" e "min" ficam juntos.
 const duration = (unit: ClientServiceUnit) => (unit.durationMin ? `${unit.durationMin}\u00a0min` : null);
 
 /** "Ana · 3 min" — responsável (ou versão, pregador...) e duração, o que existir. */
-export function roteiroMeta(unit: ClientServiceUnit): string {
-  const summary = summarizeUnit(unit, roteiroTypeLabel(unit));
+export function roteiroMeta(unit: ClientServiceUnit, typeLabel: TypeLabel = defaultLabel): string {
+  const summary = summarizeUnit(unit, roteiroTypeLabel(unit, typeLabel));
   return [summary.subtitle, duration(unit)].filter(Boolean).join(" · ");
 }
 
@@ -61,7 +67,8 @@ export default function StageRoteiroItem({
   spaceAfter = false,
   reading = false,
 }: StageRoteiroItemProps) {
-  const type = roteiroTypeLabel(unit);
+  const unitTypes = useUnitTypes();
+  const type = roteiroTypeLabel(unit, unitTypes.label);
   const summary = summarizeUnit(unit, type);
   const title = summary.title ?? type;
   const startTime = useContext(RoteiroTimesContext)[unit.clientId];
@@ -72,7 +79,7 @@ export default function StageRoteiroItem({
     unit.type === "AVISOS"
       ? null
       : [summary.musical, summary.subtitle].filter(Boolean).join(" · ") || null;
-  const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
+  const config = unitTypes.config(unit.type);
   const Icon = config?.icon;
 
   const style = fontSize ? { fontSize } : undefined;

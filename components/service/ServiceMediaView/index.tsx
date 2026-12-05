@@ -5,7 +5,7 @@ import ItemLink from "@/components/service/ItemLink";
 import { useViewer } from "@/components/auth/ViewerProvider";
 import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
 import { formatDuration } from "@/components/service/ServicePlanEditor/UnitRowContent";
-import { UNIT_CONFIG, ServiceUnitTypeValue } from "@/components/service/ServicePlanEditor/unitConfig";
+import { useUnitTypes } from "@/components/service/ServicePlanEditor/UnitTypesProvider";
 import { summarizeUnit, type AvisosMeta } from "@/components/service/ServicePlanEditor/unitSummary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +40,7 @@ type Props = {
 
 export default function ServiceMediaView({ service, crewOpen = false, onCrewOpenChange }: Props) {
   const viewer = useViewer();
+  const unitTypes = useUnitTypes();
   const canEdit = viewer.canEditServiceMedia;
   const { data, functions, people, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
   const timings = useServiceTimeline(service ?? ({ plan: null, date: new Date() } as ClientService));
@@ -71,7 +72,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     else delete entries[clientId];
     // Atualiza de onde cada ação veio (para itens e avisos que ainda existem); os que já saíram do Roteiro
     // mantêm o que foi guardado antes.
-    const current = planLabels(service?.plan);
+    const current = planLabels(service?.plan, unitTypes.label);
     const labels = { ...data.labels };
     for (const key of Object.keys(entries)) if (current[key]) labels[key] = current[key];
     void save({ ...data, entries, labels });
@@ -167,9 +168,9 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               {section.label || "Seção"}
             </h2>
             {units.map((unit, ui) => {
-              const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
+              const config = unitTypes.config(unit.type);
               const Icon = config?.icon;
-              const summary = summarizeUnit(unit, config?.label ?? unit.type);
+              const summary = summarizeUnit(unit, unitTypes.label(unit.type));
               const startTime = timings[si]?.units[ui]?.startTime;
               const isFirst = ui === 0;
               const isLast = ui === units.length - 1;
