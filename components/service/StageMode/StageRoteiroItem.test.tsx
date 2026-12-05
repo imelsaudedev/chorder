@@ -45,4 +45,25 @@ describe("StageRoteiroItem", () => {
     expect(screen.getByText("Santo")).toBeDefined();
     expect(screen.getByText("Começar só com voz")).toBeDefined();
   });
+
+  it("música com quem faz: no Palco vêm o tom e quem faz", () => {
+    render(
+      <StageRoteiroItem
+        unit={unit({
+          type: "SONG",
+          semitoneTranspose: 0,
+          metadata: { speaker: "Ana" },
+          arrangement: { key: "G", name: "", song: { title: "Santo" } },
+        })}
+      />
+    );
+    expect(screen.getByText("Tom G · Ana")).toBeDefined();
+  });
+
+  it("Vídeo e Encenação aparecem com o nome do tipo", () => {
+    render(<StageRoteiroItem unit={unit({ type: "VIDEO", label: "Testemunho" })} />);
+    expect(screen.getByText("Vídeo")).toBeDefined();
+    render(<StageRoteiroItem unit={unit({ type: "ENCENACAO", label: "O filho pródigo" })} />);
+    expect(screen.getByText("Encenação")).toBeDefined();
+  });
 });

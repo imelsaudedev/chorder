@@ -6,18 +6,9 @@ import { ClientServiceUnit } from "@/prisma/models";
 import { useContext } from "react";
 import { RoteiroTimesContext } from "./roteiroTimes";
 
-const TYPE_LABELS: Record<string, string> = {
-  SONG: "Música",
-  FALA: "Fala",
-  ORACAO: "Oração",
-  LEITURA: "Leitura",
-  AVISOS: "Avisos",
-  SERMAO: "Sermão",
-  OUTRO: "Outro",
-};
-
+// Nomes dos tipos vêm do mesmo registro do editor, para tipo novo aparecer aqui sem lista à parte.
 export function roteiroTypeLabel(unit: ClientServiceUnit): string {
-  return TYPE_LABELS[unit.type] ?? "Item";
+  return UNIT_CONFIG[unit.type as ServiceUnitTypeValue]?.label ?? "Item";
 }
 
 /** Título que aparece na caixa e no cabeçalho do Palco: o rótulo do item, ou o tipo quando não há rótulo. */
@@ -75,8 +66,12 @@ export default function StageRoteiroItem({
   const title = summary.title ?? type;
   const startTime = useContext(RoteiroTimesContext)[unit.clientId];
   const timing = [startTime, duration(unit)].filter(Boolean).join(" · ");
-  // Nos avisos o complemento é só a contagem, que a própria lista já mostra.
-  const who = unit.type === "AVISOS" ? null : summary.subtitle;
+  // Nos avisos o complemento é só a contagem, que a própria lista já mostra. Na música vem
+  // também o arranjo e o tom: no Palco quem lê é quem toca.
+  const who =
+    unit.type === "AVISOS"
+      ? null
+      : [summary.musical, summary.subtitle].filter(Boolean).join(" · ") || null;
   const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
   const Icon = config?.icon;
 

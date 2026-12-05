@@ -635,6 +635,7 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
     const existingMeta = unit.metadata as LeituraMeta | null;
 
     const [label, setLabel] = useState(unit.label ?? "");
+    const [speaker, setSpeaker] = useState(existingMeta?.speaker ?? "");
     const [version, setVersion] = useState(existingMeta?.version ?? "");
     const [text, setText] = useState(existingMeta?.text ?? "");
     const [duration, setDuration] = useState(
@@ -648,13 +649,14 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
         // No modelo, um item em branco é um estado válido (o esqueleto da
         // liturgia) — só descarta sozinho no culto de verdade.
         if (!isNew || saved || mode === "template") return;
-        const stillBlank = !label.trim() && !version.trim() && !text.trim() && !duration;
+        const stillBlank = !label.trim() && !speaker.trim() && !version.trim() && !text.trim() && !duration;
         if (stillBlank) onDiscard();
       },
     }));
 
     function buildChanges(): Partial<ClientServiceUnit> {
       const metadata = {
+        speaker: speaker.trim() || null,
         version: version.trim() || null,
         text: text.trim() || null,
       };
@@ -677,6 +679,12 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
           onChange={setLabel}
           placeholder="Ex: João 3:16, Salmo 23..."
           autoFocus
+        />
+        <TextField
+          label="Quem faz"
+          value={speaker}
+          onChange={setSpeaker}
+          placeholder="Ex: Ana, Dirigente..."
         />
         <VersionField value={version} onChange={setVersion} required={mode !== "template"} />
         <DurationField value={duration} onChange={setDuration} />

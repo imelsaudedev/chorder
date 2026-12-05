@@ -130,7 +130,7 @@ describe("summarizeUnit — comentário da música", () => {
   it("o comentário aparece como texto de apoio, abaixo do título e do tom", () => {
     const s = summarizeUnit(withSong({ comment: " Começar só com violão " }), "Música");
     expect(s.title).toBe("Grande é o Senhor");
-    expect(s.subtitle).toBe("Tom G");
+    expect(s.musical).toBe("Tom G");
     expect(s.detail).toBe("Começar só com violão");
   });
 
@@ -158,7 +158,7 @@ describe("título da música só nesta liturgia", () => {
     const u = withSong({ title: " Grande é o Senhor (versão curta) " });
     const s = summarizeUnit(u, "Música");
     expect(s.title).toBe("Grande é o Senhor (versão curta)");
-    expect(s.subtitle).toBe("Tom G");
+    expect(s.musical).toBe("Tom G");
     expect(songDisplayTitle(u)).toBe("Grande é o Senhor (versão curta)");
   });
 
@@ -229,5 +229,38 @@ describe("summarizeUnit: vídeo e encenação", () => {
       title: "Encenação",
       pending: false,
     });
+  });
+});
+
+describe("quem faz na lista (música e leitura)", () => {
+  it("música: abaixo do título vem quem faz; arranjo e tom ficam em `musical` (Palco)", () => {
+    const u = unit({
+      type: "SONG",
+      semitoneTranspose: 2,
+      metadata: { speaker: " Ana " } as never,
+      arrangement: { key: "G", name: "Acústico", song: { title: "Grande é o Senhor" } } as never,
+    });
+    const s = summarizeUnit(u, "Música");
+    expect(s.subtitle).toBe("Ana");
+    expect(s.musical).toBe("Acústico · Tom A");
+  });
+
+  it("música sem quem faz não tem sublinha", () => {
+    const u = unit({ type: "SONG", arrangement: { key: "G", name: null, song: { title: "X" } } as never });
+    expect(summarizeUnit(u, "Música").subtitle).toBeNull();
+  });
+
+  it("leitura: quem faz e a versão lado a lado; a versão continua decidindo o pendente", () => {
+    const completa = summarizeUnit(
+      unit({ type: "LEITURA", label: "Salmo 23", metadata: { speaker: "Ana", version: "NVI" } }),
+      "Leitura"
+    );
+    expect(completa).toMatchObject({ subtitle: "Ana · NVI", pending: false });
+
+    const semVersao = summarizeUnit(
+      unit({ type: "LEITURA", label: "Salmo 23", metadata: { speaker: "Ana" } }),
+      "Leitura"
+    );
+    expect(semVersao).toMatchObject({ subtitle: "Ana", pending: true, hint: "Falta definir a versão" });
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import UnitTypeLabel from "@/components/service/ServicePlanEditor/UnitTypeLabel";
 import ItemLink from "@/components/service/ItemLink";
 import { useViewer } from "@/components/auth/ViewerProvider";
 import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
@@ -190,6 +191,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                     </span>
                     <span className={`w-px flex-1 ${isLast ? "" : "bg-muted-foreground/40"}`} />
                   </span>
+                  {/* Nome do tipo, só do `lg` em diante, como no Roteiro */}
+                  <UnitTypeLabel type={unit.type} className="py-2.5" />
                   <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
                     {/* Quem faz e o link do vídeo, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
                     <div className="flex min-w-0 flex-col">

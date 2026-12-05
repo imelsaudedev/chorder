@@ -210,6 +210,7 @@ function SongCard({
   const [duration, setDuration] = useState(durationMin != null ? String(durationMin) : "");
   const [customTitle, setCustomTitle] = useState(existingMeta?.title ?? "");
   const [comment, setComment] = useState(existingMeta?.comment ?? "");
+  const [speaker, setSpeaker] = useState(existingMeta?.speaker ?? "");
 
   // Duração e comentário são aplicados ao plano enquanto se digita; sem botão de salvar.
   useLiveCommit(() => {
@@ -221,6 +222,7 @@ function SongCard({
         ...(existingMeta ?? {}),
         title: customTitle.trim() || null,
         comment: comment.trim() || null,
+        speaker: speaker.trim() || null,
       },
     };
   }, onUpdate);
@@ -254,6 +256,20 @@ function SongCard({
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
             placeholder={title}
+            autoComplete="off"
+            className="h-11"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="song-speaker" className="text-xs font-medium text-muted-foreground">
+            Quem faz
+          </Label>
+          <Input
+            id="song-speaker"
+            type="text"
+            value={speaker}
+            onChange={(e) => setSpeaker(e.target.value)}
+            placeholder="Ex: Ana, Ministério de louvor..."
             autoComplete="off"
             className="h-11"
           />
