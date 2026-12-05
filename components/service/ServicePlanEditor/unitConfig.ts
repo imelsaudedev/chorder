@@ -1,10 +1,10 @@
 import {
   Bell,
+  BookBookmark,
   BookOpen,
   CircleEllipsis,
   Drama,
-  Heart,
-  MessageSquare,
+  HandsFolded,
   Mic2,
   Music,
   RectangleHorizontalPlay,
@@ -46,7 +46,7 @@ export const UNIT_CONFIG: Record<ServiceUnitTypeValue, UnitConfig> = {
   },
   ORACAO: {
     label: "Oração",
-    icon: Heart,
+    icon: HandsFolded,
     color: "text-unit-oracao",
   },
   AVISOS: {
@@ -56,7 +56,7 @@ export const UNIT_CONFIG: Record<ServiceUnitTypeValue, UnitConfig> = {
   },
   SERMAO: {
     label: "Sermão",
-    icon: MessageSquare,
+    icon: BookBookmark,
     color: "text-unit-sermao",
   },
   // Só na liturgia da igreja (`lib/service-profile.ts`).

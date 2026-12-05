@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ServiceListItem } from "@/prisma/models";
-import { MessageSquare, MoreVertical, Music, Pencil } from "lucide-react";
+import { BookBookmark, MoreVertical, Music, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -247,7 +247,8 @@ export default function ServiceRow({ service, badge, timeline }: ServiceRowProps
           <>
             {local.preacher ? (
               <span className="inline-flex min-w-0 items-start gap-1 @[720px]:[grid-area:pre]">
-                <MessageSquare className="mt-1 size-3.5 shrink-0" aria-hidden />
+                {/* o mesmo ícone do item Sermão (unitConfig) */}
+                <BookBookmark className="mt-1 size-3.5 shrink-0" aria-hidden />
                 <span className="min-w-0 @[720px]:truncate">{local.preacher}</span>
               </span>
             ) : (
