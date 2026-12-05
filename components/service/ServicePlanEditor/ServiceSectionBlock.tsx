@@ -1,5 +1,6 @@
 "use client";
 
+import { useUnitTypes } from "./UnitTypesProvider";
 import { ClientServiceSection, ClientServiceUnit } from "@/prisma/models";
 import {
   DropdownMenu,
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useServiceProfile } from "./ServiceProfileContext";
-import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
+import { ServiceUnitTypeValue } from "./unitConfig";
 import { Button } from "@/components/ui/button";
 import { ArrowDown, ArrowUp, GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
@@ -95,6 +96,7 @@ export default function ServiceSectionBlock({
   const [hoveredUnit, setHoveredUnit] = useState<number | null>(null);
 
   const mode = usePlanMode();
+  const unitTypes = useUnitTypes();
   // Cria um item em branco do tipo escolhido (ou abre o fluxo de música) na posição
   // `index` da seção; sem `index`, no fim.
   function addItem(type: ServiceUnitTypeValue, index?: number) {
@@ -202,11 +204,7 @@ export default function ServiceSectionBlock({
           no meio sem precisar adicionar no fim e arrastar */}
       <div className="flex flex-col">
         {units.map((unit, unitIndex) => {
-          const unitSummary = summarizeUnit(
-            unit,
-            UNIT_CONFIG[unit.type as ServiceUnitTypeValue]?.label ?? unit.type,
-            mode
-          );
+          const unitSummary = summarizeUnit(unit, unitTypes.label(unit.type), mode);
           const unitName = unitSummary.title ?? unitSummary.placeholder;
           return (
             <Fragment key={unit.clientId}>
@@ -303,6 +301,7 @@ function SortableUnitRow({
   onAnnounce,
 }: SortableUnitRowProps) {
   const mode = usePlanMode();
+  const unitTypes = useUnitTypes();
   const rowRef = useRef<HTMLDivElement>(null);
   const dragHandleRef = useRef<HTMLDivElement>(null) as React.RefObject<HTMLDivElement>;
   usePointerSort({
@@ -314,8 +313,7 @@ function SortableUnitRow({
 
   // Reordenar pelo teclado: dentro da seção, e passando para a seção vizinha nas pontas.
   function handleKeyboardMove(direction: -1 | 1) {
-    const config = UNIT_CONFIG[unit.type as ServiceUnitTypeValue];
-    const summary = summarizeUnit(unit, config?.label ?? unit.type, mode);
+    const summary = summarizeUnit(unit, unitTypes.label(unit.type), mode);
     const name = summary.title ?? summary.placeholder;
 
     if (direction === -1) {

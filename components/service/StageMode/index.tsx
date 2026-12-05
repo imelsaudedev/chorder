@@ -1,5 +1,6 @@
 "use client";
 
+import { useUnitTypes } from "@/components/service/ServicePlanEditor/UnitTypesProvider";
 import { Mode } from "@/components/config/config";
 import SongConfigProvider from "@/components/config/SongConfig";
 import ArrangementView, { ArrangementViewHandle } from "@/components/song/ArrangementView";
@@ -185,6 +186,7 @@ export default function StageMode({
   onAutoScrollChange,
   onExit,
 }: StageModeProps) {
+  const unitTypes = useUnitTypes();
   const contentRef = useRef<HTMLDivElement>(null);
   const entryRefs = useRef<(HTMLElement | null)[]>([]);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
@@ -575,16 +577,16 @@ export default function StageMode({
   if (activeItems && activeItems.length > 0) {
     indexLabel = null;
     if (activeItems.length === 1) {
-      const type = roteiroTypeLabel(activeItems[0]);
-      const itemTitle = roteiroTitle(activeItems[0]);
+      const type = roteiroTypeLabel(activeItems[0], unitTypes.label);
+      const itemTitle = roteiroTitle(activeItems[0], unitTypes.label);
       title = itemTitle === type ? type : `${type} · ${itemTitle}`;
       headerMap = (
         <span className="truncate text-sm font-semibold text-muted-foreground">
-          {roteiroMeta(activeItems[0]) || " "}
+          {roteiroMeta(activeItems[0], unitTypes.label) || " "}
         </span>
       );
     } else {
-      title = activeItems.map(roteiroTypeLabel).join(" · ");
+      title = activeItems.map((u) => roteiroTypeLabel(u, unitTypes.label)).join(" · ");
       const totalMinutes = activeItems.reduce((sum, unit) => sum + (unit.durationMin ?? 0), 0);
       headerMap = (
         <span className="truncate text-sm font-semibold text-muted-foreground">

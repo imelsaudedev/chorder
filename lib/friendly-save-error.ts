@@ -5,6 +5,7 @@ import { ClientService } from "@/prisma/models";
 
 export type ServiceIssue = { path: (string | number)[]; message: string };
 
+// Padrões; quem tem o hook passa os nomes ajustados no Admin (`useUnitTypes().label`).
 const UNIT_LABELS: Record<string, string> = {
   SONG: "Música",
   FALA: "Fala",
@@ -50,7 +51,7 @@ function field(path: (string | number)[]): string {
   return FIELD_LABELS[String(last)] ?? "um dos campos";
 }
 
-function where(path: (string | number)[], service: ClientService): string {
+function where(path: (string | number)[], service: ClientService, typeLabel: (type: string) => string): string {
   // Lista derivada de músicas do culto: units.N...
   if (path[0] === "units" && typeof path[1] === "number") {
     const title = service.units?.[path[1]]?.arrangement?.song?.title;
@@ -65,7 +66,7 @@ function where(path: (string | number)[], service: ClientService): string {
       const name =
         unit?.label?.trim() ||
         unit?.arrangement?.song?.title ||
-        (unit ? UNIT_LABELS[unit.type] : undefined) ||
+        (unit ? typeLabel(unit.type) : undefined) ||
         `${path[4] + 1}`;
       return `No item "${name}"${sectionName}`;
     }
@@ -74,7 +75,11 @@ function where(path: (string | number)[], service: ClientService): string {
   return "No culto";
 }
 
-export function friendlySaveError(raw: string, service: ClientService): string | null {
+export function friendlySaveError(
+  raw: string,
+  service: ClientService,
+  typeLabel: (type: string) => string = (type) => UNIT_LABELS[type] ?? type
+): string | null {
   let issues: ServiceIssue[];
   try {
     const parsed = JSON.parse(raw);
@@ -88,7 +93,7 @@ export function friendlySaveError(raw: string, service: ClientService): string |
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const issue of issues) {
-    const line = `${where(issue.path, service)}: ${field(issue.path)} ${reason(issue.message)}.`;
+    const line = `${where(issue.path, service, typeLabel)}: ${field(issue.path)} ${reason(issue.message)}.`;
     if (!seen.has(line)) {
       seen.add(line);
       lines.push(line);
