@@ -1,7 +1,17 @@
 import type { ServiceUnitTypeValue } from "@/components/service/ServicePlanEditor/unitConfig";
 import type { ClientServiceSection, ServiceScope } from "@/prisma/models";
 
-const ALL_ITEM_TYPES: ServiceUnitTypeValue[] = ["SONG", "FALA", "LEITURA", "ORACAO", "AVISOS", "SERMAO", "OUTRO"];
+const ALL_ITEM_TYPES: ServiceUnitTypeValue[] = [
+  "SONG",
+  "FALA",
+  "LEITURA",
+  "ORACAO",
+  "AVISOS",
+  "SERMAO",
+  "VIDEO",
+  "ENCENACAO",
+  "OUTRO",
+];
 
 /**
  * Perfil de liturgia: o que muda na experiência conforme o tipo.
@@ -51,7 +61,8 @@ export const SERVICE_PROFILES: Record<ServiceScope, ServiceProfile> = {
     showPreacher: false,
     showTemplates: false,
     leader: "conduz",
-    // Sem Avisos e Sermão: não fazem sentido num roteiro de grupo pequeno ou playlist.
+    // Sem Avisos, Sermão, Vídeo e Encenação: são da programação da comunidade, não de um
+    // roteiro de grupo pequeno ou playlist.
     itemTypes: ["SONG", "LEITURA", "ORACAO", "FALA", "OUTRO"],
     defaultSection: { type: "ESPECIAL", label: "Roteiro" },
     chooseSectionType: false,

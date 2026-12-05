@@ -29,3 +29,24 @@ describe("serviceUnitSchema — arranjo embutido", () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe("serviceUnitSchema — tipos", () => {
+  it("aceita Vídeo e Encenação (guardados só no JSON do plano, sem migration)", () => {
+    for (const type of ["VIDEO", "ENCENACAO"] as const) {
+      const result = serviceUnitSchema.safeParse({
+        clientId: "c2",
+        type,
+        semitoneTranspose: null,
+        arrangementId: null,
+        order: 1,
+        label: "Item",
+        metadata: { link: null, speaker: null, description: null },
+      });
+      expect(result.success).toBe(true);
+    }
+  });
+
+  it("recusa tipo desconhecido", () => {
+    expect(serviceUnitSchema.safeParse({ ...baseUnit, type: "TEATRO" }).success).toBe(false);
+  });
+});

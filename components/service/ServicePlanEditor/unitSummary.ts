@@ -13,6 +13,12 @@ export type SermaoMeta = {
 export type AvisosMeta = { items?: { id: string; text: string }[] };
 export type OutroMeta = { description?: string | null };
 /**
+ * Vídeo e Encenação usam os mesmos nomes do Outro (`label`, `description`) e da Fala
+ * (`speaker`): se um dia for preciso convertê-los em Outro, o que aparece na tela fica.
+ */
+export type VideoMeta = { link?: string | null; description?: string | null };
+export type EncenacaoMeta = { speaker?: string | null; description?: string | null };
+/**
  * Item de música, só para esta liturgia (a música em si não muda):
  *  - `title`: título próprio, no lugar do título cadastrado;
  *  - `comment`: comentário, que aparece abaixo do título como os sub-itens.
@@ -41,6 +47,8 @@ export type UnitSummary = {
   detail: string | null;
   /** Sub-itens de avisos. */
   bullets: string[];
+  /** Link ou arquivo do item (vídeo): aparece no Roteiro e na Mídia. */
+  link: string | null;
   /** Chamada exibida quando não há título. */
   placeholder: string;
   /** O item ainda precisa de algo para ficar completo (só no modo "plan"). */
@@ -56,6 +64,8 @@ const PLACEHOLDER: Record<string, string> = {
   LEITURA: "Adicione uma leitura",
   SERMAO: "Adicione um sermão",
   AVISOS: "Adicione avisos",
+  VIDEO: "Adicione um vídeo",
+  ENCENACAO: "Adicione uma encenação",
   OUTRO: "Adicione um item",
 };
 
@@ -68,7 +78,7 @@ export function summarizeUnit(
   const typedLabel = unit.label?.trim() || null;
   const isTemplate = mode === "template";
 
-  const base = { detail: null, bullets: [] as string[], placeholder, pending: false, hint: null };
+  const base = { detail: null, bullets: [] as string[], link: null, placeholder, pending: false, hint: null };
 
   switch (unit.type) {
     case "SONG": {
@@ -149,6 +159,33 @@ export function summarizeUnit(
         subtitle: hasItems ? `${items.length} ${items.length === 1 ? "item" : "itens"}` : null,
         bullets: items.map((i) => i.text),
         pending: !hasItems && !isTemplate,
+      };
+    }
+    case "VIDEO": {
+      // O título diz que vídeo é; o link (ou nome do arquivo) é opcional e vai para a Mídia.
+      const meta = unit.metadata as VideoMeta | null;
+      const missing = !typedLabel && !isTemplate;
+      return {
+        ...base,
+        title: typedLabel ?? (isTemplate ? typeLabel : null),
+        subtitle: null,
+        detail: meta?.description ?? null,
+        link: meta?.link?.trim() || null,
+        pending: missing,
+      };
+    }
+    case "ENCENACAO": {
+      // Precisa do título e de quem faz (grupo ou responsável, texto livre).
+      const meta = unit.metadata as EncenacaoMeta | null;
+      const speaker = meta?.speaker?.trim() || null;
+      const missingSpeaker = !speaker && !isTemplate;
+      return {
+        ...base,
+        title: typedLabel ?? (isTemplate ? typeLabel : null),
+        subtitle: speaker,
+        detail: meta?.description ?? null,
+        pending: (!typedLabel && !isTemplate) || missingSpeaker,
+        hint: missingSpeaker && typedLabel ? "Falta definir quem faz" : null,
       };
     }
     case "OUTRO": {

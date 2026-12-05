@@ -150,6 +150,10 @@ Substituiu o fullscreen na página do culto (spec original e histórica em `docs
 - Rolagem automática: `requestAnimationFrame` com acúmulo de fração de pixel (`computeScrollStep`); para no divisor da próxima música (aparece "Toque para continuar") e retoma sozinha depois de rolagem manual. **Tocar na cifra** liga e pausa **na hora** (não há gesto de dois toques: a espera por um segundo toque atrasava a pausa; a velocidade muda por − +, teclado ou pedal). Enquanto rola há uma moldura azul, e a velocidade aparece no meio da tela ao mudar (botões, como minimizar bloco, e o toque que fecha as Configurações não contam). Velocidades 0.15x–1x, base em `useAutoScroll.ts`.
 - Blocos podem ser minimizados (chevron no cabeçalho do bloco), também no Palco; estado em `collapsed-units:<arrangementId>` por **posição** do bloco (`hooks/useCollapsedUnits.ts`) — reorganizar a cifra pode deslocar quais aparecem minimizados.
 
+## Tipos de item do roteiro
+
+Os itens que não são música só existem no JSON `Service.plan` (e em `ServiceTemplate.items`); quem valida o tipo é o Zod (`schemas/service-unit.ts`). **Tipo novo não precisa de migration**: o enum `ServiceUnitType` do Prisma é da tabela antiga `ServiceUnit` e não deve ser alterado (não tem nem `OUTRO`). Pontos que listam os tipos: `schemas/service-unit.ts`, `prisma/models.ts`, `unitConfig.ts`, `unitSummary.ts`, `ServiceItemForms.tsx`/`ServiceItemPanel.tsx`, `lib/service-profile.ts`, `lib/friendly-save-error.ts`, as cores `--unit-*` em `app/globals.css`. **Cuidado com rollback de deploy**: o código anterior a um tipo recusa salvar a liturgia que o tenha. Para Vídeo e Encenação há `prisma/seed/rollback-video-encenacao.ts` (converte em Outro sem perder o que aparece; sem `--apply` só simula). Campos de tipo novo usam os nomes já existentes (`label`, `metadata.description`, `metadata.speaker`) para a conversão não perder nada.
+
 ## Checklist ao adicionar campo a um modelo Prisma
 
 1. `prisma/schema.prisma` — adicionar campo

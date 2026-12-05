@@ -179,3 +179,55 @@ describe("título da música só nesta liturgia", () => {
     expect(s.pending).toBe(true);
   });
 });
+
+describe("summarizeUnit: vídeo e encenação", () => {
+  it("vídeo precisa só do título; link e observações acompanham", () => {
+    expect(summarizeUnit(unit({ type: "VIDEO" }), "Vídeo")).toMatchObject({
+      title: null,
+      placeholder: "Adicione um vídeo",
+      pending: true,
+    });
+    const s = summarizeUnit(
+      unit({
+        type: "VIDEO",
+        label: "Testemunho da Ana",
+        metadata: { link: "  https://youtu.be/abc  ", description: "Começa em 0:15" },
+      }),
+      "Vídeo"
+    );
+    expect(s).toMatchObject({
+      title: "Testemunho da Ana",
+      link: "https://youtu.be/abc",
+      detail: "Começa em 0:15",
+      pending: false,
+    });
+  });
+
+  it("encenação precisa de título e de quem faz", () => {
+    const semQuem = summarizeUnit(unit({ type: "ENCENACAO", label: "O filho pródigo" }), "Encenação");
+    expect(semQuem).toMatchObject({ pending: true, hint: "Falta definir quem faz" });
+
+    const semTitulo = summarizeUnit(
+      unit({ type: "ENCENACAO", metadata: { speaker: "Jovens" } }),
+      "Encenação"
+    );
+    expect(semTitulo).toMatchObject({ title: null, subtitle: "Jovens", pending: true });
+
+    const completa = summarizeUnit(
+      unit({ type: "ENCENACAO", label: "O filho pródigo", metadata: { speaker: "Jovens" } }),
+      "Encenação"
+    );
+    expect(completa).toMatchObject({ title: "O filho pródigo", subtitle: "Jovens", pending: false, link: null });
+  });
+
+  it("no modelo nenhum dos dois fica pendente", () => {
+    expect(summarizeUnit(unit({ type: "VIDEO" }), "Vídeo", "template")).toMatchObject({
+      title: "Vídeo",
+      pending: false,
+    });
+    expect(summarizeUnit(unit({ type: "ENCENACAO" }), "Encenação", "template")).toMatchObject({
+      title: "Encenação",
+      pending: false,
+    });
+  });
+});

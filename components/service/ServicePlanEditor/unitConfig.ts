@@ -2,6 +2,8 @@ import {
   Bell,
   BookOpen,
   CircleEllipsis,
+  Drama,
+  Film,
   Heart,
   MessageSquare,
   Mic2,
@@ -16,6 +18,8 @@ export type ServiceUnitTypeValue =
   | "ORACAO"
   | "AVISOS"
   | "SERMAO"
+  | "VIDEO"
+  | "ENCENACAO"
   | "OUTRO";
 
 type UnitConfig = {
@@ -54,6 +58,17 @@ export const UNIT_CONFIG: Record<ServiceUnitTypeValue, UnitConfig> = {
     label: "Sermão",
     icon: MessageSquare,
     color: "text-unit-sermao",
+  },
+  // Só na liturgia da igreja (`lib/service-profile.ts`).
+  VIDEO: {
+    label: "Vídeo",
+    icon: Film,
+    color: "text-unit-video",
+  },
+  ENCENACAO: {
+    label: "Encenação",
+    icon: Drama,
+    color: "text-unit-encenacao",
   },
   // Item genérico (o que não cabe nos outros tipos): ícone neutro, sem cor de destaque.
   OUTRO: {

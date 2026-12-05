@@ -18,6 +18,8 @@ export const serviceUnitTypeSchema = z.enum([
   "ORACAO",
   "AVISOS",
   "SERMAO",
+  "VIDEO",
+  "ENCENACAO",
   "OUTRO",
 ]);
 

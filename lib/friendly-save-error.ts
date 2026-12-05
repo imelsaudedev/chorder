@@ -12,6 +12,8 @@ const UNIT_LABELS: Record<string, string> = {
   ORACAO: "Oração",
   AVISOS: "Avisos",
   SERMAO: "Sermão",
+  VIDEO: "Vídeo",
+  ENCENACAO: "Encenação",
   OUTRO: "Outro",
 };
 

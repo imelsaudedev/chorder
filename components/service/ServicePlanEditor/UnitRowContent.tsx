@@ -1,5 +1,6 @@
 "use client";
 
+import ItemLink from "@/components/service/ItemLink";
 import { ClientServiceUnit } from "@/prisma/models";
 import { CircleAlert, Flag } from "lucide-react";
 import { formatTime } from "./hooks/useServiceTimeline";
@@ -70,6 +71,7 @@ export default function UnitRowContent({
           {summary.subtitle && (
             <span className="break-words text-sm leading-5 text-muted-foreground">{summary.subtitle}</span>
           )}
+          {summary.link && <ItemLink value={summary.link} />}
           {description && (
             // `block` anularia o `line-clamp` (que precisa de `display: -webkit-box`)
             <span className="mt-1.5 line-clamp-2 whitespace-pre-wrap break-words text-sm leading-5 text-foreground">
@@ -139,6 +141,7 @@ export default function UnitRowContent({
             {summary.subtitle ?? summary.hint}
           </span>
         )}
+        {summary.link && <ItemLink value={summary.link} />}
         {description && (
           <span className="mt-1.5 block whitespace-pre-wrap break-words text-sm leading-5 text-foreground">
             {description}
