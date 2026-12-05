@@ -20,6 +20,7 @@ import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef,
 import { usePlanMode } from "./planMode";
 import { avisoKey } from "@/lib/media-keys";
 import { useMediaNoteCount, notesLabel } from "./mediaNotes";
+import { DRAWER_SCROLL_ATTR, FocusTextField, useCompactDrawer } from "./compactDrawer";
 import { AvisosMeta, FalaMeta, LeituraMeta, OutroMeta, SermaoMeta } from "./unitSummary";
 
 // Formulários de edição por tipo de item (exceto Música, que tem fluxo
@@ -109,7 +110,12 @@ function FormShell({
         onSubmit();
       }}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">{children}</div>
+      <div
+        {...{ [DRAWER_SCROLL_ATTR]: "" }}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-4"
+      >
+        {children}
+      </div>
     </form>
   );
 }
@@ -153,6 +159,9 @@ function TextField({
 }) {
   // Só destaca enquanto estiver vazio; preenchido, o campo volta ao normal.
   const missing = required && !value.trim();
+  // Na gaveta do celular nada pega o foco ao abrir: o teclado subiria junto
+  // com a gaveta e cobriria metade do formulário antes da pessoa ver o item.
+  const compact = useCompactDrawer() !== null;
   return (
     <Field label={label} required={missing}>
       {(id) => (
@@ -162,7 +171,7 @@ function TextField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          autoFocus={autoFocus}
+          autoFocus={autoFocus && !compact}
           autoComplete="off"
           enterKeyHint="next"
           className={missing ? "h-11 border-warning" : "h-11"}
@@ -185,6 +194,10 @@ function AreaField({
   placeholder?: string;
   rows: number;
 }) {
+  const compact = useCompactDrawer() !== null;
+  if (compact) {
+    return <FocusTextField label={label} value={value} onChange={onChange} placeholder={placeholder} />;
+  }
   return (
     <Field label={label}>
       {(id) => (
@@ -768,6 +781,7 @@ function SortableAvisoRow({
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
+  const compact = useCompactDrawer() !== null;
   usePointerSort({
     kind: `aviso-${formId}`,
     itemRef: rowRef,
@@ -810,7 +824,7 @@ function SortableAvisoRow({
         onChange={(e) => onChange(e.target.value)}
         placeholder={`Aviso ${index + 1}`}
         aria-label={`Aviso ${index + 1}`}
-        autoFocus={index === 0}
+        autoFocus={index === 0 && !compact}
         autoComplete="off"
         className="h-11 flex-1"
       />
