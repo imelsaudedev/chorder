@@ -1,5 +1,6 @@
 "use client";
 
+import { TypeColumnProvider } from "./UnitTypeLabel";
 import { ClientService, ClientServiceSection, ClientServiceUnit } from "@/prisma/models";
 import { Plus } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
@@ -45,6 +46,8 @@ export default function ServiceTimeline({
   const [announcement, setAnnouncement] = useState("");
 
   return (
+    // Coluna do nome do tipo com a largura dos tipos presentes (UnitTypeLabel)
+    <TypeColumnProvider sections={sections}>
     <div className="pb-4" data-sort-list="section">
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -97,6 +100,7 @@ export default function ServiceTimeline({
         onAdd={(type, label) => onAddSection({ type, label, units: [] })}
       />
     </div>
+    </TypeColumnProvider>
   );
 }
 

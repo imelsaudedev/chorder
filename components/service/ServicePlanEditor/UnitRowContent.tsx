@@ -6,7 +6,7 @@ import { CircleAlert, Flag } from "lucide-react";
 import { formatTime } from "./hooks/useServiceTimeline";
 import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
 import { usePlanMode } from "./planMode";
-import UnitTypeLabel, { TYPE_LABEL_COLUMN, TYPE_LABEL_PULL } from "./UnitTypeLabel";
+import UnitTypeLabel, { TYPE_LABEL_PULL } from "./UnitTypeLabel";
 import { summarizeUnit } from "./unitSummary";
 
 // Miolo visual de uma linha da liturgia (horário | ícone na linha do tempo |
@@ -176,10 +176,7 @@ export function PlanEndRow({ time, withGrip = false }: { time: Date; withGrip?: 
             <Flag className="w-5 h-5" />
           </span>
         </span>
-        <span
-          className={`${TYPE_LABEL_COLUMN} ${withGrip ? TYPE_LABEL_PULL.boxed : TYPE_LABEL_PULL.timeline}`}
-          aria-hidden="true"
-        />
+        <UnitTypeLabel className={withGrip ? TYPE_LABEL_PULL.boxed : TYPE_LABEL_PULL.timeline} />
         <span className={`${TITLE_FONT} flex-1 py-2.5 font-normal text-muted-foreground ${withGrip ? "pl-1" : ""}`}>
           Término previsto
         </span>

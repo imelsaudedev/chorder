@@ -1,5 +1,6 @@
 "use client";
 
+import { TypeColumnProvider } from "@/components/service/ServicePlanEditor/UnitTypeLabel";
 import {
   formatTime,
   useServiceTimeline,
@@ -63,6 +64,7 @@ export default function ServiceLiturgyView({
   const finalTiming = timings[timings.length - 1];
 
   return (
+    <TypeColumnProvider sections={sections}>
     <div className="flex flex-col">
       {sections.map((section, si) => {
         const timing = timings[si];
@@ -111,5 +113,6 @@ export default function ServiceLiturgyView({
 
       {finalTiming && <PlanEndRow time={finalTiming.endTime} />}
     </div>
+    </TypeColumnProvider>
   );
 }

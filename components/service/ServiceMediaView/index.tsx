@@ -1,6 +1,6 @@
 "use client";
 
-import UnitTypeLabel, { TYPE_LABEL_PULL } from "@/components/service/ServicePlanEditor/UnitTypeLabel";
+import UnitTypeLabel, { TYPE_LABEL_PULL, TypeColumnProvider } from "@/components/service/ServicePlanEditor/UnitTypeLabel";
 import ItemLink from "@/components/service/ItemLink";
 import { useViewer } from "@/components/auth/ViewerProvider";
 import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
@@ -140,6 +140,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     : undefined;
 
   return (
+    <TypeColumnProvider sections={sections}>
     <div className="flex flex-col gap-4">
       {/* Filtro por função: várias podem estar marcadas; uma linha só, rola de lado no celular */}
       {/* pt-2: o primeiro elemento fica a 32px das abas, como o título da primeira seção do Roteiro
@@ -357,5 +358,6 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         />
       )}
     </div>
+    </TypeColumnProvider>
   );
 }
