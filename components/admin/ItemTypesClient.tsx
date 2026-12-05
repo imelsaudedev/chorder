@@ -18,7 +18,8 @@ import { toast } from "sonner";
 type Item = { type: ServiceUnitTypeValue; label: string; hue: number };
 
 const toItems = (s: ItemTypeSettings): Item[] => s.order.map((t) => ({ type: t, label: s.labels[t], hue: s.hues[t] }));
-const DEFAULT_ITEMS = toItems(DEFAULT_ITEM_TYPE_SETTINGS);
+// Calculado no uso, não ao carregar o arquivo: nada roda na importação.
+const defaultItems = () => toItems(DEFAULT_ITEM_TYPE_SETTINGS);
 const same = (a: Item[], b: Item[]) => JSON.stringify(a) === JSON.stringify(b);
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
@@ -99,8 +100,8 @@ export default function ItemTypesClient({ initial }: { initial: ItemTypeSettings
           type="button"
           variant="ghost"
           className="sm:ml-auto"
-          disabled={busy || same(items, DEFAULT_ITEMS)}
-          onClick={() => setItems(DEFAULT_ITEMS)}
+          disabled={busy || same(items, defaultItems())}
+          onClick={() => setItems(defaultItems())}
         >
           <RotateCcw className="size-4" /> Restaurar todos os padrões
         </Button>
