@@ -680,13 +680,13 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
           placeholder="Ex: João 3:16, Salmo 23..."
           autoFocus
         />
+        <VersionField value={version} onChange={setVersion} required={mode !== "template"} />
         <TextField
           label="Quem faz"
           value={speaker}
           onChange={setSpeaker}
           placeholder="Ex: Ana, Dirigente..."
         />
-        <VersionField value={version} onChange={setVersion} required={mode !== "template"} />
         <DurationField value={duration} onChange={setDuration} />
         <AreaField
           label="Texto"

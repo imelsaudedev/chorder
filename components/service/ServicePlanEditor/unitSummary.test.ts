@@ -250,12 +250,12 @@ describe("quem faz na lista (música e leitura)", () => {
     expect(summarizeUnit(u, "Música").subtitle).toBeNull();
   });
 
-  it("leitura: quem faz e a versão lado a lado; a versão continua decidindo o pendente", () => {
+  it("leitura: a versão e quem faz lado a lado; a versão continua decidindo o pendente", () => {
     const completa = summarizeUnit(
       unit({ type: "LEITURA", label: "Salmo 23", metadata: { speaker: "Ana", version: "NVI" } }),
       "Leitura"
     );
-    expect(completa).toMatchObject({ subtitle: "Ana · NVI", pending: false });
+    expect(completa).toMatchObject({ subtitle: "NVI · Ana", pending: false });
 
     const semVersao = summarizeUnit(
       unit({ type: "LEITURA", label: "Salmo 23", metadata: { speaker: "Ana" } }),

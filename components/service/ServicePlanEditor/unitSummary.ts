@@ -135,8 +135,8 @@ export function summarizeUnit(
       return {
         ...base,
         title: typedLabel ?? (version || isTemplate ? typeLabel : null),
-        // Quem lê e a versão, lado a lado na lista.
-        subtitle: [speaker, version].filter(Boolean).join(" · ") || null,
+        // Versão e quem lê, lado a lado na lista.
+        subtitle: [version, speaker].filter(Boolean).join(" · ") || null,
         detail: meta?.text ?? null,
         pending: missing,
         hint: missing && typedLabel ? "Falta definir a versão" : null,
