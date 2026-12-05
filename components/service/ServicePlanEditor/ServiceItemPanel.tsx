@@ -9,12 +9,14 @@ import { usePlanMode } from "./planMode";
 import { UNIT_CONFIG, ServiceUnitTypeValue } from "./unitConfig";
 import {
   AvisosUnitForm,
+  EncenacaoUnitForm,
   FalaUnitForm,
   LeituraUnitForm,
   OutroUnitForm,
   SermaoUnitForm,
   SongSlotForm,
   UnitFormHandle,
+  VideoUnitForm,
 } from "./ServiceItemForms";
 
 // Casca visual comum do editor de item: cabeçalho com ícone do tipo, corpo e
@@ -158,6 +160,26 @@ const ServiceItemPanel = forwardRef<UnitFormHandle, ServiceItemPanelProps>(funct
       )}
       {unit.type === "SERMAO" && (
         <SermaoUnitForm
+          ref={formRef}
+          unit={unit}
+          isNew={isNew}
+          onUpdate={onUpdate}
+          onDiscard={onDiscard}
+          onDone={onClose}
+        />
+      )}
+      {unit.type === "VIDEO" && (
+        <VideoUnitForm
+          ref={formRef}
+          unit={unit}
+          isNew={isNew}
+          onUpdate={onUpdate}
+          onDiscard={onDiscard}
+          onDone={onClose}
+        />
+      )}
+      {unit.type === "ENCENACAO" && (
+        <EncenacaoUnitForm
           ref={formRef}
           unit={unit}
           isNew={isNew}

@@ -16,6 +16,7 @@ import { Fragment, useRef, useState } from "react";
 import { usePointerSort } from "@/hooks/usePointerSort";
 import { formatTime, SectionTiming } from "./hooks/useServiceTimeline";
 import { DrawerState } from "./hooks/usePlanEditor";
+import ItemTypePicker from "./ItemTypePicker";
 import SectionDialog from "./SectionDialog";
 import ServiceUnitRow from "./ServiceUnitRow";
 import { usePlanMode } from "./planMode";
@@ -249,18 +250,15 @@ export default function ServiceSectionBlock({
 
       {/* Adicionar item no fim da seção, na largura dos cartões */}
       <div className="mt-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="cursor-pointer flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-background text-sm font-medium text-secondary transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring"
-            >
-              <Plus className="w-4 h-4" />
-              Adicionar item
-            </button>
-          </DropdownMenuTrigger>
-          <ItemTypeMenuContent align="center" onPick={(type) => addItem(type)} />
-        </DropdownMenu>
+        <ItemTypePicker onPick={(type) => addItem(type)}>
+          <button
+            type="button"
+            className="cursor-pointer flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-background text-sm font-medium text-secondary transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring"
+          >
+            <Plus className="w-4 h-4" />
+            Adicionar item
+          </button>
+        </ItemTypePicker>
       </div>
 
       <SectionDialog
@@ -370,30 +368,6 @@ function SortableUnitRow({
 
 // --- Inserir no meio ---
 
-// Menu com os tipos de item (usado pelo "Adicionar item" do fim e pelo do vão).
-function ItemTypeMenuContent({
-  onPick,
-  align = "start",
-}: {
-  onPick: (type: ServiceUnitTypeValue) => void;
-  align?: "start" | "center" | "end";
-}) {
-  const { itemTypes } = useServiceProfile();
-  return (
-    <DropdownMenuContent align={align} className="w-48">
-      {itemTypes.map((type) => {
-        const config = UNIT_CONFIG[type];
-        const Icon = config.icon;
-        return (
-          <DropdownMenuItem key={type} className="min-h-11 cursor-pointer" onClick={() => onPick(type)}>
-            <Icon className={`w-4 h-4 ${config.color}`} />
-            {config.label}
-          </DropdownMenuItem>
-        );
-      })}
-    </DropdownMenuContent>
-  );
-}
 
 // Vão entre dois cartões (8px). Com mouse, "Adicionar item" aparece ao chegar perto
 // dele (ou ao focar com o teclado). No toque não há nada no vão: adiciona-se no fim e
@@ -422,20 +396,17 @@ function InsertSlot({
           onMouseLeave={() => onHoverChange?.(false)}
           className="group/slot pointer-events-auto"
         >
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                aria-label={label}
-                className="h-7 gap-1 rounded-md px-2.5 text-xs opacity-0 transition-opacity group-data-[revealed]/slot:opacity-100 group-hover/slot:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-              >
-                <Plus className="size-3.5" />
-                Adicionar item
-              </Button>
-            </DropdownMenuTrigger>
-            <ItemTypeMenuContent align="center" onPick={onPick} />
-          </DropdownMenu>
+          <ItemTypePicker onPick={onPick}>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={label}
+              className="h-7 gap-1 rounded-md px-2.5 text-xs opacity-0 transition-opacity group-data-[revealed]/slot:opacity-100 group-hover/slot:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+            >
+              <Plus className="size-3.5" />
+              Adicionar item
+            </Button>
+          </ItemTypePicker>
         </div>
       </div>
     </div>

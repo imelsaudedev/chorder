@@ -1,5 +1,7 @@
 "use client";
 
+import UnitTypeLabel, { TYPE_LABEL_PULL, TypeColumnProvider } from "@/components/service/ServicePlanEditor/UnitTypeLabel";
+import ItemLink from "@/components/service/ItemLink";
 import { useViewer } from "@/components/auth/ViewerProvider";
 import { formatTime, useServiceTimeline } from "@/components/service/ServicePlanEditor/hooks/useServiceTimeline";
 import { formatDuration } from "@/components/service/ServicePlanEditor/UnitRowContent";
@@ -138,6 +140,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     : undefined;
 
   return (
+    <TypeColumnProvider sections={sections}>
     <div className="flex flex-col gap-4">
       {/* Filtro por função: várias podem estar marcadas; uma linha só, rola de lado no celular */}
       {/* pt-2: o primeiro elemento fica a 32px das abas, como o título da primeira seção do Roteiro
@@ -189,8 +192,10 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                     </span>
                     <span className={`w-px flex-1 ${isLast ? "" : "bg-muted-foreground/40"}`} />
                   </span>
+                  {/* Nome do tipo, só do `lg` em diante, como no Roteiro */}
+                  <UnitTypeLabel type={unit.type} className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
                   <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
-                    {/* Quem faz, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
+                    {/* Quem faz e o link do vídeo, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
                     <div className="flex min-w-0 flex-col">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
@@ -212,6 +217,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       {summary.subtitle && (
                         <span className="break-words text-sm leading-5 text-muted-foreground">{summary.subtitle}</span>
                       )}
+                      {/* Link ou arquivo do vídeo, como quem montou o roteiro deixou */}
+                      {summary.link && <ItemLink value={summary.link} interactive />}
                     </div>
                     {unit.type === "AVISOS" && avisoItems(unit).length > 0 && (
                       <ol aria-label="Avisos" className="flex flex-col gap-3 border-l border-muted-foreground/40 pl-3">
@@ -351,5 +358,6 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         />
       )}
     </div>
+    </TypeColumnProvider>
   );
 }

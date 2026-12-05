@@ -52,6 +52,8 @@ export const SERVICE_UNIT_TYPES = [
   "ORACAO",
   "AVISOS",
   "SERMAO",
+  "VIDEO",
+  "ENCENACAO",
   "OUTRO",
 ] as const;
 

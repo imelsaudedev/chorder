@@ -21,7 +21,15 @@ import { usePlanMode } from "./planMode";
 import { avisoKey } from "@/lib/media-keys";
 import { useMediaNoteCount, notesLabel } from "./mediaNotes";
 import { DRAWER_SCROLL_ATTR, FocusTextField, useCompactDrawer } from "./compactDrawer";
-import { AvisosMeta, FalaMeta, LeituraMeta, OutroMeta, SermaoMeta } from "./unitSummary";
+import {
+  AvisosMeta,
+  EncenacaoMeta,
+  FalaMeta,
+  LeituraMeta,
+  OutroMeta,
+  SermaoMeta,
+  VideoMeta,
+} from "./unitSummary";
 
 // Formulários de edição por tipo de item (exceto Música, que tem fluxo
 // próprio de busca em ServiceItemDrawer). Adicionar e editar são o mesmo
@@ -149,6 +157,7 @@ function TextField({
   placeholder,
   autoFocus,
   required = false,
+  inputMode,
 }: {
   label: string;
   value: string;
@@ -156,6 +165,8 @@ function TextField({
   placeholder?: string;
   autoFocus?: boolean;
   required?: boolean;
+  /** Teclado do celular (ex.: "url" para links). */
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
 }) {
   // Só destaca enquanto estiver vazio; preenchido, o campo volta ao normal.
   const missing = required && !value.trim();
@@ -173,6 +184,8 @@ function TextField({
           placeholder={placeholder}
           autoFocus={autoFocus && !compact}
           autoComplete="off"
+          inputMode={inputMode}
+          autoCapitalize={inputMode === "url" ? "none" : undefined}
           enterKeyHint="next"
           className={missing ? "h-11 border-warning" : "h-11"}
         />
@@ -482,6 +495,139 @@ export const OutroUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
   }
 );
 
+// --- Vídeo ---
+
+// Só na liturgia da igreja. O link (ou nome do arquivo) é de quem monta o roteiro e
+// aparece para a Mídia, que é quem toca o vídeo.
+export const VideoUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
+  function VideoUnitForm({ unit, isNew, onUpdate, onDiscard, onDone }, ref) {
+    const existingMeta = unit.metadata as VideoMeta | null;
+
+    const [label, setLabel] = useState(unit.label ?? "");
+    const [link, setLink] = useState(existingMeta?.link ?? "");
+    const [description, setDescription] = useState(existingMeta?.description ?? "");
+    const [duration, setDuration] = useState(
+      unit.durationMin != null ? String(unit.durationMin) : ""
+    );
+    const [saved, setSaved] = useState(false);
+    const mode = usePlanMode();
+
+    useImperativeHandle(ref, () => ({
+      discardIfBlank: () => {
+        if (!isNew || saved || mode === "template") return;
+        if (!label.trim() && !link.trim() && !description.trim() && !duration) onDiscard();
+      },
+    }));
+
+    function buildChanges(): Partial<ClientServiceUnit> {
+      const metadata = { link: link.trim() || null, description: description.trim() || null };
+      return { label: label.trim() || null, metadata, durationMin: parseDuration(duration) };
+    }
+
+    const commit = useLiveCommit(buildChanges, onUpdate);
+
+    function handleSave() {
+      setSaved(true);
+      commit();
+      onDone();
+    }
+
+    return (
+      <FormShell onSubmit={handleSave}>
+        <TextField
+          label="Título"
+          required={mode !== "template"}
+          value={label}
+          onChange={setLabel}
+          placeholder="Ex: Testemunho, Vídeo missionário..."
+          autoFocus
+        />
+        <DurationField value={duration} onChange={setDuration} />
+        <TextField
+          label="Link ou arquivo"
+          value={link}
+          onChange={setLink}
+          placeholder="Link do YouTube ou do Drive, ou nome do arquivo"
+          inputMode="url"
+        />
+        <AreaField
+          label="Observações"
+          value={description}
+          onChange={setDescription}
+          placeholder="Onde começa e termina, áudio, legenda..."
+          rows={6}
+        />
+      </FormShell>
+    );
+  }
+);
+
+// --- Encenação ---
+
+// Só na liturgia da igreja. Quem faz é texto livre: costuma ser um grupo.
+export const EncenacaoUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
+  function EncenacaoUnitForm({ unit, isNew, onUpdate, onDiscard, onDone }, ref) {
+    const existingMeta = unit.metadata as EncenacaoMeta | null;
+
+    const [label, setLabel] = useState(unit.label ?? "");
+    const [speaker, setSpeaker] = useState(existingMeta?.speaker ?? "");
+    const [description, setDescription] = useState(existingMeta?.description ?? "");
+    const [duration, setDuration] = useState(
+      unit.durationMin != null ? String(unit.durationMin) : ""
+    );
+    const [saved, setSaved] = useState(false);
+    const mode = usePlanMode();
+
+    useImperativeHandle(ref, () => ({
+      discardIfBlank: () => {
+        if (!isNew || saved || mode === "template") return;
+        if (!label.trim() && !speaker.trim() && !description.trim() && !duration) onDiscard();
+      },
+    }));
+
+    function buildChanges(): Partial<ClientServiceUnit> {
+      const metadata = { speaker: speaker.trim() || null, description: description.trim() || null };
+      return { label: label.trim() || null, metadata, durationMin: parseDuration(duration) };
+    }
+
+    const commit = useLiveCommit(buildChanges, onUpdate);
+
+    function handleSave() {
+      setSaved(true);
+      commit();
+      onDone();
+    }
+
+    return (
+      <FormShell onSubmit={handleSave}>
+        <TextField
+          label="Título"
+          required={mode !== "template"}
+          value={label}
+          onChange={setLabel}
+          placeholder="Ex: O filho pródigo, Esquete de Natal..."
+          autoFocus
+        />
+        <TextField
+          label="Quem faz"
+          required={mode !== "template"}
+          value={speaker}
+          onChange={setSpeaker}
+          placeholder="Ex: Grupo de teatro, Jovens..."
+        />
+        <DurationField value={duration} onChange={setDuration} />
+        <AreaField
+          label="Descrição"
+          value={description}
+          onChange={setDescription}
+          placeholder="Roteiro, quem participa ou observações..."
+          rows={9}
+        />
+      </FormShell>
+    );
+  }
+);
+
 // --- Leitura ---
 
 export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
@@ -489,6 +635,7 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
     const existingMeta = unit.metadata as LeituraMeta | null;
 
     const [label, setLabel] = useState(unit.label ?? "");
+    const [speaker, setSpeaker] = useState(existingMeta?.speaker ?? "");
     const [version, setVersion] = useState(existingMeta?.version ?? "");
     const [text, setText] = useState(existingMeta?.text ?? "");
     const [duration, setDuration] = useState(
@@ -502,13 +649,14 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
         // No modelo, um item em branco é um estado válido (o esqueleto da
         // liturgia) — só descarta sozinho no culto de verdade.
         if (!isNew || saved || mode === "template") return;
-        const stillBlank = !label.trim() && !version.trim() && !text.trim() && !duration;
+        const stillBlank = !label.trim() && !speaker.trim() && !version.trim() && !text.trim() && !duration;
         if (stillBlank) onDiscard();
       },
     }));
 
     function buildChanges(): Partial<ClientServiceUnit> {
       const metadata = {
+        speaker: speaker.trim() || null,
         version: version.trim() || null,
         text: text.trim() || null,
       };
@@ -533,6 +681,12 @@ export const LeituraUnitForm = forwardRef<UnitFormHandle, UnitFormBaseProps>(
           autoFocus
         />
         <VersionField value={version} onChange={setVersion} required={mode !== "template"} />
+        <TextField
+          label="Quem faz"
+          value={speaker}
+          onChange={setSpeaker}
+          placeholder="Ex: Ana, Dirigente..."
+        />
         <DurationField value={duration} onChange={setDuration} />
         <AreaField
           label="Texto"

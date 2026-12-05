@@ -130,7 +130,7 @@ describe("summarizeUnit — comentário da música", () => {
   it("o comentário aparece como texto de apoio, abaixo do título e do tom", () => {
     const s = summarizeUnit(withSong({ comment: " Começar só com violão " }), "Música");
     expect(s.title).toBe("Grande é o Senhor");
-    expect(s.subtitle).toBe("Tom G");
+    expect(s.musical).toBe("Tom G");
     expect(s.detail).toBe("Começar só com violão");
   });
 
@@ -158,7 +158,7 @@ describe("título da música só nesta liturgia", () => {
     const u = withSong({ title: " Grande é o Senhor (versão curta) " });
     const s = summarizeUnit(u, "Música");
     expect(s.title).toBe("Grande é o Senhor (versão curta)");
-    expect(s.subtitle).toBe("Tom G");
+    expect(s.musical).toBe("Tom G");
     expect(songDisplayTitle(u)).toBe("Grande é o Senhor (versão curta)");
   });
 
@@ -177,5 +177,90 @@ describe("título da música só nesta liturgia", () => {
     const s = summarizeUnit(unit({ type: "SONG", metadata: { title: "X" } as never }), "Música");
     expect(s.title).toBeNull();
     expect(s.pending).toBe(true);
+  });
+});
+
+describe("summarizeUnit: vídeo e encenação", () => {
+  it("vídeo precisa só do título; link e observações acompanham", () => {
+    expect(summarizeUnit(unit({ type: "VIDEO" }), "Vídeo")).toMatchObject({
+      title: null,
+      placeholder: "Adicione um vídeo",
+      pending: true,
+    });
+    const s = summarizeUnit(
+      unit({
+        type: "VIDEO",
+        label: "Testemunho da Ana",
+        metadata: { link: "  https://youtu.be/abc  ", description: "Começa em 0:15" },
+      }),
+      "Vídeo"
+    );
+    expect(s).toMatchObject({
+      title: "Testemunho da Ana",
+      link: "https://youtu.be/abc",
+      detail: "Começa em 0:15",
+      pending: false,
+    });
+  });
+
+  it("encenação precisa de título e de quem faz", () => {
+    const semQuem = summarizeUnit(unit({ type: "ENCENACAO", label: "O filho pródigo" }), "Encenação");
+    expect(semQuem).toMatchObject({ pending: true, hint: "Falta definir quem faz" });
+
+    const semTitulo = summarizeUnit(
+      unit({ type: "ENCENACAO", metadata: { speaker: "Jovens" } }),
+      "Encenação"
+    );
+    expect(semTitulo).toMatchObject({ title: null, subtitle: "Jovens", pending: true });
+
+    const completa = summarizeUnit(
+      unit({ type: "ENCENACAO", label: "O filho pródigo", metadata: { speaker: "Jovens" } }),
+      "Encenação"
+    );
+    expect(completa).toMatchObject({ title: "O filho pródigo", subtitle: "Jovens", pending: false, link: null });
+  });
+
+  it("no modelo nenhum dos dois fica pendente", () => {
+    expect(summarizeUnit(unit({ type: "VIDEO" }), "Vídeo", "template")).toMatchObject({
+      title: "Vídeo",
+      pending: false,
+    });
+    expect(summarizeUnit(unit({ type: "ENCENACAO" }), "Encenação", "template")).toMatchObject({
+      title: "Encenação",
+      pending: false,
+    });
+  });
+});
+
+describe("quem faz na lista (música e leitura)", () => {
+  it("música: abaixo do título vem quem faz; arranjo e tom ficam em `musical` (Palco)", () => {
+    const u = unit({
+      type: "SONG",
+      semitoneTranspose: 2,
+      metadata: { speaker: " Ana " } as never,
+      arrangement: { key: "G", name: "Acústico", song: { title: "Grande é o Senhor" } } as never,
+    });
+    const s = summarizeUnit(u, "Música");
+    expect(s.subtitle).toBe("Ana");
+    expect(s.musical).toBe("Acústico · Tom A");
+  });
+
+  it("música sem quem faz não tem sublinha", () => {
+    const u = unit({ type: "SONG", arrangement: { key: "G", name: null, song: { title: "X" } } as never });
+    expect(summarizeUnit(u, "Música").subtitle).toBeNull();
+  });
+
+  it("leitura: a versão e quem faz lado a lado; a versão continua decidindo o pendente", () => {
+    const completa = summarizeUnit(
+      unit({ type: "LEITURA", label: "Salmo 23", metadata: { speaker: "Ana", version: "NVI" } }),
+      "Leitura"
+    );
+    expect(completa).toMatchObject({ subtitle: "NVI · Ana", pending: false });
+
+    const semVersao = summarizeUnit(
+      unit({ type: "LEITURA", label: "Salmo 23", metadata: { speaker: "Ana" } }),
+      "Leitura"
+    );
+    expect(semVersao).toMatchObject({ subtitle: "Ana", pending: true, hint: "Falta definir a versão" });
   });
 });

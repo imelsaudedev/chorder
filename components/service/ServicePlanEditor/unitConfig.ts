@@ -1,11 +1,13 @@
 import {
   Bell,
+  BookBookmark,
   BookOpen,
   CircleEllipsis,
-  Heart,
-  MessageSquare,
+  Drama,
+  HandsFolded,
   Mic2,
   Music,
+  RectangleHorizontalPlay,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,6 +18,8 @@ export type ServiceUnitTypeValue =
   | "ORACAO"
   | "AVISOS"
   | "SERMAO"
+  | "VIDEO"
+  | "ENCENACAO"
   | "OUTRO";
 
 type UnitConfig = {
@@ -42,7 +46,7 @@ export const UNIT_CONFIG: Record<ServiceUnitTypeValue, UnitConfig> = {
   },
   ORACAO: {
     label: "Oração",
-    icon: Heart,
+    icon: HandsFolded,
     color: "text-unit-oracao",
   },
   AVISOS: {
@@ -52,8 +56,19 @@ export const UNIT_CONFIG: Record<ServiceUnitTypeValue, UnitConfig> = {
   },
   SERMAO: {
     label: "Sermão",
-    icon: MessageSquare,
+    icon: BookBookmark,
     color: "text-unit-sermao",
+  },
+  // Só na liturgia da igreja (`lib/service-profile.ts`).
+  VIDEO: {
+    label: "Vídeo",
+    icon: RectangleHorizontalPlay,
+    color: "text-unit-video",
+  },
+  ENCENACAO: {
+    label: "Encenação",
+    icon: Drama,
+    color: "text-unit-encenacao",
   },
   // Item genérico (o que não cabe nos outros tipos): ícone neutro, sem cor de destaque.
   OUTRO: {

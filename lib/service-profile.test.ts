@@ -10,7 +10,10 @@ describe("serviceProfile", () => {
   it("igreja: título obrigatório, modelos, pregador e dirigente", () => {
     const p = serviceProfile("CHURCH");
     expect(p).toMatchObject({ titleRequired: true, showTemplates: true, showPreacher: true, leader: "dirigente" });
-    expect(p.itemTypes).toHaveLength(7);
+    expect(p.itemTypes).toHaveLength(9);
+    expect(p.itemTypes).toEqual(expect.arrayContaining(["VIDEO", "ENCENACAO"]));
+    // Outro fica por último no menu
+    expect(p.itemTypes.at(-1)).toBe("OUTRO");
     expect(p.defaultSection).toEqual({ type: "CULTO", label: "Culto" });
     expect(p.chooseSectionType).toBe(true);
   });
@@ -26,9 +29,12 @@ describe("serviceProfile", () => {
       chooseSectionType: false,
       toastOnSave: true,
     });
-    expect(p.itemTypes).toEqual(["SONG", "LEITURA", "ORACAO", "FALA", "OUTRO"]);
+    expect(p.itemTypes).toEqual(["SONG", "FALA", "ORACAO", "LEITURA", "OUTRO"]);
     expect(p.itemTypes).not.toContain("AVISOS");
     expect(p.itemTypes).not.toContain("SERMAO");
+    // Vídeo e Encenação são só da liturgia da igreja
+    expect(p.itemTypes).not.toContain("VIDEO");
+    expect(p.itemTypes).not.toContain("ENCENACAO");
     expect(p.defaultSection).toEqual({ type: "ESPECIAL", label: "Roteiro" });
   });
 });

@@ -141,8 +141,21 @@ Sticky no topo (`sticky top-0 z-30 -mx-page px-page py-2`); no celular some ao d
 Código compartilhado em `components/song/SongsFilterBar` (`useStickyBar`, `stickyBarClasses`).
 
 ### Itens da liturgia (editor e leitura)
-Tipos e cores em `components/service/ServicePlanEditor/unitConfig.ts`: Música (emerald-600), Fala (blue-500), Leitura (amber-600),
-Oração (pink-500), Avisos (orange-500), Sermão (violet-600), **Outro (slate-500, ícone `CircleEllipsis`)**. Na música: título
+Tipos e ícones em `components/service/ServicePlanEditor/unitConfig.ts`; cores nos tokens `--unit-*` de `app/globals.css` (05/12/2026). **Paleta em OKLCH, por família:** todos com a mesma claridade e saturação, só o tom muda, e tipos parecidos ficam vizinhos no círculo. Claro: claridade 56,5% e saturação 0,19; Avisos, Música, Fala e Leitura, que nessa claridade não alcançam a saturação na tela, sobem para 60–64% (contraste ≥ 3,5:1 sobre branco). Escuro: 76,5% e 0,14 (contraste ≥ 8:1 sobre #111113). **Exceção de propósito: Fala** fica bem mais escura (46% e 0,079 no claro, 68% e 0,10 no escuro): na claridade comum o verde-azulado se confundia com a Música e a Leitura vizinhas; escura, fica a 12+ de todos.
+
+| Tipo | Ícone | Tom | Família |
+|---|---|---|---|
+| Vídeo | `RectangleHorizontalPlay` | 27 (vermelho) | Artes |
+| Avisos | `Bell` | 75 (âmbar) | Comunicação |
+| Música | `Music` | 130 (verde-amarelado) | Louvor |
+| Fala | `Mic2` | 195 (verde-azulado **escuro**: 46% no claro, 68% no escuro) | Voz |
+| Leitura | `BookOpen` | 235 (azul) | Palavra |
+| Sermão | `BookBookmark` | 272 (anil) | Palavra |
+| Oração | `HandsFolded` | 308 (roxo) | Oração |
+| Encenação | `Drama` | 345 (magenta) | Artes |
+| Outro | `CircleEllipsis` | cinza-azulado, sem tom | — |
+
+Tipo novo entra numa faixa livre do círculo, perto da sua família, com a mesma claridade e saturação. **Seletor "Adicionar item"** (`ItemTypePicker`): grade de 3 colunas (ícone de 24px na cor do tipo, nome embaixo), na ordem do perfil, que junta famílias por linha (Música, Fala, Oração / Leitura, Sermão, Avisos / Vídeo, Encenação, Outro). A partir de 640px abre como menu preso ao botão (células de 96×72px, setas do teclado percorrem os tipos); no celular, gaveta de baixo com botões de 80px de altura. Nada de lista com rolagem. **Nome do tipo na lista** (Roteiro, leitura e edição, e aba Mídia): do `lg` em diante (desktop e tablet na horizontal), ao lado do ícone vem o nome do tipo, na cor dele (`UnitTypeLabel`, 14px semibold), a metade do vão normal do ícone (`TYPE_LABEL_PULL`: 5px na leitura e na Mídia, 6px nos cartões da edição), numa coluna com a largura do nome mais longo **entre os tipos presentes no plano** mais 13px de vão até o título (`TypeColumnProvider` envolve a lista inteira; cada célula empilha, invisíveis, os nomes presentes), para o título de todos os itens começar na mesma linha vertical: só nomes curtos, coluna estreita; com "Encenação", mais larga; "Término previsto" leva o mesmo vão. No celular e no tablet em pé, só o ícone. **Sublinha da lista:** quem faz (Fala, Oração, Encenação, **Música** e **Leitura**; na Leitura, `versão · quem faz`, e o formulário segue a mesma ordem), pregador e referência no Sermão. Na música, arranjo e tom **não** aparecem na lista nem na Mídia (`summary.musical`): só no Modo Palco, onde quem lê é quem toca, e na gaveta da música. A cor do Vídeo é o mesmo vermelho do `destructive`: usar só no ícone, nunca em fundo ou borda. Na lista de liturgias, o pregador usa o ícone do Sermão. Vídeo e Encenação são **só da liturgia da igreja** (`lib/service-profile.ts`). O **link ou arquivo do vídeo** (`ItemLink`) aparece abaixo do título, com ícone de link (endereço) ou clipe (nome de arquivo): na aba Mídia o endereço abre em outra aba, em `secondary`; no Roteiro é texto em `muted-foreground` (a linha é um botão). Na música: título
 próprio e comentário só naquela liturgia (`metadata.title` e `metadata.comment`); o comentário aparece abaixo do tom, como os sub-itens.
 
 **Leitura:** linha do tempo sem cartões (`UnitRowContent`), descrição inteira.
