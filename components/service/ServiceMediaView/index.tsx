@@ -13,9 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TogglePill } from "@/components/ui/toggle-pill";
 import { ClientService } from "@/prisma/models";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
-import { avisoKey, orphanKeys } from "@/lib/media-keys";
+import { avisoKey, MEDIA_POS_KEY, MEDIA_PRE_KEY, orphanKeys } from "@/lib/media-keys";
 import type { AvisosState } from "@/lib/avisos-merge";
-import { Check, Pencil, Plus } from "lucide-react";
+import { Check, LogIn, LogOut, Pencil, Plus, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
@@ -195,6 +195,55 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     ];
   }
 
+  /**
+   * Pré-culto e pós-culto: itens que só existem aqui, sem item no Roteiro (passagem de som, desligar o
+   * equipamento...). Com ações, aparecem como um item da linha do tempo; sem ações, quem edita vê só o botão de
+   * criar, que abre a gaveta de nova ação (o item passa a existir com a primeira ação e some quando fica vazio).
+   */
+  function mediaOnlyItem(key: string, title: string, Icon: LucideIcon) {
+    if ((data?.entries[key] ?? []).length === 0) {
+      if (!canEdit) return null;
+      return (
+        <button
+          type="button"
+          onClick={() => setForm({ clientId: key })}
+          className="mb-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-background text-sm font-medium text-secondary transition-colors hover:border-ring focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <Plus className="size-4" aria-hidden="true" /> Adicionar {title.toLowerCase()}
+        </button>
+      );
+    }
+    return (
+      <section aria-label={title} className="mb-4 flex flex-col">
+        <h2 className="mb-1.5 border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          {title} <span className="font-normal normal-case tracking-normal">· só na Mídia</span>
+        </h2>
+        <div className="flex">
+          <span className="w-12 shrink-0" />
+          <span className="flex w-10 shrink-0 justify-center py-2.5 text-muted-foreground" aria-hidden="true">
+            <Icon className="size-5" />
+          </span>
+          <UnitTypeLabel className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
+          <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
+            {renderCards(key)}
+            {canEdit && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+                aria-label={`Nova ação em ${title}`}
+                onClick={() => setForm({ clientId: key })}
+              >
+                <Plus aria-hidden="true" /> Ação
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   /** Grava os avisos de um item no culto (o servidor mescla por id) e atualiza a tela. */
   async function saveAvisos(unitClientId: string, base: AvisosState, next: AvisosState): Promise<boolean> {
     const res = await fetch(`/api/services/${service!.slug}/avisos`, {
@@ -242,6 +291,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           </TogglePill>
         ))}
       </div>
+
+      {mediaOnlyItem(MEDIA_PRE_KEY, "Pré-culto", LogIn)}
 
       {sections.map((section, si) => {
         const units = section.units ?? [];
@@ -364,6 +415,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           </section>
         );
       })}
+
+      {mediaOnlyItem(MEDIA_POS_KEY, "Pós-culto", LogOut)}
 
       {orphans.length > 0 && (
         <section aria-label="Removidos do Roteiro" className="mb-4 flex flex-col gap-3">

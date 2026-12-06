@@ -441,4 +441,30 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "l", "x"]);
   });
+
+  it("pré-culto e pós-culto: só na Mídia, criados pela primeira ação e fora de 'Removidos do Roteiro'", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.getByRole("button", { name: "Adicionar pós-culto" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar pré-culto" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Passagem de som" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const saved = (puts[0] as { data: { entries: Record<string, { text: string }[]> } }).data.entries;
+    expect(saved["@pre-culto"]).toEqual([expect.objectContaining({ text: "Passagem de som" })]);
+
+    // vira um item no topo, com o botão de nova ação; não aparece como removido
+    const pre = await screen.findByRole("region", { name: "Pré-culto" });
+    expect(within(pre).getByText("Passagem de som")).toBeInTheDocument();
+    expect(within(pre).getByRole("button", { name: "Nova ação em Pré-culto" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Removidos do Roteiro" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Adicionar pré-culto" })).toBeNull();
+  });
+
+  it("quem só lê não vê os botões de criar pré e pós-culto", async () => {
+    renderView(["WORSHIP"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.queryByRole("button", { name: /Adicionar pr|Adicionar p/ })).toBeNull();
+  });
 });
