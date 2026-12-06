@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { MEDIA_POS_KEY, MEDIA_PRE_KEY, orphanKeys } from "./media-keys";
+import { isMediaOnlyKey, mediaOnlyKey, orphanKeys } from "./media-keys";
 
-describe("pré e pós-culto (só na Mídia)", () => {
-  it("as chaves reservadas nunca contam como removidas do Roteiro", () => {
-    const entries = { [MEDIA_PRE_KEY]: [{}], [MEDIA_POS_KEY]: [{}], sumiu: [{}] };
+describe("itens só da Mídia (pré e pós-culto)", () => {
+  it("as chaves deles nunca contam como removidas do Roteiro", () => {
+    const pre = mediaOnlyKey("p1");
+    expect(isMediaOnlyKey(pre)).toBe(true);
+    expect(isMediaOnlyKey("u1")).toBe(false);
+    const entries = { [pre]: [{}], [mediaOnlyKey("q2")]: [{}], sumiu: [{}] };
     expect(orphanKeys(entries, { sections: [] })).toEqual(["sumiu"]);
   });
 });

@@ -31,7 +31,7 @@ export function dropEmptyKeys(data: ServiceMediaData): ServiceMediaData {
     entries[key] = list;
     if (data.labels[key]) labels[key] = data.labels[key];
   }
-  return { entries, crew: data.crew, labels, extras: data.extras ?? {} };
+  return { entries, crew: data.crew, labels, extras: data.extras ?? { pre: [], pos: [] } };
 }
 
 type SeedPlan = {
@@ -58,7 +58,7 @@ export function buildSeedMediaData(plan: SeedPlan, validFunctionIds: ReadonlySet
       if (list.length > 0) entries[unit.clientId] = mergeByFunction(list);
     }
   }
-  return Object.keys(entries).length > 0 ? { entries, crew: [], labels: {}, extras: {} } : null;
+  return Object.keys(entries).length > 0 ? { entries, crew: [], labels: {}, extras: { pre: [], pos: [] } } : null;
 }
 
 export async function getServiceMedia(serviceId: number): Promise<ServiceMediaRecord> {

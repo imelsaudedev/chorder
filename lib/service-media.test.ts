@@ -31,12 +31,14 @@ describe("camada de mídia", () => {
     const plan = { sections: [{ units: [{ clientId: "a", type: "AVISOS", metadata: { items: [{ id: "x", text: "t" }] } }] }] };
     const entries = { a: [entry], [avisoKey("a", "x")]: [entry], [avisoKey("a", "gone")]: [entry], z: [entry], vazio: [] };
     expect(orphanKeys(entries, plan).sort()).toEqual([avisoKey("a", "gone"), "z"].sort());
-    expect(Object.keys(dropEmptyKeys({ entries, crew: [], labels: {}, extras: {} }).entries).sort()).toEqual(
+    expect(Object.keys(dropEmptyKeys({ entries, crew: [], labels: {}, extras: { pre: [], pos: [] } }).entries).sort()).toEqual(
       ["a", avisoKey("a", "gone"), avisoKey("a", "x"), "z"].sort()
     );
-    // o pré-culto criado fica, mesmo sem ações
-    const extras = { "@pre-culto": { durationMin: 30 } };
+    // os itens do pré-culto criados ficam, mesmo sem ações
+    const extras = { pre: [{ id: "p1", title: "Passagem de som", durationMin: 30 }], pos: [] };
     expect(dropEmptyKeys({ entries: {}, crew: [], labels: {}, extras }).extras).toEqual(extras);
+    // formato inesperado vale como vazio, sem derrubar a camada
+    expect(serviceMediaPutSchema.safeParse({ data: { entries: {}, crew: [], extras: { x: 1 } }, updatedAt: null }).data?.data.extras).toEqual({ pre: [], pos: [] });
   });
 
   it("valida o corpo do PUT", () => {

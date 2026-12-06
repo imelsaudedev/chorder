@@ -12,8 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TogglePill } from "@/components/ui/toggle-pill";
 import { ClientService } from "@/prisma/models";
-import type { MediaEntry, MediaTask } from "@/schemas/service-media";
-import { avisoKey, MEDIA_POS_KEY, MEDIA_PRE_KEY, orphanKeys } from "@/lib/media-keys";
+import type { MediaEntry, MediaOnlyItem, MediaTask, ServiceMediaData } from "@/schemas/service-media";
+import { avisoKey, mediaOnlyKey, orphanKeys } from "@/lib/media-keys";
+import { mediaOnlyRanges } from "@/lib/media-extras";
 import type { AvisosState } from "@/lib/avisos-merge";
 import { Check, MonitorPlay, Pencil, Plus } from "lucide-react";
 import { useRef, useState } from "react";
@@ -56,7 +57,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   const [filter, setFilter] = useState<number[]>([]);
   const [form, setForm] = useState<FormState>(null);
   const [avisosEdit, setAvisosEdit] = useState<string | null>(null);
-  const [extraEdit, setExtraEdit] = useState<{ key: string; isNew: boolean } | null>(null);
+  // Item do pré ou pós-culto em edição (id null = novo)
+  const [extraEdit, setExtraEdit] = useState<{ kind: "pre" | "pos"; id: string | null } | null>(null);
   const { mutate: mutateKey } = useSWRConfig();
 
   if (!service || isLoading || !data) {
@@ -200,72 +202,79 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     ];
   }
 
-  /** Cria ou muda a duração do pré ou pós-culto. */
-  function saveExtra(key: string, durationMin: number | null) {
+  /** Grava a lista de itens do pré ou do pós-culto (e, se vier, as ações). */
+  function saveExtras(kind: "pre" | "pos", items: MediaOnlyItem[], entries?: ServiceMediaData["entries"]) {
     const { data: base, save: persist } = latest.current;
     if (!base) return;
-    void persist({ ...base, extras: { ...base.extras, [key]: { durationMin } } });
+    void persist({ ...base, entries: entries ?? base.entries, extras: { ...base.extras, [kind]: items } });
   }
 
-  /** Remove o pré ou pós-culto inteiro (configuração e ações), com Desfazer. */
-  function removeExtra(key: string, title: string) {
-    const { data: base, save: persist } = latest.current;
+  /** Cria um item ou muda título e duração. */
+  function upsertExtra(kind: "pre" | "pos", id: string | null, values: { title: string; durationMin: number | null }) {
+    const items = latest.current.data?.extras[kind] ?? [];
+    saveExtras(
+      kind,
+      id ? items.map((i) => (i.id === id ? { ...i, ...values } : i)) : [...items, { id: crypto.randomUUID(), ...values }]
+    );
+  }
+
+  /** Remove um item do pré ou pós-culto e as ações dele, com Desfazer (volta no mesmo lugar). */
+  function removeExtra(kind: "pre" | "pos", id: string) {
+    const base = latest.current.data;
     if (!base) return;
-    const prevExtra = base.extras?.[key];
+    const items = base.extras[kind];
+    const index = items.findIndex((i) => i.id === id);
+    const removed = items[index];
+    if (!removed) return;
+    const key = mediaOnlyKey(id);
     const prevEntries = base.entries[key];
-    const extras = { ...base.extras };
-    delete extras[key];
     const entries = { ...base.entries };
     delete entries[key];
-    void persist({ ...base, entries, extras });
-    toast(`${title} removido`, {
+    saveExtras(kind, items.filter((i) => i.id !== id), entries);
+    toast(`${removed.title || (kind === "pre" ? "Pré-culto" : "Pós-culto")} removido`, {
       duration: 8000,
       action: {
         label: "Desfazer",
         onClick: () => {
-          const { data: now, save: persistNow } = latest.current;
+          const now = latest.current.data;
           if (!now) return;
-          void persistNow({
-            ...now,
-            entries: prevEntries ? { ...now.entries, [key]: prevEntries } : now.entries,
-            extras: prevExtra ? { ...now.extras, [key]: prevExtra } : now.extras,
-          });
+          const list = [...now.extras[kind]];
+          list.splice(Math.min(index, list.length), 0, removed);
+          saveExtras(kind, list, prevEntries ? { ...now.entries, [key]: prevEntries } : now.entries);
         },
       },
     });
   }
 
   /**
-   * Pré-culto e pós-culto: itens que só existem aqui, sem item no Roteiro (passagem de som, desligar o
-   * equipamento...). Um divisor como o das seções do culto ("Pré-culto · só para a Mídia", com o Editar da
-   * configuração) e uma linha da linha do tempo: o horário vem do culto e da duração (o pré-culto termina quando o
-   * culto começa; o pós-culto começa no término previsto), o ícone da aba Mídia e "Mídia" em preto no lugar do
-   * tipo, o título e as ações. Criar e configurar passam pela gaveta (`MediaExtraDrawer`); quem edita vê "Adicionar ..."
-   * enquanto o item não existe.
+   * Pré-culto e pós-culto: itens que só existem aqui, sem item no Roteiro (passagem de som, ensaio de luz,
+   * desligar o equipamento...). Um divisor como o das seções do culto ("Pré-culto · só para a Mídia", com "+ Item")
+   * e, embaixo, uma linha da linha do tempo por item: o horário vem do culto e das durações, em sequência
+   * (`mediaOnlyRanges`), o ícone da aba Mídia e "Mídia" em preto no lugar do tipo, o título com "Editar" e as ações.
+   * Sem itens, quem edita vê só "Adicionar pré-culto" (ou pós-culto).
    */
-  function mediaOnlyItem(key: string, title: string) {
-    const extra = data?.extras?.[key];
-    const exists = !!extra || (data?.entries[key] ?? []).length > 0;
-    if (!exists) {
+  function mediaOnlySection(kind: "pre" | "pos") {
+    const section = kind === "pre" ? "Pré-culto" : "Pós-culto";
+    const items = data?.extras[kind] ?? [];
+    if (items.length === 0) {
       if (!canEdit) return null;
       return (
         <button
           type="button"
-          onClick={() => setExtraEdit({ key, isNew: true })}
+          onClick={() => setExtraEdit({ kind, id: null })}
           className="mb-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-background text-sm font-medium text-secondary transition-colors hover:border-ring focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <Plus className="size-4" aria-hidden="true" /> Adicionar {title.toLowerCase()}
+          <Plus className="size-4" aria-hidden="true" /> Adicionar {section.toLowerCase()}
         </button>
       );
     }
-    const duration = extra?.durationMin ?? null;
-    const start = key === MEDIA_PRE_KEY ? (cultoStart && duration ? new Date(cultoStart.getTime() - duration * 60_000) : null) : cultoEnd;
+    const ranges = mediaOnlyRanges(kind, items, cultoStart, cultoEnd);
     return (
-      <section aria-label={title} className="mb-4 flex flex-col">
-        {/* Divisor como o das seções do culto, com "só para a Mídia" e o Editar (configuração) */}
+      <section aria-label={section} className="mb-4 flex flex-col">
+        {/* Divisor como o das seções do culto, com "só para a Mídia" e o "+ Item" */}
         <div className="mb-1.5 flex min-h-8 items-center gap-2 border-b border-border pb-1.5">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {title} <span className="font-normal normal-case tracking-normal">· só para a Mídia</span>
+            {section} <span className="font-normal normal-case tracking-normal">· só para a Mídia</span>
           </h2>
           {canEdit && (
             <Button
@@ -273,48 +282,69 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               variant="ghost"
               size="sm"
               className="ml-auto h-7 shrink-0 gap-1 px-2 text-muted-foreground"
-              aria-label={`Configurar ${title}`}
-              onClick={() => setExtraEdit({ key, isNew: false })}
+              aria-label={`Novo item do ${section.toLowerCase()}`}
+              onClick={() => setExtraEdit({ kind, id: null })}
             >
-              <Pencil aria-hidden="true" /> Editar
+              <Plus aria-hidden="true" /> Item
             </Button>
           )}
         </div>
-        <div className="flex">
-          <span className="flex w-12 shrink-0 flex-col py-2.5">
-            <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
-              {start ? formatTime(start) : ""}
-            </span>
-            <span className="min-h-5 whitespace-nowrap text-sm leading-5 tabular-nums text-muted-foreground">
-              {duration ? formatDuration(duration) : ""}
-            </span>
-          </span>
-          {/* Ícone da aba Mídia, em preto, com o fio da linha do tempo descendo, como nos itens */}
-          <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
-            <span className="h-[7px] w-px shrink-0" />
-            <span className="grid size-7 shrink-0 place-items-center text-foreground">
-              <MonitorPlay className="size-5" />
-            </span>
-            <span className="w-px flex-1 bg-muted-foreground/40" />
-          </span>
-          <UnitTypeLabel label="Mídia" colorClass="text-foreground" className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
-          <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
-            <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">{title}</span>
-            {renderCards(key)}
-            {canEdit && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="self-start"
-                aria-label={`Nova ação em ${title}`}
-                onClick={() => setForm({ clientId: key })}
-              >
-                <Plus aria-hidden="true" /> Ação
-              </Button>
-            )}
-          </div>
-        </div>
+        {items.map((item, i) => {
+          const title = item.title || section;
+          const range = ranges[i];
+          const key = mediaOnlyKey(item.id);
+          return (
+            <div key={item.id} role="group" aria-label={title} className="flex">
+              <span className="flex w-12 shrink-0 flex-col py-2.5">
+                <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
+                  {range ? formatTime(range.start) : ""}
+                </span>
+                <span className="min-h-5 whitespace-nowrap text-sm leading-5 tabular-nums text-muted-foreground">
+                  {item.durationMin ? formatDuration(item.durationMin) : ""}
+                </span>
+              </span>
+              {/* Ícone da aba Mídia, em preto, com o fio da linha do tempo ligando os itens e descendo */}
+              <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
+                <span className={`h-[7px] w-px shrink-0 ${i === 0 ? "" : "bg-muted-foreground/40"}`} />
+                <span className="grid size-7 shrink-0 place-items-center text-foreground">
+                  <MonitorPlay className="size-5" />
+                </span>
+                <span className="w-px flex-1 bg-muted-foreground/40" />
+              </span>
+              <UnitTypeLabel label="Mídia" colorClass="text-foreground" className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
+              <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">{title}</span>
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 shrink-0 gap-1 px-2 text-muted-foreground"
+                      aria-label={`Editar ${title}`}
+                      onClick={() => setExtraEdit({ kind, id: item.id })}
+                    >
+                      <Pencil aria-hidden="true" /> Editar
+                    </Button>
+                  )}
+                </div>
+                {renderCards(key)}
+                {canEdit && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    aria-label={`Nova ação em ${title}`}
+                    onClick={() => setForm({ clientId: key })}
+                  >
+                    <Plus aria-hidden="true" /> Ação
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </section>
     );
   }
@@ -344,7 +374,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   }
 
   const orphans = orphanKeys(data.entries, service.plan);
-  const hasExtras = [MEDIA_PRE_KEY, MEDIA_POS_KEY].some((k) => !!data.extras?.[k] || (data.entries[k] ?? []).length > 0);
+  const hasExtras = data.extras.pre.length + data.extras.pos.length > 0;
   const avisosUnit = avisosEdit
     ? (service.plan?.sections ?? []).flatMap((sec) => sec.units ?? []).find((u) => u.clientId === avisosEdit)
     : undefined;
@@ -368,7 +398,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         ))}
       </div>
 
-      {mediaOnlyItem(MEDIA_PRE_KEY, "Pré-culto")}
+      {mediaOnlySection("pre")}
 
       {sections.map((section, si) => {
         const units = section.units ?? [];
@@ -492,7 +522,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         );
       })}
 
-      {mediaOnlyItem(MEDIA_POS_KEY, "Pós-culto")}
+      {mediaOnlySection("pos")}
 
       {orphans.length > 0 && (
         <section aria-label="Removidos do Roteiro" className="mb-4 flex flex-col gap-3">
@@ -554,21 +584,28 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         onChange={(crew) => void save({ ...data, crew })}
       />
 
-      {extraEdit && (
-        <MediaExtraDrawer
-          key={extraEdit.key}
-          open
-          onOpenChange={(open) => !open && setExtraEdit(null)}
-          kind={extraEdit.key === MEDIA_PRE_KEY ? "pre" : "pos"}
-          title={extraEdit.key === MEDIA_PRE_KEY ? "Pré-culto" : "Pós-culto"}
-          isNew={extraEdit.isNew}
-          durationMin={data.extras?.[extraEdit.key]?.durationMin ?? null}
-          cultoStart={cultoStart}
-          cultoEnd={cultoEnd}
-          onSave={(minutes) => saveExtra(extraEdit.key, minutes)}
-          onRemove={() => removeExtra(extraEdit.key, extraEdit.key === MEDIA_PRE_KEY ? "Pré-culto" : "Pós-culto")}
-        />
-      )}
+      {extraEdit && (() => {
+        const { kind, id } = extraEdit;
+        const items = data.extras[kind];
+        const item = id ? items.find((i) => i.id === id) ?? null : null;
+        return (
+          <MediaExtraDrawer
+            key={`${kind}-${id ?? "new"}`}
+            open
+            onOpenChange={(open) => !open && setExtraEdit(null)}
+            kind={kind}
+            item={item}
+            // O intervalo deste item com a duração que está na gaveta, contando os outros itens
+            rangeFor={(durationMin) => {
+              const list = item ? items.map((i) => (i.id === item.id ? { ...i, durationMin } : i)) : [...items, { durationMin }];
+              const at = item ? items.findIndex((i) => i.id === item.id) : list.length - 1;
+              return mediaOnlyRanges(kind, list, cultoStart, cultoEnd)[at];
+            }}
+            onSave={(values) => upsertExtra(kind, id, values)}
+            onRemove={() => id && removeExtra(kind, id)}
+          />
+        );
+      })()}
 
       {form && (
         <MediaEntryForm
