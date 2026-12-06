@@ -15,7 +15,7 @@ import { ClientService } from "@/prisma/models";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
 import { avisoKey, MEDIA_POS_KEY, MEDIA_PRE_KEY, orphanKeys } from "@/lib/media-keys";
 import type { AvisosState } from "@/lib/avisos-merge";
-import { Check, Clapperboard, Pencil, Plus } from "lucide-react";
+import { Check, MonitorPlay, Pencil, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
@@ -237,9 +237,10 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
 
   /**
    * Pré-culto e pós-culto: itens que só existem aqui, sem item no Roteiro (passagem de som, desligar o
-   * equipamento...). Uma linha da linha do tempo: o horário vem do culto e da duração (o pré-culto termina quando
-   * o culto começa; o pós-culto começa no término previsto), o ícone e "Mídia" em preto no lugar do tipo, o
-   * título e as ações. Criar e configurar passam pela gaveta (`MediaExtraDrawer`); quem edita vê "Adicionar ..."
+   * equipamento...). Um divisor como o das seções do culto ("Pré-culto · só para a Mídia", com o Editar da
+   * configuração) e uma linha da linha do tempo: o horário vem do culto e da duração (o pré-culto termina quando o
+   * culto começa; o pós-culto começa no término previsto), o ícone da aba Mídia e "Mídia" em preto no lugar do
+   * tipo, o título e as ações. Criar e configurar passam pela gaveta (`MediaExtraDrawer`); quem edita vê "Adicionar ..."
    * enquanto o item não existe.
    */
   function mediaOnlyItem(key: string, title: string) {
@@ -260,51 +261,59 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     const duration = extra?.durationMin ?? null;
     const start = key === MEDIA_PRE_KEY ? (cultoStart && duration ? new Date(cultoStart.getTime() - duration * 60_000) : null) : cultoEnd;
     return (
-      <section aria-label={title} className="mb-4 flex">
-        <span className="flex w-12 shrink-0 flex-col py-2.5">
-          <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
-            {start ? formatTime(start) : ""}
-          </span>
-          <span className="min-h-5 whitespace-nowrap text-sm leading-5 tabular-nums text-muted-foreground">
-            {duration ? formatDuration(duration) : ""}
-          </span>
-        </span>
-        <span className="flex w-10 shrink-0 justify-center pt-[11px] text-foreground" aria-hidden="true">
-          <Clapperboard className="size-5" />
-        </span>
-        <UnitTypeLabel label="Mídia" colorClass="text-foreground" className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
-        <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
-          <div className="flex min-w-0 flex-col">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">{title}</span>
-              {canEdit && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 shrink-0 gap-1 px-2 text-muted-foreground"
-                  aria-label={`Configurar ${title}`}
-                  onClick={() => setExtraEdit({ key, isNew: false })}
-                >
-                  <Pencil aria-hidden="true" /> Editar
-                </Button>
-              )}
-            </div>
-            <span className="text-sm leading-5 text-muted-foreground">Só na aba Mídia</span>
-          </div>
-          {renderCards(key)}
+      <section aria-label={title} className="mb-4 flex flex-col">
+        {/* Divisor como o das seções do culto, com "só para a Mídia" e o Editar (configuração) */}
+        <div className="mb-1.5 flex min-h-8 items-center gap-2 border-b border-border pb-1.5">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            {title} <span className="font-normal normal-case tracking-normal">· só para a Mídia</span>
+          </h2>
           {canEdit && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="self-start"
-              aria-label={`Nova ação em ${title}`}
-              onClick={() => setForm({ clientId: key })}
+              className="ml-auto h-7 shrink-0 gap-1 px-2 text-muted-foreground"
+              aria-label={`Configurar ${title}`}
+              onClick={() => setExtraEdit({ key, isNew: false })}
             >
-              <Plus aria-hidden="true" /> Ação
+              <Pencil aria-hidden="true" /> Editar
             </Button>
           )}
+        </div>
+        <div className="flex">
+          <span className="flex w-12 shrink-0 flex-col py-2.5">
+            <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
+              {start ? formatTime(start) : ""}
+            </span>
+            <span className="min-h-5 whitespace-nowrap text-sm leading-5 tabular-nums text-muted-foreground">
+              {duration ? formatDuration(duration) : ""}
+            </span>
+          </span>
+          {/* Ícone da aba Mídia, em preto, com o fio da linha do tempo descendo, como nos itens */}
+          <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
+            <span className="h-[7px] w-px shrink-0" />
+            <span className="grid size-7 shrink-0 place-items-center text-foreground">
+              <MonitorPlay className="size-5" />
+            </span>
+            <span className="w-px flex-1 bg-muted-foreground/40" />
+          </span>
+          <UnitTypeLabel label="Mídia" colorClass="text-foreground" className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
+          <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
+            <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">{title}</span>
+            {renderCards(key)}
+            {canEdit && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+                aria-label={`Nova ação em ${title}`}
+                onClick={() => setForm({ clientId: key })}
+              >
+                <Plus aria-hidden="true" /> Ação
+              </Button>
+            )}
+          </div>
         </div>
       </section>
     );
