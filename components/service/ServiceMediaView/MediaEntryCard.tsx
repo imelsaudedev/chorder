@@ -40,10 +40,6 @@ type Props = {
   sort?: { kind: string; index: number; count: number; onMove: (from: number, to: number) => void; onMoveBy: (delta: -1 | 1) => void };
 };
 
-// Mesmo desenho do seletor de tipo do bloco da cifra (`BlockEditor/TypeSelector`): bolinha da cor, nome, seta.
-const CHIP =
-  "flex h-6 shrink-0 items-center gap-1.5 rounded-sm border border-border bg-background px-2 text-xs font-medium text-foreground shadow-xs";
-
 function Dot({ color }: { color: string }) {
   return <span aria-hidden="true" className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
 }
@@ -110,10 +106,13 @@ export default function MediaEntryCard({
       }`}
     >
       <div className={`flex min-w-0 items-center gap-2 px-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
-        {/* Só informativa: trocar a função fica na gaveta de Editar. */}
-        <span className={CHIP}>
-          <Dot color={color} />
-          {name}
+        {/* Nome da função, só informativo (trocar fica na gaveta de Editar), sem caixa e na fonte das tarefas
+            (14/20). A bolinha fica centrada numa coluna de 16px, a da caixa de ✓; o nome, alinhado ao texto delas. */}
+        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 text-foreground">
+          <span className="flex w-4 shrink-0 justify-center">
+            <Dot color={color} />
+          </span>
+          <span className="truncate">{name}</span>
         </span>
         {crew.length > 0 && (
           <>
