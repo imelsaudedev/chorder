@@ -39,7 +39,8 @@ describe("TemplateMediaActions", () => {
     const luzes = await screen.findByRole("radio", { name: "Luzes" });
     fireEvent.click(luzes);
     fireEvent.change(screen.getByLabelText("Tarefa 1"), { target: { value: "Luz roxa no refrão" } });
-    fireEvent.change(screen.getByLabelText("Arquivo (opcional)"), { target: { value: "roteiro-luz.pdf" } });
+    fireEvent.click(screen.getByRole("button", { name: "Arquivo da tarefa 1" }));
+    fireEvent.change(screen.getByLabelText("Arquivo da tarefa 1 (só o nome)"), { target: { value: "roteiro-luz.pdf" } });
     fireEvent.click(screen.getByRole("button", { name: "Cores da tarefa 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Roxo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
@@ -48,10 +49,10 @@ describe("TemplateMediaActions", () => {
       mediaSeed: [
         {
           functionId: 4,
-          file: "roteiro-luz.pdf",
-          tasks: [{ text: "Luz roxa no refrão", colors: ["roxo"] }],
+          tasks: [{ text: "Luz roxa no refrão", colors: ["roxo"], file: "roteiro-luz.pdf" }],
           // espelho no formato anterior
           text: "Luz roxa no refrão",
+          file: "roteiro-luz.pdf",
           colors: ["roxo"],
         },
       ],
@@ -76,7 +77,7 @@ describe("TemplateMediaActions", () => {
     expect(onUpdate).toHaveBeenLastCalledWith({
       mediaSeed: [
         seed[0],
-        { ...seed[1], text: "Teste de luzes (cores)", tasks: [{ text: "Teste de luzes (cores)", colors: [] }] },
+        { ...seed[1], text: "Teste de luzes (cores)", tasks: [{ text: "Teste de luzes (cores)", colors: [], file: "" }] },
       ],
     });
   });

@@ -1,5 +1,5 @@
 import prisma from "@/prisma/client";
-import { legacyMirror, seedTasks } from "@/lib/media-tasks";
+import { legacyMirror, mergeByFunction, seedTasks } from "@/lib/media-tasks";
 import {
   EMPTY_SERVICE_MEDIA,
   type MediaSeed,
@@ -48,10 +48,11 @@ export function buildSeedMediaData(plan: SeedPlan, validFunctionIds: ReadonlySet
       const list = (unit.mediaSeed ?? [])
         .filter((a) => validFunctionIds.has(a.functionId))
         .map((a) => {
-          const tasks = seedTasks(a).map((t) => ({ id: crypto.randomUUID(), text: t.text, colors: t.colors, done: false }));
-          return { id: crypto.randomUUID(), functionId: a.functionId, file: a.file ?? "", tasks, ...legacyMirror(tasks) };
+          const tasks = seedTasks(a).map((t) => ({ id: crypto.randomUUID(), ...t, done: false }));
+          return { id: crypto.randomUUID(), functionId: a.functionId, tasks, ...legacyMirror(tasks) };
         });
-      if (list.length > 0) entries[unit.clientId] = list;
+      // Um cartão por função no item, como na aba Mídia.
+      if (list.length > 0) entries[unit.clientId] = mergeByFunction(list);
     }
   }
   return Object.keys(entries).length > 0 ? { entries, crew: [], labels: {} } : null;

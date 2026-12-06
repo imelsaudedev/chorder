@@ -8,24 +8,29 @@ import { useState } from "react";
 import MediaEntryFields, { canSaveDraft, filledTasks, newTaskDraft, type MediaEntryDraft } from "./MediaEntryFields";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
-export type MediaEntryValues = { functionId: number; file: string; tasks: MediaTask[] };
+export type MediaEntryValues = { functionId: number; tasks: MediaTask[] };
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   functions: MediaFunctionItem[];
-  /** Entrada em edição; ausente = adicionar. */
+  /** Cartão em edição; ausente = nova ação. */
   entry?: MediaEntry;
+  /** Função já marcada numa ação nova (a primeira que o item ainda não tem). */
+  defaultFunctionId?: number | null;
   onSubmit: (values: MediaEntryValues) => void;
 };
 
-/** Adicionar ou editar uma ação da Mídia (gaveta no celular, painel à direita no desktop). */
-export default function MediaEntryForm({ open, onOpenChange, functions, entry, onSubmit }: Props) {
+/**
+ * Nova ação ou edição do cartão de uma função (gaveta no celular, painel à direita no desktop). Uma ação nova
+ * numa função que o item já tem entra como tarefas no cartão dela (quem decide é a aba Mídia, ao salvar).
+ */
+export default function MediaEntryForm({ open, onOpenChange, functions, entry, defaultFunctionId, onSubmit }: Props) {
   const existing = entry ? entryTasks(entry) : [];
   const [draft, setDraft] = useState<MediaEntryDraft>({
-    functionId: entry?.functionId ?? functions[0]?.id ?? null,
-    file: entry?.file ?? "",
-    tasks: existing.length > 0 ? existing.map(({ id, text, colors }) => ({ id, text, colors })) : [newTaskDraft()],
+    functionId: entry?.functionId ?? defaultFunctionId ?? functions[0]?.id ?? null,
+    tasks:
+      existing.length > 0 ? existing.map(({ id, text, colors, file }) => ({ id, text, colors, file })) : [newTaskDraft()],
   });
   const fn = functions.find((f) => f.id === draft.functionId);
 
@@ -36,11 +41,11 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
     const doneById = new Map(existing.map((t) => [t.id, t.done]));
     onSubmit({
       functionId: draft.functionId,
-      file: draft.file.trim(),
       tasks: filledTasks(draft).map((t) => ({
         id: t.id,
         text: t.text.trim(),
         colors: fn?.usesColors ? t.colors : [],
+        file: t.file.trim(),
         done: doneById.get(t.id) ?? false,
       })),
     });

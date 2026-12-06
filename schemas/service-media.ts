@@ -47,28 +47,38 @@ export const mediaColorSchema = z.string().refine(
   { message: "Cor inválida" }
 );
 
-/** Uma tarefa dentro de uma ação: o que fazer, cores (se a função usa cores) e o ✓ dela. */
-export const mediaTaskSchema = z.object({
-  id: z.string().min(1).max(64),
-  text: z.string().trim().min(1).max(300),
-  colors: z.array(mediaColorSchema).max(8).default([]),
-  done: z.boolean(),
-});
+/**
+ * Uma tarefa dentro de uma ação: o que fazer, cores (se a função usa cores), o arquivo a usar (só o nome) e o ✓
+ * dela. Precisa do texto ou do arquivo.
+ */
+export const mediaTaskSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    text: z.string().trim().max(300),
+    colors: z.array(mediaColorSchema).max(8).default([]),
+    file: z.string().trim().max(200).default(""),
+    done: z.boolean(),
+  })
+  .refine((t) => t.text !== "" || t.file !== "", { message: "Informe o que fazer ou o arquivo" });
 export type MediaTask = z.infer<typeof mediaTaskSchema>;
 
 /** Tarefa pré-salva num modelo (sem id nem ✓, que só existem no culto). */
-export const mediaSeedTaskSchema = z.object({
-  text: z.string().trim().min(1).max(300),
-  colors: z.array(mediaColorSchema).max(8).default([]),
-});
+export const mediaSeedTaskSchema = z
+  .object({
+    text: z.string().trim().max(300),
+    colors: z.array(mediaColorSchema).max(8).default([]),
+    file: z.string().trim().max(200).default(""),
+  })
+  .refine((t) => t.text !== "" || t.file !== "", { message: "Informe o que fazer ou o arquivo" });
 
 /**
- * Uma ação da Mídia: uma ou mais tarefas (o que fazer) e, se for o caso, o arquivo a usar (só o nome: o arquivo em
- * si não é guardado). Precisa de pelo menos uma tarefa ou do arquivo.
+ * Uma ação da Mídia: o cartão de **uma função** num item (há um só por função em cada item), com as tarefas dela
+ * (o que fazer, cores, arquivo e ✓ de cada uma).
  *
- * `tasks` é o formato atual. `text`, `colors` e `done` são o formato anterior às tarefas, que continua gravado
- * como espelho (texto das tarefas, só as cores originais, ✓ quando todas estão feitas; `lib/media-tasks.ts`) para
- * o código antigo seguir lendo a camada se o deploy voltar atrás. Ação antiga sem `tasks` vale como uma tarefa.
+ * `tasks` é o formato atual. `text`, `file`, `colors` e `done` são o formato anterior às tarefas, que continua
+ * gravado como espelho (texto das tarefas, o primeiro arquivo, só as cores originais, ✓ quando todas estão feitas;
+ * `lib/media-tasks.ts`) para o código antigo seguir lendo a camada se o deploy voltar atrás. Ação antiga sem
+ * `tasks` vale como uma tarefa, e várias da mesma função no mesmo item aparecem (e são gravadas) como um cartão.
  */
 export const mediaEntrySchema = z
   .object({

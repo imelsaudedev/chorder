@@ -1,35 +1,65 @@
 import { MEDIA_COLORS, type MediaEntry, type MediaSeed, type MediaTask } from "@/schemas/service-media";
 
-// Tarefas de uma ação da Mídia. O formato atual é `entry.tasks`; `text`, `colors` e `done`
-// da ação são o formato anterior, mantido como espelho para o código antigo (rollback).
+// Tarefas de uma ação da Mídia. Uma ação é o cartão de uma função num item (uma por
+// função); as tarefas ficam em `entry.tasks`. `text`, `file`, `colors` e `done` da ação
+// são o formato anterior, mantido como espelho para o código antigo (rollback).
 
 const LEGACY_COLORS: ReadonlySet<string> = new Set(MEDIA_COLORS);
 
-/** Tarefas da ação; ação antiga (sem `tasks`) vale como uma tarefa com o texto e as cores dela. */
-export function entryTasks(entry: Pick<MediaEntry, "id" | "text" | "colors" | "done" | "tasks">): MediaTask[] {
+type LegacyFields = Pick<MediaEntry, "id" | "text" | "file" | "colors" | "done" | "tasks">;
+
+/**
+ * Tarefas da ação. Ação antiga (sem `tasks`) vale como uma tarefa com o texto, as cores, o arquivo e o ✓ dela;
+ * sem texto nem arquivo, nenhuma.
+ */
+export function entryTasks(entry: LegacyFields): MediaTask[] {
   if (entry.tasks) return entry.tasks;
   const text = entry.text.trim();
-  return text ? [{ id: `${entry.id}-1`, text, colors: [...entry.colors], done: entry.done }] : [];
+  const file = entry.file.trim();
+  if (!text && !file) return [];
+  return [{ id: `${entry.id}-1`, text, colors: [...entry.colors], file, done: entry.done }];
 }
 
 /**
- * Espelho no formato antigo: texto das tarefas juntas, só as cores originais (sem meia/meia) e ✓ quando todas
- * estão feitas (sem tarefas, vale o ✓ da própria ação, a de só arquivo).
+ * Espelho no formato antigo: texto das tarefas juntas, o primeiro arquivo, só as cores originais (sem meia/meia)
+ * e ✓ quando todas estão feitas.
  */
-export function legacyMirror(tasks: Pick<MediaTask, "text" | "colors" | "done">[], fallbackDone = false) {
+export function legacyMirror(tasks: Pick<MediaTask, "text" | "colors" | "done" | "file">[], fallbackDone = false) {
   const text = tasks
     .map((t) => t.text.trim())
     .filter(Boolean)
     .join(" · ")
     .slice(0, 500);
+  const file = (tasks.find((t) => t.file?.trim())?.file ?? "").trim().slice(0, 200);
   const colors = [...new Set(tasks.flatMap((t) => t.colors).filter((c) => LEGACY_COLORS.has(c)))] as MediaEntry["colors"];
   const done = tasks.length > 0 ? tasks.every((t) => t.done) : fallbackDone;
-  return { text, colors, done };
+  return { text, file, colors, done };
 }
 
 /** A ação com estas tarefas, e o espelho antigo atualizado. */
 export function withTasks<E extends MediaEntry>(entry: E, tasks: MediaTask[]): E & { tasks: MediaTask[] } {
   return { ...entry, tasks, ...legacyMirror(tasks, entry.done) };
+}
+
+/**
+ * Um cartão por função: junta as ações da mesma função (as antigas, de antes do cartão único, ou as que caíram
+ * juntas ao trocar de função) na primeira delas, com as tarefas na ordem em que estavam. As que já são únicas
+ * voltam como estão.
+ */
+export function mergeByFunction(list: MediaEntry[]): MediaEntry[] {
+  const out: MediaEntry[] = [];
+  const index = new Map<number, number>();
+  for (const entry of list) {
+    const at = index.get(entry.functionId);
+    if (at === undefined) {
+      index.set(entry.functionId, out.length);
+      out.push(entry);
+      continue;
+    }
+    const first = out[at];
+    out[at] = withTasks(first, [...entryTasks(first), ...entryTasks(entry)]);
+  }
+  return out;
 }
 
 /** Feitas e total, para o "2/3" do cartão. */
@@ -45,9 +75,12 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   return next;
 }
 
+export type SeedTask = { text: string; colors: string[]; file: string };
+
 /** Tarefas de uma ação pré-salva num modelo; a antiga (sem `tasks`) vale como uma. */
-export function seedTasks(seed: Pick<MediaSeed, "text" | "colors" | "tasks">): { text: string; colors: string[] }[] {
-  if (seed.tasks) return seed.tasks;
+export function seedTasks(seed: Pick<MediaSeed, "text" | "colors" | "tasks" | "file">): SeedTask[] {
+  if (seed.tasks) return seed.tasks.map((t) => ({ text: t.text, colors: t.colors, file: t.file ?? "" }));
   const text = seed.text.trim();
-  return text ? [{ text, colors: [...(seed.colors ?? [])] }] : [];
+  const file = (seed.file ?? "").trim();
+  return text || file ? [{ text, colors: [...(seed.colors ?? [])], file }] : [];
 }

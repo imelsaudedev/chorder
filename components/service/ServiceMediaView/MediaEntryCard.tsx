@@ -12,8 +12,8 @@ import LeaderAvatars, { type LeaderPerson } from "@/components/service/LeaderAva
 import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { usePointerSort } from "@/hooks/usePointerSort";
 import { entryTasks, taskProgress } from "@/lib/media-tasks";
-import type { MediaEntry } from "@/schemas/service-media";
-import { ArrowDown, ArrowUp, Check, ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import type { MediaEntry, MediaTask } from "@/schemas/service-media";
+import { Check, ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import ColorDot from "./ColorDot";
 import { fileIcon } from "./entryIcon";
@@ -23,19 +23,16 @@ type Props = {
   entry: MediaEntry;
   fn: MediaFunctionItem | undefined;
   functions: MediaFunctionItem[];
-  /** Quem está na equipe do dia nesta função: as fotos aparecem entre a etiqueta e o texto. */
+  /** Quem está na equipe do dia nesta função: as fotos aparecem no cabeçalho do cartão. */
   crew: LeaderPerson[];
   canEdit: boolean;
+  /** Troca a função do cartão (se o item já tem um cartão da nova função, os dois se juntam). */
   onChangeFunction: (functionId: number) => void;
-  /** Marca ou desmarca uma tarefa; sem `taskId`, a ação de só arquivo (que não tem tarefas). */
-  onToggleDone: (taskId?: string) => void;
+  onToggleTask: (taskId: string) => void;
+  /** Reordena as tarefas do cartão (índices de "tirar e inserir"). */
+  onMoveTask: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
-  /**
-   * Reordenar as ações da mesma chave: o cartão inteiro arrasta (sem alça; no toque, segurando). `index` e
-   * `count` são a posição entre os cartões visíveis; `onMoveBy` é o "Mover para cima/baixo" do menu e do teclado.
-   */
-  sort?: { kind: string; index: number; count: number; onMove: (from: number, to: number) => void; onMoveBy: (delta: -1 | 1) => void };
 };
 
 // Mesmo desenho do seletor de tipo do bloco da cifra (`BlockEditor/TypeSelector`): bolinha da cor, nome, seta.
@@ -47,211 +44,221 @@ function Dot({ color }: { color: string }) {
 }
 
 /**
- * Nota ou arquivo da Mídia num item do roteiro. Fundo e borda são um tom leve da cor da função (sem borda
- * lateral). Tudo centralizado na vertical. A partir de `sm` fica numa linha só, com o texto a 12px da
- * etiqueta. Quem edita troca a função pela própria etiqueta.
+ * O cartão de uma função num item do roteiro (um por função; ficam lado a lado). Fundo e borda são um tom leve da
+ * cor da função. No cabeçalho, a etiqueta da função (quem edita troca por ela), as fotos da equipe do dia, o
+ * progresso (`2/3`, quando há mais de uma tarefa) e editar/remover. Embaixo, as tarefas, cada uma com o seu ✓, as
+ * cores e o arquivo; quem edita reordena arrastando a tarefa (no toque, segurando) ou com Alt+↑/↓.
  */
-export default function MediaEntryCard({ entry, fn, functions, crew, canEdit, onChangeFunction, onToggleDone, onEdit, onRemove, sort }: Props) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  usePointerSort({
-    kind: sort?.kind ?? "media-entry-off",
-    itemRef: cardRef,
-    // Sem alça: o cartão inteiro arrasta; quem não edita ou não pode reordenar não arrasta nada.
-    handleRef: canEdit && sort ? cardRef : { current: null },
-    onMove: (from, to) => sort?.onMove(from.index, to.index),
-    wholeItem: true,
-  });
+export default function MediaEntryCard({
+  entry,
+  fn,
+  functions,
+  crew,
+  canEdit,
+  onChangeFunction,
+  onToggleTask,
+  onMoveTask,
+  onEdit,
+  onRemove,
+}: Props) {
   const tasks = entryTasks(entry);
-  const many = tasks.length > 1;
-  const single = tasks[0];
   const progress = taskProgress(tasks);
-  const allDone = tasks.length > 0 ? progress.done === progress.total : entry.done;
+  const allDone = tasks.length > 0 && progress.done === progress.total;
   const color = fn?.color ?? "#6b7280";
   const name = fn?.name ?? "Sem função";
-  const FileIcon = fileIcon(entry.file);
-  // Ícone na cor da função, legível nos dois temas (o mesmo cálculo do `Tag`)
+  const kind = `media-tasks-${entry.id}`;
+  // Ícone do arquivo na cor da função, legível nos dois temas (o mesmo cálculo do `Tag`)
   const iconStyle = { "--ic": readableTint(color).foreground, "--ic-dark": readableTintDark(color).foreground } as React.CSSProperties;
+
   return (
     <div
-      ref={cardRef}
       data-testid="media-entry"
-      data-sort-item={sort?.kind}
-      tabIndex={canEdit && sort ? 0 : undefined}
-      aria-keyshortcuts={canEdit && sort ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-      onKeyDown={(e) => {
-        // Teclado: Alt+↑/↓ move a ação, como o arrastar.
-        if (!canEdit || !sort || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-        e.preventDefault();
-        sort.onMoveBy(e.key === "ArrowUp" ? -1 : 1);
-      }}
       style={{
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className={`flex items-start rounded-lg border py-2 pl-1.5 pr-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
-        canEdit && sort ? "select-none [-webkit-touch-callout:none]" : ""
-      }`}
+      className="flex min-w-0 flex-col gap-1.5 rounded-lg border py-2 pl-1.5 pr-1.5"
     >
-      {/* Uma tarefa (ou só arquivo): a caixa é da ação. Várias: cada tarefa tem a sua, embaixo.
-          Quem só lê vê a caixa desabilitada (estado, não ação). */}
-      {!many && (
-        <CheckButton
-          checked={allDone}
-          color={color}
-          disabled={!canEdit}
-          className="-my-1"
-          onClick={() => onToggleDone(single?.id)}
-          aria-label={allDone ? (canEdit ? "Marcar como pendente" : "Feito") : canEdit ? "Marcar como feito" : "Pendente"}
-        />
-      )}
-      {/* caixa → etiqueta: 8px: 4px do alvo do check + 4px */}
-      <div className={`flex min-w-0 flex-1 flex-col gap-1.5 ${many ? "pl-1.5" : "pl-1 sm:flex-row sm:items-start sm:gap-3"}`}>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {canEdit ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={`Função: ${name}. Trocar`} className={`${CHIP} cursor-pointer transition-colors hover:bg-surface-subtle`}>
-                  <Dot color={color} />
-                  {name}
-                  <ChevronDown size={10} className="text-faint-foreground" aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-fit">
-                {functions.map((f) => (
-                  <DropdownMenuItem key={f.id} onClick={() => onChangeFunction(f.id)} className="cursor-pointer gap-2 text-xs">
-                    <Dot color={f.color} />
-                    {f.name}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <span className={CHIP}>
-              <Dot color={color} />
-              {name}
-            </span>
-          )}
-          {!many && single?.colors.map((c) => <ColorDot key={c} value={c} />)}
-          {crew.length > 0 && (
-            <>
-              <LeaderAvatars people={crew} />
-              <span className="sr-only">Equipe: {crew.map((p) => p.name).join(", ")}</span>
-            </>
-          )}
-          {many && (
-            <span
-              className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${allDone ? "text-success-text" : "text-muted-foreground"}`}
-              aria-label={`${progress.done} de ${progress.total} tarefas feitas`}
-            >
-              {allDone && <Check className="size-3.5" aria-hidden="true" />}
-              {progress.done}/{progress.total}
-            </span>
-          )}
-        </div>
-        {/* A ação: o que fazer (caption do DS, 14px) e, se houver, o arquivo a usar numa etiqueta com o ícone do tipo,
-            na cor da função. Como o rótulo de um checkbox, clicar no texto também marca (quem edita). */}
-        {(!many || entry.file) && (
-        <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 sm:py-0.5">
-          {!many && single && (
-            <span
-              onClick={canEdit ? () => onToggleDone(single.id) : undefined}
-              className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${allDone ? "text-muted-foreground line-through" : "text-foreground"}`}
-            >
-              {single.text}
-            </span>
-          )}
-          {entry.file && (
-            <span
-              className={`inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-background/70 px-1.5 text-xs leading-5 ${allDone ? "text-muted-foreground" : "text-foreground"}`}
-            >
-              <FileIcon
-                aria-hidden="true"
-                style={iconStyle}
-                className="size-3.5 shrink-0 text-(--ic) dark:text-(--ic-dark)"
-              />
-              <span className="sr-only">Arquivo: </span>
-              <span className="truncate">{entry.file}</span>
-            </span>
-          )}
-        </div>
-        )}
-        {many && (
-          <ul aria-label="Tarefas" className="flex flex-col gap-1.5 pt-0.5">
-            {tasks.map((t) => (
-              <li key={t.id} className="-ml-1.5 flex items-start">
-                <CheckButton
-                  checked={t.done}
-                  color={color}
-                  disabled={!canEdit}
-                  className="-my-1"
-                  onClick={() => onToggleDone(t.id)}
-                  aria-label={`${t.text}: ${t.done ? (canEdit ? "marcar como pendente" : "feita") : canEdit ? "marcar como feita" : "pendente"}`}
-                />
-                <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pl-1">
-                  <span
-                    onClick={canEdit ? () => onToggleDone(t.id) : undefined}
-                    className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${t.done ? "text-muted-foreground line-through" : "text-foreground"}`}
-                  >
-                    {t.text}
-                  </span>
-                  {t.colors.map((c) => (
-                    <ColorDot key={c} value={c} />
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {canEdit && (
-        <>
-          {/* A partir de `sm`: Editar e Remover direto na tira; no celular, num menu ⋮ (menos botões no espaço apertado) */}
-          <div className="-my-1 flex shrink-0 items-start max-sm:hidden">
-            <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onEdit} aria-label="Editar">
-              <Pencil />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 text-muted-foreground hover:text-destructive"
-              onClick={onRemove}
-              aria-label="Remover"
-            >
-              <Trash2 />
-            </Button>
-          </div>
+      <div className="flex min-w-0 items-center gap-1.5 pl-1">
+        {canEdit ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 text-muted-foreground sm:hidden" aria-label="Mais ações">
-                <MoreVertical />
-              </Button>
+              <button type="button" aria-label={`Função: ${name}. Trocar`} className={`${CHIP} cursor-pointer transition-colors hover:bg-surface-subtle`}>
+                <Dot color={color} />
+                {name}
+                <ChevronDown size={10} className="text-faint-foreground" aria-hidden="true" />
+              </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {sort && sort.count > 1 && (
-                <>
-                  <DropdownMenuItem disabled={sort.index === 0} onClick={() => sort.onMoveBy(-1)} className="cursor-pointer gap-2">
-                    <ArrowUp className="size-4" aria-hidden="true" /> Mover para cima
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={sort.index === sort.count - 1}
-                    onClick={() => sort.onMoveBy(1)}
-                    className="cursor-pointer gap-2"
-                  >
-                    <ArrowDown className="size-4" aria-hidden="true" /> Mover para baixo
-                  </DropdownMenuItem>
-                </>
-              )}
-              <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
-                <Pencil className="size-4" aria-hidden="true" /> Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onRemove} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
-                <Trash2 className="size-4" aria-hidden="true" /> Remover
-              </DropdownMenuItem>
+            <DropdownMenuContent align="start" className="min-w-fit">
+              {functions.map((f) => (
+                <DropdownMenuItem key={f.id} onClick={() => onChangeFunction(f.id)} className="cursor-pointer gap-2 text-xs">
+                  <Dot color={f.color} />
+                  {f.name}
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </>
-      )}
+        ) : (
+          <span className={CHIP}>
+            <Dot color={color} />
+            {name}
+          </span>
+        )}
+        {crew.length > 0 && (
+          <>
+            <LeaderAvatars people={crew} />
+            <span className="sr-only">Equipe: {crew.map((p) => p.name).join(", ")}</span>
+          </>
+        )}
+        <span className="flex-1" />
+        {tasks.length > 1 && (
+          <span
+            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${allDone ? "text-success-text" : "text-muted-foreground"}`}
+            aria-label={`${progress.done} de ${progress.total} tarefas feitas`}
+          >
+            {allDone && <Check className="size-3.5" aria-hidden="true" />}
+            {progress.done}/{progress.total}
+          </span>
+        )}
+        {canEdit && (
+          <>
+            {/* A partir de `sm`: Editar e Remover direto no cabeçalho; no celular, num menu ⋮ */}
+            <div className="-my-1 flex shrink-0 items-center max-sm:hidden">
+              <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onEdit} aria-label={`Editar ${name}`}>
+                <Pencil />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 text-muted-foreground hover:text-destructive"
+                onClick={onRemove}
+                aria-label={`Remover ${name}`}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 text-muted-foreground sm:hidden" aria-label="Mais ações">
+                  <MoreVertical />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
+                  <Pencil className="size-4" aria-hidden="true" /> Editar
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onRemove} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
+                  <Trash2 className="size-4" aria-hidden="true" /> Remover
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+      </div>
+
+      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col gap-1">
+        {tasks.map((task, index) => (
+          <TaskLine
+            key={task.id}
+            task={task}
+            index={index}
+            count={tasks.length}
+            kind={kind}
+            color={color}
+            iconStyle={iconStyle}
+            canEdit={canEdit}
+            onToggle={() => onToggleTask(task.id)}
+            onMove={onMoveTask}
+          />
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function TaskLine({
+  task,
+  index,
+  count,
+  kind,
+  color,
+  iconStyle,
+  canEdit,
+  onToggle,
+  onMove,
+}: {
+  task: MediaTask;
+  index: number;
+  count: number;
+  kind: string;
+  color: string;
+  iconStyle: React.CSSProperties;
+  canEdit: boolean;
+  onToggle: () => void;
+  onMove: (from: number, to: number) => void;
+}) {
+  const ref = useRef<HTMLLIElement>(null);
+  const sortable = canEdit && count > 1;
+  // Sem alça: a linha inteira arrasta (no toque, segurando); a caixa e o texto continuam marcando.
+  usePointerSort({
+    kind,
+    itemRef: ref,
+    handleRef: sortable ? ref : { current: null },
+    onMove: (from, to) => onMove(from.index, to.index),
+    wholeItem: true,
+  });
+  const FileIcon = fileIcon(task.file);
+  const label = task.text || task.file;
+
+  return (
+    <li
+      ref={ref}
+      data-sort-item={kind}
+      tabIndex={sortable ? 0 : undefined}
+      aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+      onKeyDown={(e) => {
+        // Teclado: Alt+↑/↓ move a tarefa, como o arrastar.
+        if (!sortable || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+        e.preventDefault();
+        const to = e.key === "ArrowUp" ? index - 1 : index + 1;
+        if (to >= 0 && to < count) onMove(index, to);
+      }}
+      className={`flex min-w-0 items-start rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+        sortable ? "select-none [-webkit-touch-callout:none]" : ""
+      }`}
+    >
+      {/* Quem só lê vê a caixa desabilitada (estado, não ação) */}
+      <CheckButton
+        checked={task.done}
+        color={color}
+        disabled={!canEdit}
+        className="-my-1"
+        onClick={onToggle}
+        aria-label={`${label}: ${task.done ? (canEdit ? "marcar como pendente" : "feita") : canEdit ? "marcar como feita" : "pendente"}`}
+      />
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pl-1">
+        {task.colors.map((c) => (
+          <ColorDot key={c} value={c} />
+        ))}
+        {task.text && (
+          <span
+            onClick={canEdit ? onToggle : undefined}
+            className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${task.done ? "text-muted-foreground line-through" : "text-foreground"}`}
+          >
+            {task.text}
+          </span>
+        )}
+        {task.file && (
+          <span
+            className={`inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-background/70 px-1.5 text-xs leading-5 ${task.done ? "text-muted-foreground" : "text-foreground"}`}
+          >
+            <FileIcon aria-hidden="true" style={iconStyle} className="size-3.5 shrink-0 text-(--ic) dark:text-(--ic-dark)" />
+            <span className="sr-only">Arquivo: </span>
+            <span className="truncate">{task.file}</span>
+          </span>
+        )}
+      </span>
+    </li>
   );
 }

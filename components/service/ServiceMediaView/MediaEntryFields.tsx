@@ -6,18 +6,17 @@ import { Label } from "@/components/ui/label";
 import { TogglePill } from "@/components/ui/toggle-pill";
 import { usePointerSort } from "@/hooks/usePointerSort";
 import { moveItem } from "@/lib/media-tasks";
-import { GripVertical, Palette, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Palette, Paperclip, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import ColorDot from "./ColorDot";
 import ColorPicker from "./ColorPicker";
 import type { MediaFunctionItem } from "./useServiceMedia";
 
 /** Uma tarefa no formulário (o ✓ fica com a ação salva; aqui só o que se edita). */
-export type MediaTaskDraft = { id: string; text: string; colors: string[] };
+export type MediaTaskDraft = { id: string; text: string; colors: string[]; file: string };
 
 export type MediaEntryDraft = {
   functionId: number | null;
-  file: string;
   tasks: MediaTaskDraft[];
 };
 
@@ -30,12 +29,12 @@ type Props = {
   autoFocus?: boolean;
 };
 
-export const newTaskDraft = (): MediaTaskDraft => ({ id: crypto.randomUUID(), text: "", colors: [] });
+export const newTaskDraft = (): MediaTaskDraft => ({ id: crypto.randomUUID(), text: "", colors: [], file: "" });
 
 /**
- * Os campos de uma ação da Mídia (função, tarefas, arquivo opcional): iguais na gaveta da aba Mídia e no editor
- * de modelos, que guarda a ação pré-salva. Cada tarefa tem o que fazer e, se a função usa cores, as cores dela;
- * as tarefas se reordenam pela alça.
+ * Os campos do cartão de uma função na Mídia (função e tarefas): iguais na gaveta da aba Mídia e no editor de
+ * modelos, que guarda a ação pré-salva. Cada tarefa tem o que fazer, o arquivo (opcional, pelo clipe) e, se a
+ * função usa cores, as cores dela; as tarefas se reordenam pela alça.
  */
 export default function MediaEntryFields({ functions, value, onChange, idPrefix = "media", autoFocus = false }: Props) {
   const fn = functions.find((f) => f.id === value.functionId);
@@ -81,8 +80,7 @@ export default function MediaEntryFields({ functions, value, onChange, idPrefix 
               usesColors={!!fn?.usesColors}
               colorsOpen={openColors === task.id}
               autoFocus={(autoFocus && index === 0 && tasks.length === 1) || focusId === task.id}
-              onText={(text) => updateTask(task.id, { text })}
-              onColors={(colors) => updateTask(task.id, { colors })}
+              onChange={(patch) => updateTask(task.id, patch)}
               onToggleColors={() => setOpenColors(openColors === task.id ? null : task.id)}
               onRemove={() => setTasks(tasks.filter((t) => t.id !== task.id))}
               onMove={(from, to) => setTasks(moveItem(tasks, from, to))}
@@ -94,22 +92,12 @@ export default function MediaEntryFields({ functions, value, onChange, idPrefix 
           <Plus className="size-4" /> Tarefa
         </Button>
       </div>
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${idPrefix}-file`}>Arquivo (opcional)</Label>
-        <Input
-          id={`${idPrefix}-file`}
-          className="h-11"
-          value={value.file}
-          maxLength={200}
-          placeholder="Ex.: slide-retiro.png"
-          onChange={(e) => set({ file: e.target.value })}
-        />
-        <p className="text-xs text-muted-foreground">Só o nome: o arquivo em si não é guardado aqui.</p>
-      </div>
     </>
   );
 }
+
+const ICON_BUTTON =
+  "flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-0.5 rounded-md px-1.5 text-muted-foreground hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function TaskRow({
   kind,
@@ -119,8 +107,7 @@ function TaskRow({
   usesColors,
   colorsOpen,
   autoFocus,
-  onText,
-  onColors,
+  onChange,
   onToggleColors,
   onRemove,
   onMove,
@@ -133,8 +120,7 @@ function TaskRow({
   usesColors: boolean;
   colorsOpen: boolean;
   autoFocus: boolean;
-  onText: (text: string) => void;
-  onColors: (colors: string[]) => void;
+  onChange: (patch: Partial<MediaTaskDraft>) => void;
   onToggleColors: () => void;
   onRemove: () => void;
   onMove: (from: number, to: number) => void;
@@ -142,6 +128,9 @@ function TaskRow({
 }) {
   const rowRef = useRef<HTMLLIElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
+  // O campo do arquivo aparece pelo clipe, ou já aberto quando a tarefa tem arquivo.
+  const [fileOpen, setFileOpen] = useState(task.file !== "");
+  const n = index + 1;
   usePointerSort({ kind, itemRef: rowRef, handleRef, onMove: (from, to) => onMove(from.index, to.index) });
 
   function onHandleKey(e: React.KeyboardEvent) {
@@ -161,7 +150,7 @@ function TaskRow({
             tabIndex={0}
             // a gaveta não deve entender o arraste como "puxar para fechar"
             data-vaul-no-drag
-            aria-label={`Reordenar a tarefa ${index + 1}. Use as setas para cima e para baixo para mover.`}
+            aria-label={`Reordenar a tarefa ${n}. Use as setas para cima e para baixo para mover.`}
             onKeyDown={onHandleKey}
             className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground active:cursor-grabbing focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
@@ -172,25 +161,34 @@ function TaskRow({
           value={task.text}
           maxLength={300}
           autoFocus={autoFocus}
-          aria-label={`Tarefa ${index + 1}`}
-          placeholder={index === 0 ? "Ex.: subir o playback" : `Tarefa ${index + 1}`}
-          onChange={(e) => onText(e.target.value)}
+          aria-label={`Tarefa ${n}`}
+          placeholder={index === 0 ? "Ex.: subir o playback" : `Tarefa ${n}`}
+          onChange={(e) => onChange({ text: e.target.value })}
           onKeyDown={(e) => {
             // Enter cria a próxima tarefa, sem enviar o formulário.
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (task.text.trim()) onEnter();
+              if (task.text.trim() || task.file.trim()) onEnter();
             }
           }}
           className="h-11 flex-1"
         />
+        <button
+          type="button"
+          onClick={() => setFileOpen(!fileOpen)}
+          aria-expanded={fileOpen}
+          aria-label={`Arquivo da tarefa ${n}${task.file ? `: ${task.file}` : ""}`}
+          className={`ml-1 ${ICON_BUTTON} ${task.file ? "text-foreground" : ""}`}
+        >
+          <Paperclip className="size-4" />
+        </button>
         {usesColors && (
           <button
             type="button"
             onClick={onToggleColors}
             aria-expanded={colorsOpen}
-            aria-label={`Cores da tarefa ${index + 1}${task.colors.length ? ` (${task.colors.length})` : ""}`}
-            className="ml-1 flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-0.5 rounded-md px-1.5 text-muted-foreground hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            aria-label={`Cores da tarefa ${n}${task.colors.length ? ` (${task.colors.length})` : ""}`}
+            className={ICON_BUTTON}
           >
             {task.colors.length === 0 ? (
               <Palette className="size-5" />
@@ -204,21 +202,34 @@ function TaskRow({
           <button
             type="button"
             onClick={onRemove}
-            aria-label={`Remover a tarefa ${index + 1}`}
+            aria-label={`Remover a tarefa ${n}`}
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <Trash2 className="size-4" />
           </button>
         )}
       </div>
-      {usesColors && colorsOpen && <ColorPicker value={task.colors} onChange={onColors} onClose={onToggleColors} />}
+      {fileOpen && (
+        <div className={`flex flex-col gap-1 ${count > 1 ? "pl-8" : ""}`}>
+          <Input
+            value={task.file}
+            maxLength={200}
+            aria-label={`Arquivo da tarefa ${n} (só o nome)`}
+            placeholder="Nome do arquivo. Ex.: slide-retiro.png"
+            onChange={(e) => onChange({ file: e.target.value })}
+            className="h-11"
+          />
+        </div>
+      )}
+      {usesColors && colorsOpen && (
+        <ColorPicker value={task.colors} onChange={(colors) => onChange({ colors })} onClose={onToggleColors} />
+      )}
     </li>
   );
 }
 
-/** Tarefas preenchidas (as em branco são ignoradas ao salvar). */
-export const filledTasks = (d: MediaEntryDraft) => d.tasks.filter((t) => t.text.trim().length > 0);
+/** Tarefas preenchidas (texto ou arquivo); as em branco são ignoradas ao salvar. */
+export const filledTasks = (d: MediaEntryDraft) => d.tasks.filter((t) => t.text.trim() || t.file.trim());
 
-/** Pode salvar? Precisa de função e de alguma tarefa ou do arquivo. */
-export const canSaveDraft = (d: MediaEntryDraft) =>
-  d.functionId !== null && (filledTasks(d).length > 0 || d.file.trim().length > 0);
+/** Pode salvar? Precisa de função e de alguma tarefa com texto ou arquivo. */
+export const canSaveDraft = (d: MediaEntryDraft) => d.functionId !== null && filledTasks(d).length > 0;

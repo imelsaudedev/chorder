@@ -1,6 +1,6 @@
 "use client";
 
-import { entryTasks, withTasks } from "@/lib/media-tasks";
+import { entryTasks, mergeByFunction, moveItem, withTasks } from "@/lib/media-tasks";
 import UnitTypeLabel, { TYPE_LABEL_PULL, TypeColumnProvider } from "@/components/service/ServicePlanEditor/UnitTypeLabel";
 import ItemLink from "@/components/service/ItemLink";
 import { useViewer } from "@/components/auth/ViewerProvider";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TogglePill } from "@/components/ui/toggle-pill";
 import { ClientService } from "@/prisma/models";
-import type { MediaEntry } from "@/schemas/service-media";
+import type { MediaEntry, MediaTask } from "@/schemas/service-media";
 import { avisoKey, orphanKeys } from "@/lib/media-keys";
 import type { AvisosState } from "@/lib/avisos-merge";
 import { Check, Pencil, Plus } from "lucide-react";
@@ -67,7 +67,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
 
   function updateList(clientId: string, mutate: (list: MediaEntry[]) => MediaEntry[]) {
     if (!data) return;
-    const list = mutate(data.entries[clientId] ?? []);
+    // Um cartão por função no item: o dado antigo (várias ações da mesma função) se junta aqui, na primeira gravação.
+    const list = mergeByFunction(mutate(mergeByFunction(data.entries[clientId] ?? [])));
     const entries = { ...data.entries };
     if (list.length > 0) entries[clientId] = list;
     else delete entries[clientId];
@@ -88,83 +89,54 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         image: (m.userId && people[m.userId]?.image) || null,
       }));
 
-  /**
-   * Move uma ação entre as visíveis (com filtro de função, só parte delas aparece): ela vai para logo antes da
-   * visível que passa a vir depois dela, ou logo depois da última visível. As escondidas ficam onde estão.
-   */
-  function reorder(key: string, visibleIds: string[], from: number, to: number) {
-    const movingId = visibleIds[from];
-    const others = visibleIds.filter((id) => id !== movingId);
-    if (!movingId || others.length === 0 || from === to) return;
-    updateList(key, (list) => {
-      const moving = list.find((e) => e.id === movingId);
-      if (!moving) return list;
-      const rest = list.filter((e) => e.id !== movingId);
-      const beforeId = others[to];
-      let at = beforeId
-        ? rest.findIndex((e) => e.id === beforeId)
-        : rest.findIndex((e) => e.id === others[others.length - 1]) + 1;
-      if (at < 0) at = rest.length;
-      rest.splice(at, 0, moving);
-      return rest;
-    });
+  /** Muda as tarefas de um cartão (ação) e grava. */
+  function updateTasks(key: string, entryId: string, change: (tasks: MediaTask[]) => MediaTask[]) {
+    updateList(key, (l) => l.map((e) => (e.id === entryId ? withTasks(e, change(entryTasks(e))) : e)));
   }
 
-  /** Marca ou desmarca uma tarefa (ou a ação de só arquivo, sem `taskId`). */
-  function toggleDone(key: string, entryId: string, taskId?: string) {
-    updateList(key, (l) =>
-      l.map((e) => {
-        if (e.id !== entryId) return e;
-        if (!taskId) return { ...e, done: !e.done };
-        return withTasks(e, entryTasks(e).map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)));
-      })
-    );
+  /** A primeira função que o item ainda não tem (sugestão para a ação nova). */
+  function firstFreeFunction(key: string): number | null {
+    const used = new Set((data?.entries[key] ?? []).map((e) => e.functionId));
+    return functions.find((f) => !used.has(f.id))?.id ?? functions[0]?.id ?? null;
   }
 
   /**
-   * Cartões da Mídia de uma chave (item do roteiro ou aviso), já filtrados pelas funções marcadas, numa lista que
-   * se reordena arrastando o cartão. Devolve um array vazio quando não há cartões.
+   * Cartões da Mídia de uma chave (item do roteiro ou aviso): um por função, lado a lado na ordem das funções
+   * (faltando largura, descem; no celular, um embaixo do outro), já filtrados pelas funções marcadas. Devolve um
+   * array vazio quando não há cartões.
    */
   function renderCards(key: string, { readOnly = false }: { readOnly?: boolean } = {}) {
-    const visible = (data?.entries[key] ?? []).filter(matches);
+    const order = (e: MediaEntry) => functions.findIndex((f) => f.id === e.functionId);
+    const visible = mergeByFunction(data?.entries[key] ?? [])
+      .filter(matches)
+      .sort((a, b) => order(a) - order(b));
     if (visible.length === 0) return [];
-    const ids = visible.map((e) => e.id);
-    const kind = `media-${key}`;
     return [
-      <div key={kind} data-sort-list={kind} className="flex flex-col gap-2">
-        {visible.map((entry, index) => (
-          <MediaEntryCard
-            key={entry.id}
-            entry={entry}
-            fn={fnById.get(entry.functionId)}
-            functions={functions}
-            crew={crewOf(entry.functionId)}
-            onChangeFunction={(functionId) =>
-              updateList(key, (l) =>
-                l.map((e) => {
-                  if (e.id !== entry.id) return e;
-                  if (fnById.get(functionId)?.usesColors) return { ...e, functionId };
-                  // Função sem cores: as cores das tarefas saem.
-                  return withTasks({ ...e, functionId }, entryTasks(e).map((t) => ({ ...t, colors: [] })));
-                })
-              )
-            }
-            canEdit={canEdit && !readOnly}
-            onToggleDone={(taskId) => toggleDone(key, entry.id, taskId)}
-            onEdit={() => setForm({ clientId: key, entry })}
-            onRemove={() => updateList(key, (l) => l.filter((e) => e.id !== entry.id))}
-            sort={
-              visible.length > 1
-                ? {
-                    kind,
-                    index,
-                    count: visible.length,
-                    onMove: (from, to) => reorder(key, ids, from, to),
-                    onMoveBy: (delta) => reorder(key, ids, index, index + delta),
-                  }
-                : undefined
-            }
-          />
+      <div key={`cards-${key}`} className="flex flex-wrap items-start gap-2">
+        {visible.map((entry) => (
+          <div key={entry.id} className="min-w-0 flex-[1_1_15rem] sm:max-w-[26rem]">
+            <MediaEntryCard
+              entry={entry}
+              fn={fnById.get(entry.functionId)}
+              functions={functions}
+              crew={crewOf(entry.functionId)}
+              canEdit={canEdit && !readOnly}
+              onChangeFunction={(functionId) =>
+                updateList(key, (l) =>
+                  l.map((e) => {
+                    if (e.id !== entry.id) return e;
+                    // Função sem cores: as cores das tarefas saem. Se o item já tem a nova função, os dois se juntam.
+                    const keep = fnById.get(functionId)?.usesColors;
+                    return withTasks({ ...e, functionId }, entryTasks(e).map((t) => (keep ? t : { ...t, colors: [] })));
+                  })
+                )
+              }
+              onToggleTask={(taskId) => updateTasks(key, entry.id, (ts) => ts.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)))}
+              onMoveTask={(from, to) => updateTasks(key, entry.id, (ts) => moveItem(ts, from, to))}
+              onEdit={() => setForm({ clientId: key, entry })}
+              onRemove={() => updateList(key, (l) => l.filter((e) => e.id !== entry.id))}
+            />
+          </div>
         ))}
       </div>,
     ];
@@ -407,16 +379,17 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           onOpenChange={(open) => !open && setForm(null)}
           functions={functions}
           entry={form.entry}
-          onSubmit={({ functionId, file, tasks }) => {
+          defaultFunctionId={form.entry ? undefined : firstFreeFunction(form.clientId)}
+          onSubmit={({ functionId, tasks }) => {
             const editing = form.entry;
-            updateList(form.clientId, (list) =>
-              editing
-                ? list.map((e) => (e.id === editing.id ? withTasks({ ...e, functionId, file }, tasks) : e))
-                : [
-                    ...list,
-                    withTasks({ id: crypto.randomUUID(), functionId, file, text: "", colors: [], done: false }, tasks),
-                  ]
-            );
+            updateList(form.clientId, (list) => {
+              if (editing) return list.map((e) => (e.id === editing.id ? withTasks({ ...e, functionId }, tasks) : e));
+              // Nova ação numa função que o item já tem: as tarefas entram no cartão dela.
+              const same = list.find((e) => e.functionId === functionId);
+              if (same) return list.map((e) => (e === same ? withTasks(e, [...entryTasks(e), ...tasks]) : e));
+              const blank = { id: crypto.randomUUID(), functionId, text: "", file: "", colors: [], done: false };
+              return [...list, withTasks(blank, tasks)];
+            });
           }}
         />
       )}
