@@ -22,6 +22,9 @@ import {
 } from "vitest";
 import ServiceMediaView from "./index";
 
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast: toastMock }));
+
 const functions = [
   { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0, preferred: [] },
   { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1, preferred: [{ userId: null, name: "Ana" }] },
@@ -184,14 +187,14 @@ describe("ServiceMediaView", () => {
     expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
   });
 
-  it("o Louvor vê a função como etiqueta fixa; a Mídia, como menu para trocar", async () => {
+  it("a função no cartão é só informativa, para todos (trocar fica na gaveta de Editar)", async () => {
     const { unmount } = renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
-    expect(screen.getByRole("button", { name: /Função: Áudio/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Função: Áudio/ })).toBeNull();
+    expect(within(screen.getByTestId("media-entry")).getByText("Áudio")).toBeInTheDocument();
     unmount();
     renderView(["WORSHIP"]);
     await screen.findByText("Subir o microfone");
-    expect(screen.queryByRole("button", { name: /Função: Áudio/ })).toBeNull();
     expect(within(screen.getByTestId("media-entry")).getByText("Áudio")).toBeInTheDocument();
   });
 
@@ -380,5 +383,38 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(lastPut().data.entries.u1[0].tasks!.map((t) => t.id)).toEqual(["t2", "t1"]);
+  });
+
+  it("remover um cartão tem Desfazer, que o devolve no mesmo lugar", async () => {
+    const a = { ...entry, id: "a", text: "Banda completa" };
+    const b = { ...entry, id: "b", text: "BIANCA", functionId: 4 };
+    stored = { data: { entries: { u1: [a, b] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("BIANCA");
+    fireEvent.click(screen.getByRole("button", { name: "Remover Áudio" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["b"]);
+
+    const [message, options] = toastMock.mock.calls.at(-1)! as [string, { action: { label: string; onClick: () => void } }];
+    expect(message).toBe("Áudio removido deste item");
+    expect(options.action.label).toBe("Desfazer");
+    options.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "b"]);
+  });
+
+  it("na gaveta, avisa quando as cores vão sair e quando as tarefas vão para outro cartão", async () => {
+    const luz = { ...entry, id: "l", functionId: 4, text: "Fundo escuro", colors: ["roxo" as const] };
+    stored = { data: { entries: { u1: [entry, luz] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    renderView(["MEDIA"]);
+    await screen.findByText("Fundo escuro");
+    fireEvent.click(screen.getByRole("button", { name: "Editar Luzes" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("status")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Áudio" }));
+    const notice = within(dialog).getByRole("status");
+    expect(notice).toHaveTextContent("Este item já tem um cartão de Áudio: as tarefas vão para ele.");
+    expect(notice).toHaveTextContent("Áudio não usa cores: as cores das tarefas saem ao salvar.");
   });
 });

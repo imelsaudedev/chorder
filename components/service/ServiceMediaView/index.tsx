@@ -16,7 +16,7 @@ import type { MediaEntry, MediaTask } from "@/schemas/service-media";
 import { avisoKey, orphanKeys } from "@/lib/media-keys";
 import type { AvisosState } from "@/lib/avisos-merge";
 import { Check, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import AvisosEditDrawer from "./AvisosEditDrawer";
@@ -44,6 +44,9 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   const unitTypes = useUnitTypes();
   const canEdit = viewer.canEditServiceMedia;
   const { data, functions, people, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
+  // Sempre o dado e a gravação mais recentes: o "Desfazer" roda segundos depois, quando a tela já pode ter mudado.
+  const latest = useRef({ data, save });
+  latest.current = { data, save };
   const timings = useServiceTimeline(service ?? ({ plan: null, date: new Date() } as ClientService));
   // Funções marcadas no filtro (várias); vazio = tudo. O filtro esconde só as notas de outras funções: a programação fica.
   const [filter, setFilter] = useState<number[]>([]);
@@ -66,18 +69,44 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   const matches = (e: MediaEntry) => filter.length === 0 || filter.includes(e.functionId);
 
   function updateList(clientId: string, mutate: (list: MediaEntry[]) => MediaEntry[]) {
-    if (!data) return;
+    const { data: base, save: persist } = latest.current;
+    if (!base) return;
     // Um cartão por função no item: o dado antigo (várias ações da mesma função) se junta aqui, na primeira gravação.
-    const list = mergeByFunction(mutate(mergeByFunction(data.entries[clientId] ?? [])));
-    const entries = { ...data.entries };
+    const list = mergeByFunction(mutate(mergeByFunction(base.entries[clientId] ?? [])));
+    const entries = { ...base.entries };
     if (list.length > 0) entries[clientId] = list;
     else delete entries[clientId];
     // Atualiza de onde cada ação veio (para itens e avisos que ainda existem); os que já saíram do Roteiro
     // mantêm o que foi guardado antes.
     const current = planLabels(service?.plan, unitTypes.label);
-    const labels = { ...data.labels };
+    const labels = { ...base.labels };
     for (const key of Object.keys(entries)) if (current[key]) labels[key] = current[key];
-    void save({ ...data, entries, labels });
+    void persist({ ...base, entries, labels });
+  }
+
+  /**
+   * Remove o cartão de uma função no item, com "Desfazer" por alguns segundos (no lugar de perguntar antes).
+   * O desfazer devolve o cartão à posição em que estava; se nesse meio-tempo o item ganhou um cartão da mesma
+   * função, as tarefas voltam para ele.
+   */
+  function removeCard(key: string, entry: MediaEntry) {
+    const index = mergeByFunction(latest.current.data?.entries[key] ?? []).findIndex((e) => e.id === entry.id);
+    updateList(key, (l) => l.filter((e) => e.id !== entry.id));
+    const name = fnById.get(entry.functionId)?.name ?? "Ação";
+    toast(`${name} removido deste item`, {
+      duration: 8000,
+      action: {
+        label: "Desfazer",
+        onClick: () =>
+          updateList(key, (l) => {
+            const same = l.find((e) => e.functionId === entry.functionId);
+            if (same) return l.map((e) => (e === same ? withTasks(e, [...entryTasks(entry), ...entryTasks(e)]) : e));
+            const next = [...l];
+            next.splice(Math.min(Math.max(index, 0), next.length), 0, entry);
+            return next;
+          }),
+      },
+    });
   }
 
   const crewOf = (functionId: number) =>
@@ -112,32 +141,25 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
       .sort((a, b) => order(a) - order(b));
     if (visible.length === 0) return [];
     return [
-      <div key={`cards-${key}`} className="flex flex-wrap items-start gap-2">
+      // Colunas de largura igual, conforme o espaço dos cartões (não o da tela): 1, 2, 3 e no máximo 4. A mesma grade
+      // em todos os itens, então os cartões ficam alinhados de um item para o outro.
+      <div key={`cards-${key}`} className="@container">
+        <div className="grid grid-cols-1 items-start gap-2 @[480px]:grid-cols-2 @[720px]:grid-cols-3 @[960px]:grid-cols-4">
         {visible.map((entry) => (
-          <div key={entry.id} className="min-w-0 flex-[1_1_15rem] sm:max-w-[26rem]">
+          <div key={entry.id} className="min-w-0">
             <MediaEntryCard
               entry={entry}
               fn={fnById.get(entry.functionId)}
-              functions={functions}
               crew={crewOf(entry.functionId)}
               canEdit={canEdit && !readOnly}
-              onChangeFunction={(functionId) =>
-                updateList(key, (l) =>
-                  l.map((e) => {
-                    if (e.id !== entry.id) return e;
-                    // Função sem cores: as cores das tarefas saem. Se o item já tem a nova função, os dois se juntam.
-                    const keep = fnById.get(functionId)?.usesColors;
-                    return withTasks({ ...e, functionId }, entryTasks(e).map((t) => (keep ? t : { ...t, colors: [] })));
-                  })
-                )
-              }
               onToggleTask={(taskId) => updateTasks(key, entry.id, (ts) => ts.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)))}
               onMoveTask={(from, to) => updateTasks(key, entry.id, (ts) => moveItem(ts, from, to))}
               onEdit={() => setForm({ clientId: key, entry })}
-              onRemove={() => updateList(key, (l) => l.filter((e) => e.id !== entry.id))}
+              onRemove={() => removeCard(key, entry)}
             />
           </div>
         ))}
+        </div>
       </div>,
     ];
   }
@@ -380,6 +402,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           functions={functions}
           entry={form.entry}
           defaultFunctionId={form.entry ? undefined : firstFreeFunction(form.clientId)}
+          functionsInItem={(data.entries[form.clientId] ?? []).filter((e) => e.id !== form.entry?.id).map((e) => e.functionId)}
           onSubmit={({ functionId, tasks }) => {
             const editing = form.entry;
             updateList(form.clientId, (list) => {

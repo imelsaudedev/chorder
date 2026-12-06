@@ -13,7 +13,7 @@ import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { usePointerSort } from "@/hooks/usePointerSort";
 import { entryTasks, taskProgress } from "@/lib/media-tasks";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
-import { Check, ChevronDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Check, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import ColorDot from "./ColorDot";
 import { fileIcon } from "./entryIcon";
@@ -22,12 +22,9 @@ import type { MediaFunctionItem } from "./useServiceMedia";
 type Props = {
   entry: MediaEntry;
   fn: MediaFunctionItem | undefined;
-  functions: MediaFunctionItem[];
   /** Quem está na equipe do dia nesta função: as fotos aparecem no cabeçalho do cartão. */
   crew: LeaderPerson[];
   canEdit: boolean;
-  /** Troca a função do cartão (se o item já tem um cartão da nova função, os dois se juntam). */
-  onChangeFunction: (functionId: number) => void;
   onToggleTask: (taskId: string) => void;
   /** Reordena as tarefas do cartão (índices de "tirar e inserir"). */
   onMoveTask: (from: number, to: number) => void;
@@ -45,17 +42,15 @@ function Dot({ color }: { color: string }) {
 
 /**
  * O cartão de uma função num item do roteiro (um por função; ficam lado a lado). Fundo e borda são um tom leve da
- * cor da função. No cabeçalho, a etiqueta da função (quem edita troca por ela), as fotos da equipe do dia, o
+ * cor da função. No cabeçalho, a etiqueta da função (só informativa; a troca fica na gaveta), as fotos da equipe do dia, o
  * progresso (`2/3`, quando há mais de uma tarefa) e editar/remover. Embaixo, as tarefas, cada uma com o seu ✓, as
  * cores e o arquivo; quem edita reordena arrastando a tarefa (no toque, segurando) ou com Alt+↑/↓.
  */
 export default function MediaEntryCard({
   entry,
   fn,
-  functions,
   crew,
   canEdit,
-  onChangeFunction,
   onToggleTask,
   onMoveTask,
   onEdit,
@@ -80,30 +75,11 @@ export default function MediaEntryCard({
       className="flex min-w-0 flex-col gap-1.5 rounded-lg border py-2 pl-1.5 pr-1.5"
     >
       <div className="flex min-w-0 items-center gap-1.5 pl-1">
-        {canEdit ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={`Função: ${name}. Trocar`} className={`${CHIP} cursor-pointer transition-colors hover:bg-surface-subtle`}>
-                <Dot color={color} />
-                {name}
-                <ChevronDown size={10} className="text-faint-foreground" aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-fit">
-              {functions.map((f) => (
-                <DropdownMenuItem key={f.id} onClick={() => onChangeFunction(f.id)} className="cursor-pointer gap-2 text-xs">
-                  <Dot color={f.color} />
-                  {f.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <span className={CHIP}>
-            <Dot color={color} />
-            {name}
-          </span>
-        )}
+        {/* Só informativa: trocar a função fica na gaveta de Editar. */}
+        <span className={CHIP}>
+          <Dot color={color} />
+          {name}
+        </span>
         {crew.length > 0 && (
           <>
             <LeaderAvatars people={crew} />

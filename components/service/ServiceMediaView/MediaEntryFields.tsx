@@ -27,6 +27,8 @@ type Props = {
   /** Para os ids dos campos não colidirem quando houver mais de um formulário na tela. */
   idPrefix?: string;
   autoFocus?: boolean;
+  /** Aviso logo abaixo da escolha da função (ex.: cores que vão sair, junção com outro cartão). */
+  notice?: React.ReactNode;
 };
 
 export const newTaskDraft = (): MediaTaskDraft => ({ id: crypto.randomUUID(), text: "", colors: [], file: "" });
@@ -36,7 +38,7 @@ export const newTaskDraft = (): MediaTaskDraft => ({ id: crypto.randomUUID(), te
  * modelos, que guarda a ação pré-salva. Cada tarefa tem o que fazer, o arquivo (opcional, pelo clipe) e, se a
  * função usa cores, as cores dela; as tarefas se reordenam pela alça.
  */
-export default function MediaEntryFields({ functions, value, onChange, idPrefix = "media", autoFocus = false }: Props) {
+export default function MediaEntryFields({ functions, value, onChange, idPrefix = "media", autoFocus = false, notice }: Props) {
   const fn = functions.find((f) => f.id === value.functionId);
   const set = (patch: Partial<MediaEntryDraft>) => onChange({ ...value, ...patch });
   const tasks = value.tasks.length > 0 ? value.tasks : [newTaskDraft()];
@@ -65,6 +67,7 @@ export default function MediaEntryFields({ functions, value, onChange, idPrefix 
             </TogglePill>
           ))}
         </div>
+        {notice}
       </div>
 
       <div className="flex flex-col gap-1.5">
