@@ -36,8 +36,9 @@ export default function TaskComments({ label, fnName, color, comments, ...action
         type="button"
         onClick={() => setOpen(!open)}
         aria-label={`${count} ${count === 1 ? "comentário" : "comentários"} em ${label}. Abrir a conversa`}
-        // 20px, como a linha do texto da tarefa; alvo de toque de 32px numa área invisível em volta
-        className="relative inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[11px] font-semibold leading-none text-secondary-foreground before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        // 20px, como a linha do texto da tarefa; preta no tema claro (cor do texto do tema: clara no escuro);
+        // alvo de toque de 32px numa área invisível em volta
+        className="relative inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-full bg-foreground px-1.5 text-[11px] font-semibold leading-none text-background before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <MessageCircle className="size-3" aria-hidden="true" />
         {count}
