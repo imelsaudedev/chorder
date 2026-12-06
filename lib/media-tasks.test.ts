@@ -73,6 +73,11 @@ describe("tarefas da Mídia", () => {
     expect(mediaColorSchema.safeParse("azul/azul").success).toBe(false);
     expect(mediaColorSchema.safeParse("azul/ambar/rosa").success).toBe(false);
     expect(mediaColorSchema.safeParse("cinza").success).toBe(false);
+    // cor livre (seletor do aparelho), sozinha ou no meia/meia
+    expect(mediaColorSchema.safeParse("#3366ff").success).toBe(true);
+    expect(mediaColorSchema.safeParse("azul/#3366ff").success).toBe(true);
+    expect(mediaColorSchema.safeParse("#3366FF").success).toBe(false); // sempre em minúsculas
+    expect(mediaColorSchema.safeParse("#36f").success).toBe(false);
   });
 
   it("dados antigos (sem tasks) seguem válidos", () => {
@@ -120,5 +125,15 @@ describe("tarefas da Mídia", () => {
     ]);
     expect(entryTasks(tela)).toEqual([expect.objectContaining({ text: "Ligar a tela", done: false })]);
     expect(serviceMediaDataSchema.safeParse(data).success).toBe(true);
+  });
+});
+
+describe("paleta", () => {
+  it("cor muito escura (Preto, ou cor livre escura) pede borda clara no tema escuro", async () => {
+    const { isVeryDark } = await import("./media-palette");
+    expect(isVeryDark("#111111")).toBe(true);
+    expect(isVeryDark("#1e1b4b")).toBe(true);
+    expect(isVeryDark("#3b82f6")).toBe(false);
+    expect(isVeryDark("#ffffff")).toBe(false);
   });
 });
