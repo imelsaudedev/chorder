@@ -42,14 +42,25 @@ export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex
   { id: "branco", label: "Branco", hex: "#ffffff" },
 ];
 
-const BY_ID = new Map(MEDIA_LIGHT_COLORS.map((c) => [c.id as string, c]));
+/**
+ * As cores da grade do seletor: todas menos o Âmbar, que saiu da escolha (perto demais do Laranja e do Amarelo).
+ * Quem já usa Âmbar continua com a bolinha âmbar: ela segue valendo para mostrar.
+ */
+export const MEDIA_PICKER_COLORS = MEDIA_LIGHT_COLORS.filter((c) => c.id !== "ambar");
 
-/** As cores de uma bolinha (uma ou duas, na meia/meia), com nome e hex; cor desconhecida fica de fora. */
+const BY_ID = new Map(MEDIA_LIGHT_COLORS.map((c) => [c.id as string, c]));
+const CUSTOM = /^#[0-9a-f]{6}$/;
+
+/**
+ * As cores de uma bolinha (uma ou duas, na meia/meia), com nome e hex. Cor livre (`#3366ff`) vira "Cor #3366FF";
+ * cor desconhecida fica de fora.
+ */
 export function colorParts(value: string): { id: string; label: string; hex: string }[] {
-  return value
-    .split("/")
-    .map((id) => BY_ID.get(id))
-    .filter((c): c is (typeof MEDIA_LIGHT_COLORS)[number] => !!c);
+  return value.split("/").flatMap((id) => {
+    const named = BY_ID.get(id);
+    if (named) return [named];
+    return CUSTOM.test(id) ? [{ id, label: `Cor ${id.toUpperCase()}`, hex: id }] : [];
+  });
 }
 
 /** Nome de uma bolinha para leitores de tela e dica: "Azul" ou "Azul e Âmbar (meia/meia)". */

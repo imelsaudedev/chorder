@@ -1,17 +1,18 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { colorLabel, MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
+import { colorLabel, MEDIA_PICKER_COLORS } from "@/lib/media-palette";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ColorDot from "./ColorDot";
 
 /**
  * Seletor de cores de uma tarefa (funções que usam cores, ex.: Luzes). Fica dentro da gaveta, logo abaixo da
  * tarefa (nada de balão em portal: dentro das gavetas eles perdem os toques). No topo, as cores escolhidas (tocar
- * remove); embaixo, a grade das 16 cores com nome. "Meia/meia": tocar em duas cores seguidas cria uma bolinha
- * dividida.
+ * remove); embaixo, a grade das 15 cores com nome e, por último, a bolinha da **outra cor** (degradê, borda
+ * pontilhada), que abre o seletor de cor do aparelho para uma cor livre. "Meia/meia": tocar em duas cores seguidas
+ * (a outra cor vale também) cria uma bolinha dividida.
  */
 export default function ColorPicker({
   value,
@@ -42,6 +43,20 @@ export default function ColorPicker({
     setSplit(false);
   }
 
+  // Outra cor: o seletor do aparelho. Entra quando ele fecha (`change`), não a cada arrasto dentro dele, senão uma
+  // escolha viraria várias cores; o `onChange` do React dispara a cada arrasto num campo de cor.
+  const customRef = useRef<HTMLInputElement>(null);
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  useEffect(() => {
+    const el = customRef.current;
+    if (!el) return;
+    const onPicked = () => pickRef.current(el.value.toLowerCase());
+    el.addEventListener("change", onPicked);
+    return () => el.removeEventListener("change", onPicked);
+  }, []);
+  const customFirst = split && !!first?.startsWith("#");
+
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-subtle p-3">
       <div className="flex min-h-8 flex-wrap items-center gap-1.5">
@@ -65,7 +80,7 @@ export default function ColorPicker({
       </div>
 
       <div role="group" aria-label="Cores" className="grid grid-cols-8 gap-2">
-        {MEDIA_LIGHT_COLORS.map((c) => {
+        {MEDIA_PICKER_COLORS.map((c) => {
           const on = !split && value.includes(c.id);
           const isFirst = split && first === c.id;
           return (
@@ -84,6 +99,19 @@ export default function ColorPicker({
             />
           );
         })}
+        {/* Um <label> em volta do campo de cor: tocar abre o seletor do aparelho (também no iPhone) */}
+        <label
+          title="Outra cor"
+          style={{
+            background: "conic-gradient(#ef4444, #f97316, #facc15, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)",
+          }}
+          className={cn(
+            "aspect-square w-full max-w-9 cursor-pointer justify-self-center rounded-full border-2 border-dotted border-foreground/60 ring-offset-2 ring-offset-surface-subtle transition has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+            customFirst && "ring-2 ring-foreground"
+          )}
+        >
+          <input ref={customRef} type="color" defaultValue="#3366ff" aria-label="Outra cor" className="sr-only" />
+        </label>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

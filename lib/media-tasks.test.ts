@@ -73,6 +73,11 @@ describe("tarefas da Mídia", () => {
     expect(mediaColorSchema.safeParse("azul/azul").success).toBe(false);
     expect(mediaColorSchema.safeParse("azul/ambar/rosa").success).toBe(false);
     expect(mediaColorSchema.safeParse("cinza").success).toBe(false);
+    // cor livre (seletor do aparelho), sozinha ou no meia/meia
+    expect(mediaColorSchema.safeParse("#3366ff").success).toBe(true);
+    expect(mediaColorSchema.safeParse("azul/#3366ff").success).toBe(true);
+    expect(mediaColorSchema.safeParse("#3366FF").success).toBe(false); // sempre em minúsculas
+    expect(mediaColorSchema.safeParse("#36f").success).toBe(false);
   });
 
   it("dados antigos (sem tasks) seguem válidos", () => {

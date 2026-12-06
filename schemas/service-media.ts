@@ -38,11 +38,21 @@ export type MediaColorId = (typeof MEDIA_COLOR_IDS)[number];
 
 const COLOR_ID_SET: ReadonlySet<string> = new Set(MEDIA_COLOR_IDS);
 
-/** Uma bolinha: uma cor (`azul`) ou meia/meia (`azul/ambar`, duas cores diferentes). */
+/** Cor escolhida livremente no seletor (`#rrggbb`, minúsculas). */
+export const CUSTOM_COLOR = /^#[0-9a-f]{6}$/;
+
+/**
+ * Uma bolinha: uma cor com nome (`azul`), uma cor livre (`#3366ff`) ou meia/meia de duas diferentes
+ * (`azul/ambar`, `azul/#3366ff`).
+ */
 export const mediaColorSchema = z.string().refine(
   (v) => {
     const parts = v.split("/");
-    return parts.length <= 2 && parts.every((p) => COLOR_ID_SET.has(p)) && (parts.length === 1 || parts[0] !== parts[1]);
+    return (
+      parts.length <= 2 &&
+      parts.every((p) => COLOR_ID_SET.has(p) || CUSTOM_COLOR.test(p)) &&
+      (parts.length === 1 || parts[0] !== parts[1])
+    );
   },
   { message: "Cor inválida" }
 );
