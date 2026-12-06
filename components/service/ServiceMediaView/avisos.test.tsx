@@ -160,7 +160,8 @@ describe("avisos na aba Mídia", () => {
   it("lista os avisos do Roteiro, com as notas de cada um e ✓ quando tudo está feito", async () => {
     renderView();
     const list = await screen.findByRole("list", { name: "Avisos" });
-    const items = within(list).getAllByRole("listitem");
+    // só os avisos (as tarefas dentro dos cartões também são itens de lista)
+    const items = Array.from(list.children) as HTMLElement[];
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText("Retiro de jovens")).toBeInTheDocument();
     expect(within(items[0]).getByText("Projetar o cartaz")).toBeInTheDocument();
@@ -173,10 +174,10 @@ describe("avisos na aba Mídia", () => {
   it("anota num aviso específico (chave item#aviso)", async () => {
     renderView();
     const list = await screen.findByRole("list", { name: "Avisos" });
-    const second = within(list).getAllByRole("listitem")[1];
+    const second = list.children[1] as HTMLElement;
     fireEvent.click(within(second).getByRole("button", { name: "Nova ação no aviso 2" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("O que fazer"), {
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), {
       target: { value: "Cartaz na tela" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));

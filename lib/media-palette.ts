@@ -1,3 +1,5 @@
+import type { MediaColorId } from "@/schemas/service-media";
+
 /** Sugestões de cor de função (hex). Qualquer cor #rrggbb vale: o `Tag` calcula o tom claro/escuro. */
 export const MEDIA_FUNCTION_PALETTE = [
   "#3b82f6", // azul
@@ -17,13 +19,41 @@ export const MEDIA_COLOR_NAMES: Record<string, string> = {
   "#6b7280": "Cinza",
 };
 
-/** Bolinhas de cor das funções que usam cores (ex.: Luzes). */
-export const MEDIA_LIGHT_COLORS = [
-  { id: "roxo", label: "Roxo", hex: "#8b5cf6" },
+/**
+ * Bolinhas de cor das funções que usam cores (ex.: Luzes): 16 cores de iluminação com nome, na ordem do círculo
+ * (do vermelho ao rosa) e os brancos no fim. As 7 originais mantêm id e cor.
+ */
+export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex: string }[] = [
   { id: "vermelho", label: "Vermelho", hex: "#ef4444" },
-  { id: "azul", label: "Azul", hex: "#3b82f6" },
-  { id: "verde", label: "Verde", hex: "#22c55e" },
+  { id: "laranja", label: "Laranja", hex: "#f97316" },
   { id: "ambar", label: "Âmbar", hex: "#f59e0b" },
+  { id: "amarelo", label: "Amarelo", hex: "#facc15" },
+  { id: "lima", label: "Lima", hex: "#84cc16" },
+  { id: "verde", label: "Verde", hex: "#22c55e" },
+  { id: "ciano", label: "Ciano", hex: "#06b6d4" },
+  { id: "ceu", label: "Azul-céu", hex: "#38bdf8" },
+  { id: "azul", label: "Azul", hex: "#3b82f6" },
+  { id: "anil", label: "Anil", hex: "#4f46e5" },
+  { id: "roxo", label: "Roxo", hex: "#8b5cf6" },
+  { id: "lavanda", label: "Lavanda", hex: "#c4b5fd" },
+  { id: "magenta", label: "Magenta", hex: "#d946ef" },
   { id: "rosa", label: "Rosa", hex: "#ec4899" },
+  { id: "branco-quente", label: "Branco quente", hex: "#fde7c3" },
   { id: "branco", label: "Branco", hex: "#ffffff" },
-] as const;
+];
+
+const BY_ID = new Map(MEDIA_LIGHT_COLORS.map((c) => [c.id as string, c]));
+
+/** As cores de uma bolinha (uma ou duas, na meia/meia), com nome e hex; cor desconhecida fica de fora. */
+export function colorParts(value: string): { id: string; label: string; hex: string }[] {
+  return value
+    .split("/")
+    .map((id) => BY_ID.get(id))
+    .filter((c): c is (typeof MEDIA_LIGHT_COLORS)[number] => !!c);
+}
+
+/** Nome de uma bolinha para leitores de tela e dica: "Azul" ou "Azul e Âmbar (meia/meia)". */
+export function colorLabel(value: string): string {
+  const parts = colorParts(value);
+  return parts.length === 2 ? `${parts[0].label} e ${parts[1].label} (meia/meia)` : parts[0]?.label ?? value;
+}

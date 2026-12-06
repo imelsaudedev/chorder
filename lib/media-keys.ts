@@ -4,6 +4,13 @@
  */
 export const avisoKey = (unitClientId: string, avisoId: string) => `${unitClientId}#${avisoId}`;
 
+/**
+ * Itens que só existem na aba Mídia, sem item no Roteiro (pré e pós-culto): as ações de cada um ficam na chave
+ * `@<id>`. O `@` não aparece nos ids do plano; essas chaves nunca contam como "Removidos do Roteiro".
+ */
+export const mediaOnlyKey = (id: string) => `@${id}`;
+export const isMediaOnlyKey = (key: string) => key.startsWith("@");
+
 type PlanLike = {
   sections?: { units?: { clientId?: unknown; type?: unknown; metadata?: unknown }[] }[];
 } | null | undefined;
@@ -24,8 +31,8 @@ export function planEntryKeys(plan: unknown): Set<string> {
   return keys;
 }
 
-/** Chaves com notas que já não existem no plano (item ou aviso removido no Roteiro). */
+/** Chaves com notas que já não existem no plano (item ou aviso removido no Roteiro); pré e pós-culto não contam. */
 export function orphanKeys(entries: Record<string, unknown[]>, plan: unknown): string[] {
   const valid = planEntryKeys(plan);
-  return Object.keys(entries).filter((k) => !valid.has(k) && (entries[k]?.length ?? 0) > 0);
+  return Object.keys(entries).filter((k) => !valid.has(k) && !isMediaOnlyKey(k) && (entries[k]?.length ?? 0) > 0);
 }

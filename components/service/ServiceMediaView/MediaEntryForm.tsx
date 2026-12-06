@@ -2,38 +2,71 @@
 
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { Button } from "@/components/ui/button";
-import type { MediaEntry } from "@/schemas/service-media";
+import { entryTasks } from "@/lib/media-tasks";
+import type { MediaEntry, MediaTask } from "@/schemas/service-media";
 import { useState } from "react";
-import MediaEntryFields, { canSaveDraft, type MediaEntryDraft } from "./MediaEntryFields";
+import MediaEntryFields, { canSaveDraft, filledTasks, newTaskDraft, type MediaEntryDraft } from "./MediaEntryFields";
 import type { MediaFunctionItem } from "./useServiceMedia";
+
+export type MediaEntryValues = { functionId: number; tasks: MediaTask[] };
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   functions: MediaFunctionItem[];
-  /** Entrada em edição; ausente = adicionar. */
+  /** Cartão em edição; ausente = nova ação. */
   entry?: MediaEntry;
-  onSubmit: (entry: Omit<MediaEntry, "id" | "done">) => void;
+  /** Função já marcada numa ação nova (a primeira que o item ainda não tem). */
+  defaultFunctionId?: number | null;
+  /** Funções dos outros cartões do item: escolher uma delas junta as tarefas ao cartão dela (com aviso). */
+  functionsInItem?: number[];
+  onSubmit: (values: MediaEntryValues) => void;
 };
 
-/** Adicionar ou editar uma ação da Mídia (gaveta no celular, painel à direita no desktop). */
-export default function MediaEntryForm({ open, onOpenChange, functions, entry, onSubmit }: Props) {
+/**
+ * Nova ação ou edição do cartão de uma função (gaveta no celular, painel à direita no desktop). Uma ação nova
+ * numa função que o item já tem entra como tarefas no cartão dela (quem decide é a aba Mídia, ao salvar).
+ */
+export default function MediaEntryForm({
+  open,
+  onOpenChange,
+  functions,
+  entry,
+  defaultFunctionId,
+  functionsInItem = [],
+  onSubmit,
+}: Props) {
+  const existing = entry ? entryTasks(entry) : [];
   const [draft, setDraft] = useState<MediaEntryDraft>({
-    functionId: entry?.functionId ?? functions[0]?.id ?? null,
-    text: entry?.text ?? "",
-    file: entry?.file ?? "",
-    colors: entry?.colors ?? [],
+    functionId: entry?.functionId ?? defaultFunctionId ?? functions[0]?.id ?? null,
+    tasks:
+      existing.length > 0 ? existing.map(({ id, text, colors, file }) => ({ id, text, colors, file })) : [newTaskDraft()],
   });
   const fn = functions.find((f) => f.id === draft.functionId);
+  // Avisos só quando se aplicam: cores que vão sair (função sem cores) e junção com outro cartão do item.
+  const losesColors = !!fn && !fn.usesColors && draft.tasks.some((t) => t.colors.length > 0);
+  const mergesInto = !!fn && functionsInItem.includes(fn.id);
+  const notice = (losesColors || mergesInto) && (
+    <div role="status" className="flex flex-col gap-1 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning-text">
+      {mergesInto && <p>Este item já tem um cartão de {fn!.name}: as tarefas vão para ele.</p>}
+      {losesColors && <p>{fn!.name} não usa cores: as cores das tarefas saem ao salvar.</p>}
+    </div>
+  );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSaveDraft(draft) || draft.functionId === null) return;
+    // Cada tarefa que já existia mantém o seu ✓; as em branco ficam de fora.
+    const doneById = new Map(existing.map((t) => [t.id, t.done]));
     onSubmit({
       functionId: draft.functionId,
-      text: draft.text.trim(),
-      file: draft.file.trim(),
-      colors: fn?.usesColors ? draft.colors : [],
+      tasks: filledTasks(draft).map((t) => ({
+        id: t.id,
+        text: t.text.trim(),
+        colors: fn?.usesColors ? t.colors : [],
+        file: t.file.trim(),
+        done: doneById.get(t.id) ?? false,
+      })),
     });
     onOpenChange(false);
   }
@@ -41,7 +74,7 @@ export default function MediaEntryForm({ open, onOpenChange, functions, entry, o
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} title={entry ? "Editar ação" : "Nova ação"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-4 pb-6">
-        <MediaEntryFields functions={functions} value={draft} onChange={setDraft} autoFocus />
+        <MediaEntryFields functions={functions} value={draft} onChange={setDraft} notice={notice} autoFocus />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button type="submit" disabled={!canSaveDraft(draft)}>Salvar</Button>

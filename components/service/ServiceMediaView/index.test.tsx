@@ -22,6 +22,9 @@ import {
 } from "vitest";
 import ServiceMediaView from "./index";
 
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast: toastMock }));
+
 const functions = [
   { id: 1, name: "Áudio", color: "#3b82f6", usesColors: false, order: 0, preferred: [] },
   { id: 4, name: "Luzes", color: "#f59e0b", usesColors: true, order: 1, preferred: [{ userId: null, name: "Ana" }] },
@@ -131,8 +134,8 @@ describe("ServiceMediaView", () => {
       screen.getByRole("button", { name: /Nova ação/ }),
     ).toBeInTheDocument();
     // Editar e Remover direto na tira (a partir de sm); no celular o CSS mostra o menu ⋮ no lugar
-    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar Áudio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remover Áudio" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
     // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
     expect(screen.getByText("5 min")).toBeInTheDocument();
@@ -152,7 +155,7 @@ describe("ServiceMediaView", () => {
   it("remove e marca como feito, gravando com o updatedAt lido", async () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar como feito" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Subir o microfone: marcar como feita" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ updatedAt: "2026-12-01T00:00:00.000Z" });
     expect(
@@ -184,14 +187,14 @@ describe("ServiceMediaView", () => {
     expect(screen.getByText("Subir o microfone")).toBeInTheDocument();
   });
 
-  it("o Louvor vê a função como etiqueta fixa; a Mídia, como menu para trocar", async () => {
+  it("a função no cartão é só informativa, para todos (trocar fica na gaveta de Editar)", async () => {
     const { unmount } = renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
-    expect(screen.getByRole("button", { name: /Função: Áudio/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Função: Áudio/ })).toBeNull();
+    expect(within(screen.getByTestId("media-entry")).getByText("Áudio")).toBeInTheDocument();
     unmount();
     renderView(["WORSHIP"]);
     await screen.findByText("Subir o microfone");
-    expect(screen.queryByRole("button", { name: /Função: Áudio/ })).toBeNull();
     expect(within(screen.getByTestId("media-entry")).getByText("Áudio")).toBeInTheDocument();
   });
 
@@ -201,23 +204,28 @@ describe("ServiceMediaView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Nova ação/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("radio", { name: "Luzes" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Roxo" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Azul" }));
-    fireEvent.change(within(dialog).getByLabelText("O que fazer"), {
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), {
       target: { value: "Fundo escuro" },
     });
+    // as cores ficam num seletor aberto pela própria tarefa
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cores da tarefa 1" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Roxo" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Azul" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     const list = (
       puts[0] as {
         data: {
           entries: {
-            u1: { text: string; colors: string[]; functionId: number }[];
+            u1: { text: string; colors: string[]; functionId: number; tasks: unknown[] }[];
           };
         };
       }
     ).data.entries.u1;
     expect(list[1]).toMatchObject({
+      // formato atual: a tarefa com as cores
+      tasks: [{ text: "Fundo escuro", colors: ["roxo", "azul"], done: false }],
+      // espelho no formato anterior, para o código antigo (rollback)
       text: "Fundo escuro",
       colors: ["roxo", "azul"],
       functionId: 4,
@@ -231,13 +239,21 @@ describe("ServiceMediaView", () => {
     const dialog = await screen.findByRole("dialog");
     const save = within(dialog).getByRole("button", { name: "Salvar" });
     expect(save).toBeDisabled(); // sem texto nem arquivo
-    fireEvent.change(within(dialog).getByLabelText("Arquivo (opcional)"), { target: { value: "slide-retiro.png" } });
+    // o arquivo é da tarefa, pelo clipe
+    fireEvent.click(within(dialog).getByRole("button", { name: "Arquivo da tarefa 1" }));
+    fireEvent.change(within(dialog).getByLabelText("Arquivo da tarefa 1 (só o nome)"), { target: { value: "slide-retiro.png" } });
     expect(save).toBeEnabled(); // só o arquivo vale
-    fireEvent.change(within(dialog).getByLabelText("O que fazer"), { target: { value: "Projetar o cartaz" } });
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Projetar o cartaz" } });
     fireEvent.click(save);
     await waitFor(() => expect(puts).toHaveLength(1));
-    const list = (puts[0] as { data: { entries: { u1: { text: string; file: string }[] } } }).data.entries.u1;
-    expect(list[1]).toMatchObject({ text: "Projetar o cartaz", file: "slide-retiro.png" });
+    const list = (puts[0] as { data: { entries: { u1: { text: string; file: string; functionId: number; tasks: unknown[] }[] } } }).data.entries.u1;
+    // ação nova sugere a função que o item ainda não tem (Luzes; Áudio já existe)
+    expect(list[1]).toMatchObject({
+      functionId: 4,
+      tasks: [{ text: "Projetar o cartaz", file: "slide-retiro.png" }],
+      text: "Projetar o cartaz",
+      file: "slide-retiro.png",
+    });
     // o cartão mostra o texto e o arquivo (etiqueta)
     expect(await screen.findByText("Projetar o cartaz")).toBeInTheDocument();
     expect(screen.getByText("slide-retiro.png")).toBeInTheDocument();
@@ -270,5 +286,251 @@ describe("ServiceMediaView", () => {
       within(readOnly).queryByPlaceholderText("Escolher pessoa"),
     ).toBeNull();
     expect(within(readOnly).getByText("Ninguém indicado")).toBeInTheDocument();
+  });
+});
+
+describe("ServiceMediaView: tarefas e ordem", () => {
+  type Saved = { data: { entries: { u1: { id: string; text: string; done: boolean; tasks?: { id: string; done: boolean }[] }[] } } };
+  const lastPut = () => puts[puts.length - 1] as Saved;
+
+  it("ação com várias tarefas: progresso e ✓ por tarefa; a ação só fica feita com todas", async () => {
+    stored = {
+      data: {
+        entries: {
+          u1: [
+            {
+              ...entry,
+              functionId: 4,
+              text: "Subir playback · Baixar luz",
+              tasks: [
+                { id: "t1", text: "Subir playback", colors: ["azul/ambar"], done: true },
+                { id: "t2", text: "Baixar luz", colors: [], done: false },
+              ],
+            },
+          ],
+        },
+        crew: [],
+      },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    renderView(["MEDIA"]);
+    expect(await screen.findByLabelText("1 de 2 tarefas feitas")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Azul e Âmbar (meia/meia)" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Baixar luz: marcar como feita" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const saved = lastPut().data.entries.u1[0];
+    expect(saved.tasks!.map((t) => t.done)).toEqual([true, true]);
+    expect(saved.done).toBe(true); // espelho: todas feitas
+  });
+
+  it("um cartão por função no item: o dado antigo (várias da mesma função) aparece e é gravado junto", async () => {
+    const a = { ...entry, id: "a", text: "BIANCA", functionId: 4, colors: ["verde" as const] };
+    const b = { ...entry, id: "b", text: "Banda completa" };
+    const c = { ...entry, id: "c", text: "adol 1 ?", functionId: 4, colors: ["rosa" as const] };
+    stored = { data: { entries: { u1: [a, b, c] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    renderView(["MEDIA"]);
+    await screen.findByText("BIANCA");
+    // dois cartões (Luzes e Áudio), na ordem gravada; o de Luzes com as duas tarefas
+    const cards = screen.getAllByTestId("media-entry");
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]).getByText("BIANCA")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("adol 1 ?")).toBeInTheDocument();
+    expect(within(cards[1]).getByText("Banda completa")).toBeInTheDocument();
+
+    // marcar uma tarefa grava o cartão já junto
+    fireEvent.click(within(cards[0]).getByRole("checkbox", { name: "adol 1 ?: marcar como feita" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const saved = lastPut().data.entries.u1;
+    expect(saved.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(saved[0].tasks!.map((t) => t.done)).toEqual([false, true]);
+  });
+
+  it("nova ação numa função que o item já tem entra como tarefa no cartão dela", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: /Nova ação/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Áudio" }));
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Testar retorno" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const saved = lastPut().data.entries.u1;
+    expect(saved).toHaveLength(1);
+    expect(saved[0].tasks!.map((t) => (t as unknown as { text: string }).text)).toEqual(["Subir o microfone", "Testar retorno"]);
+  });
+
+  it("reordena as tarefas do cartão (Alt+↑, como o arrastar)", async () => {
+    stored = {
+      data: {
+        entries: {
+          u1: [
+            {
+              ...entry,
+              tasks: [
+                { id: "t1", text: "Primeira", colors: [], file: "", done: false },
+                { id: "t2", text: "Segunda", colors: [], file: "", done: false },
+              ],
+            },
+          ],
+        },
+        crew: [],
+      },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    renderView(["MEDIA"]);
+    const second = (await screen.findByText("Segunda")).closest("li")!;
+    fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(lastPut().data.entries.u1[0].tasks!.map((t) => t.id)).toEqual(["t2", "t1"]);
+  });
+
+  it("remover um cartão tem Desfazer, que o devolve no mesmo lugar", async () => {
+    const a = { ...entry, id: "a", text: "Banda completa" };
+    const b = { ...entry, id: "b", text: "BIANCA", functionId: 4 };
+    stored = { data: { entries: { u1: [a, b] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("BIANCA");
+    fireEvent.click(screen.getByRole("button", { name: "Remover Áudio" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["b"]);
+
+    const [message, options] = toastMock.mock.calls.at(-1)! as [string, { action: { label: string; onClick: () => void } }];
+    expect(message).toBe("Áudio removido deste item");
+    expect(options.action.label).toBe("Desfazer");
+    options.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "b"]);
+  });
+
+  it("na gaveta, avisa quando as cores vão sair e quando as tarefas vão para outro cartão", async () => {
+    const luz = { ...entry, id: "l", functionId: 4, text: "Fundo escuro", colors: ["roxo" as const] };
+    stored = { data: { entries: { u1: [entry, luz] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    renderView(["MEDIA"]);
+    await screen.findByText("Fundo escuro");
+    fireEvent.click(screen.getByRole("button", { name: "Editar Luzes" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("status")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Áudio" }));
+    const notice = within(dialog).getByRole("status");
+    expect(notice).toHaveTextContent("Este item já tem um cartão de Áudio: as tarefas vão para ele.");
+    expect(notice).toHaveTextContent("Áudio não usa cores: as cores das tarefas saem ao salvar.");
+  });
+
+  it("reordena os cartões (Mover para depois, Alt+setas); com filtro, os escondidos ficam no lugar", async () => {
+    const audio = { ...entry, id: "a", text: "Banda completa" };
+    const luz = { ...entry, id: "l", text: "Fundo escuro", functionId: 4 };
+    const outra = { ...entry, id: "x", text: "Câmera aberta", functionId: 9 };
+    stored = { data: { entries: { u1: [audio, luz, outra] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    renderView(["MEDIA"]);
+    await screen.findByText("Fundo escuro");
+
+    const first = screen.getAllByTestId("media-entry")[0];
+    fireEvent.pointerDown(within(first).getByRole("button", { name: "Mais ações" }), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mover para depois" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["l", "a", "x"]);
+
+    // Filtro em Áudio e Luzes: o cartão escondido (função 9) fica no lugar.
+    fireEvent.click(screen.getByRole("button", { name: "Áudio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Luzes" }));
+    const cards = screen.getAllByTestId("media-entry");
+    expect(cards).toHaveLength(2);
+    fireEvent.keyDown(cards[1], { key: "ArrowLeft", altKey: true });
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "l", "x"]);
+  });
+
+  it("pré-culto: vários itens com título e duração, em sequência até o culto, cada um com as suas ações", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.getByRole("button", { name: "Adicionar pós-culto" })).toBeInTheDocument();
+
+    // primeiro item
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar pré-culto" }));
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Passagem de som" } });
+    fireEvent.change(within(dialog).getByLabelText("Duração"), { target: { value: "30" } });
+    // o culto começa às 10:00: o único item vai das 09:30 às 10:00
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Das 09:30 às 10:00.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+
+    // segundo item, pelo "+ Item" do divisor: entra depois e empurra o primeiro para antes
+    const section = await screen.findByRole("region", { name: "Pré-culto" });
+    fireEvent.click(within(section).getByRole("button", { name: "Novo item do pré-culto" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Ensaio de luz" } });
+    fireEvent.change(within(dialog).getByLabelText("Duração"), { target: { value: "15" } });
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Das 09:45 às 10:00.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    const extras = (puts[1] as { data: { extras: { pre: { title: string; durationMin: number }[] } } }).data.extras;
+    expect(extras.pre.map((i) => [i.title, i.durationMin])).toEqual([
+      ["Passagem de som", 30],
+      ["Ensaio de luz", 15],
+    ]);
+
+    // cada item é uma linha com horário em sequência e "Mídia"
+    const som = within(section).getByRole("group", { name: "Passagem de som" });
+    const luz = within(section).getByRole("group", { name: "Ensaio de luz" });
+    expect(within(som).getByText("09:15")).toBeInTheDocument();
+    expect(within(luz).getByText("09:45")).toBeInTheDocument();
+    expect(within(luz).getAllByText("Mídia").length).toBeGreaterThan(0);
+
+    // as ações entram no item, na chave dele, e não aparecem como removidas
+    fireEvent.click(within(luz).getByRole("button", { name: "Nova ação em Ensaio de luz" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Testar a mesa" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(3));
+    const entries = (puts[2] as { data: { entries: Record<string, { text: string }[]>; extras: { pre: { id: string }[] } } }).data;
+    expect(entries.entries[`@${entries.extras.pre[1].id}`]).toEqual([expect.objectContaining({ text: "Testar a mesa" })]);
+    expect(screen.queryByRole("region", { name: "Removidos do Roteiro" })).toBeNull();
+  });
+
+  it("editar o título e remover um item do pré-culto (com Desfazer, no mesmo lugar)", async () => {
+    const acao = { ...entry, id: "p", text: "Passagem de som" };
+    stored = {
+      data: {
+        entries: { u1: [entry], "@p1": [acao] },
+        crew: [],
+        extras: { pre: [{ id: "p1", title: "Som", durationMin: 20 }, { id: "p2", title: "Luz", durationMin: 10 }], pos: [] },
+      },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("Passagem de som");
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar Som" }));
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Passagem de som" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const renamed = (puts[0] as { data: { extras: { pre: { title: string }[] } } }).data.extras.pre;
+    expect(renamed.map((i) => i.title)).toEqual(["Passagem de som", "Luz"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Passagem de som" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remover item" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    const removed = puts[1] as { data: { entries: Record<string, unknown>; extras: { pre: { id: string }[] } } };
+    expect(removed.data.extras.pre.map((i) => i.id)).toEqual(["p2"]);
+    expect(removed.data.entries["@p1"]).toBeUndefined();
+
+    const [, options] = toastMock.mock.calls.at(-1)! as [string, { action: { onClick: () => void } }];
+    options.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(3));
+    const restored = puts[2] as { data: { entries: Record<string, unknown[]>; extras: { pre: { id: string }[] } } };
+    expect(restored.data.extras.pre.map((i) => i.id)).toEqual(["p1", "p2"]);
+    expect(restored.data.entries["@p1"]).toHaveLength(1);
+  });
+
+  it("quem só lê não vê os botões de criar pré e pós-culto", async () => {
+    renderView(["WORSHIP"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.queryByRole("button", { name: /Adicionar pr|Adicionar p/ })).toBeNull();
   });
 });

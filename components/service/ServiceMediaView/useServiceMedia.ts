@@ -31,7 +31,7 @@ async function fetchMedia(url: string): Promise<MediaPayload> {
   const entries = Object.fromEntries(
     Object.entries(payload.data.entries).map(([key, list]) => [key, list.map((e) => ({ ...e, file: e.file ?? "" }))])
   );
-  return { ...payload, data: { ...payload.data, entries, labels: payload.data.labels ?? {} } };
+  return { ...payload, data: { ...payload.data, entries, labels: payload.data.labels ?? {}, extras: payload.data.extras ?? { pre: [], pos: [] } } };
 }
 
 /** Camada de Mídia da liturgia: lê, e salva a lista inteira com trava otimista (409 = outra pessoa salvou). */
