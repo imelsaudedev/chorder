@@ -312,7 +312,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           const range = ranges[i];
           const key = mediaOnlyKey(item.id);
           return (
-            <div key={item.id} role="group" aria-label={title} className="flex">
+            <div key={item.id} role="group" aria-label={title} className={`flex ${i > 0 ? SEPARATOR : ""}`}>
               <span className="flex w-12 shrink-0 flex-col py-2.5 max-sm:hidden">
                 <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
                   {range ? formatTime(range.start) : ""}
@@ -330,7 +330,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                 <span className="w-px flex-1 bg-muted-foreground/40" />
               </span>
               <UnitTypeLabel label="Mídia" colorClass="text-foreground" className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
-              <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:pr-0">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:py-3 max-sm:pr-0">
                 {/* Celular: sem as colunas da linha do tempo, o horário vem em cima e o ícone ao lado do título */}
                 <MobileTime start={range?.start} durationMin={item.durationMin} />
                 <div className="flex min-w-0 items-center gap-2">
@@ -441,7 +441,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               // Mesma linha do tempo do Roteiro (`UnitRowContent`): horário | ícone com o fio | texto.
               // Os cartões e o botão ficam na coluna do texto, alinhados ao título.
               return (
-                <div key={unit.clientId} className="flex">
+                <div key={unit.clientId} className={`flex ${ui > 0 ? SEPARATOR : ""}`}>
                   <span className="flex w-12 shrink-0 flex-col py-2.5 max-sm:hidden">
                     <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
                       {startTime ? formatTime(startTime) : ""}
@@ -459,7 +459,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                   </span>
                   {/* Nome do tipo, só do `lg` em diante, como no Roteiro */}
                   <UnitTypeLabel type={unit.type} className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:pr-0">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:py-3 max-sm:pr-0">
                     {/* Quem faz e o link do vídeo, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
                     <div className="flex min-w-0 flex-col">
                       {/* Celular: sem as colunas da linha do tempo, o horário vem em cima e o ícone ao lado do título */}
@@ -692,3 +692,9 @@ function MobileTime({ start, durationMin }: { start?: Date | null; durationMin?:
   if (parts.length === 0) return null;
   return <span className="text-xs leading-4 tabular-nums text-muted-foreground sm:hidden">{parts.join(" · ")}</span>;
 }
+
+/**
+ * Linha entre os itens no celular: lá a linha do tempo (o fio vertical que liga os itens) some, e a linha separa um
+ * item do outro, com 12px de cada lado. No desktop o fio já liga os itens, e uma linha o cortaria.
+ */
+const SEPARATOR = "max-sm:border-t max-sm:border-border";
