@@ -104,11 +104,12 @@ export default function MediaEntryCard({
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border p-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+      // Medidas: "8 por fora, 4 por dentro" (cartão 8px; cabeçalho e linhas 4px; texto a 12px da borda)
+      className={`flex min-w-0 flex-col gap-1 rounded-lg border p-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
         sortable ? "select-none [-webkit-touch-callout:none]" : ""
       }`}
     >
-      <div className={`flex min-w-0 items-center gap-1.5 px-1.5 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
+      <div className={`flex min-w-0 items-center gap-2 px-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
         {/* Só informativa: trocar a função fica na gaveta de Editar. */}
         <span className={CHIP}>
           <Dot color={color} />
@@ -181,7 +182,8 @@ export default function MediaEntryCard({
         )}
       </div>
 
-      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col gap-0.5">
+      {/* Sem gap: o preenchimento de 4px de cada linha já dá 8px entre os textos */}
+      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col">
         {tasks.map((task, index) => (
           <TaskLine
             key={task.id}
@@ -252,7 +254,7 @@ function TaskLine({
         const to = e.key === "ArrowUp" ? index - 1 : index + 1;
         if (to >= 0 && to < count) onMove(index, to);
       }}
-      className={`group/task flex min-w-0 items-start gap-2 rounded-md px-1.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+      className={`group/task flex min-w-0 items-start gap-2 rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
         canEdit ? "hover:bg-foreground/[0.045] [@media(hover:none)]:hover:bg-transparent" : ""
       } ${sortable ? "select-none [-webkit-touch-callout:none]" : ""}`}
     >
