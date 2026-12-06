@@ -441,4 +441,96 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "l", "x"]);
   });
+
+  it("pré-culto: vários itens com título e duração, em sequência até o culto, cada um com as suas ações", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.getByRole("button", { name: "Adicionar pós-culto" })).toBeInTheDocument();
+
+    // primeiro item
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar pré-culto" }));
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Passagem de som" } });
+    fireEvent.change(within(dialog).getByLabelText("Duração"), { target: { value: "30" } });
+    // o culto começa às 10:00: o único item vai das 09:30 às 10:00
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Das 09:30 às 10:00.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+
+    // segundo item, pelo "+ Item" do divisor: entra depois e empurra o primeiro para antes
+    const section = await screen.findByRole("region", { name: "Pré-culto" });
+    fireEvent.click(within(section).getByRole("button", { name: "Novo item do pré-culto" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Ensaio de luz" } });
+    fireEvent.change(within(dialog).getByLabelText("Duração"), { target: { value: "15" } });
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Das 09:45 às 10:00.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    const extras = (puts[1] as { data: { extras: { pre: { title: string; durationMin: number }[] } } }).data.extras;
+    expect(extras.pre.map((i) => [i.title, i.durationMin])).toEqual([
+      ["Passagem de som", 30],
+      ["Ensaio de luz", 15],
+    ]);
+
+    // cada item é uma linha com horário em sequência e "Mídia"
+    const som = within(section).getByRole("group", { name: "Passagem de som" });
+    const luz = within(section).getByRole("group", { name: "Ensaio de luz" });
+    expect(within(som).getByText("09:15")).toBeInTheDocument();
+    expect(within(luz).getByText("09:45")).toBeInTheDocument();
+    expect(within(luz).getAllByText("Mídia").length).toBeGreaterThan(0);
+
+    // as ações entram no item, na chave dele, e não aparecem como removidas
+    fireEvent.click(within(luz).getByRole("button", { name: "Nova ação em Ensaio de luz" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Testar a mesa" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(3));
+    const entries = (puts[2] as { data: { entries: Record<string, { text: string }[]>; extras: { pre: { id: string }[] } } }).data;
+    expect(entries.entries[`@${entries.extras.pre[1].id}`]).toEqual([expect.objectContaining({ text: "Testar a mesa" })]);
+    expect(screen.queryByRole("region", { name: "Removidos do Roteiro" })).toBeNull();
+  });
+
+  it("editar o título e remover um item do pré-culto (com Desfazer, no mesmo lugar)", async () => {
+    const acao = { ...entry, id: "p", text: "Passagem de som" };
+    stored = {
+      data: {
+        entries: { u1: [entry], "@p1": [acao] },
+        crew: [],
+        extras: { pre: [{ id: "p1", title: "Som", durationMin: 20 }, { id: "p2", title: "Luz", durationMin: 10 }], pos: [] },
+      },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("Passagem de som");
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar Som" }));
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Passagem de som" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const renamed = (puts[0] as { data: { extras: { pre: { title: string }[] } } }).data.extras.pre;
+    expect(renamed.map((i) => i.title)).toEqual(["Passagem de som", "Luz"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Passagem de som" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remover item" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    const removed = puts[1] as { data: { entries: Record<string, unknown>; extras: { pre: { id: string }[] } } };
+    expect(removed.data.extras.pre.map((i) => i.id)).toEqual(["p2"]);
+    expect(removed.data.entries["@p1"]).toBeUndefined();
+
+    const [, options] = toastMock.mock.calls.at(-1)! as [string, { action: { onClick: () => void } }];
+    options.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(3));
+    const restored = puts[2] as { data: { entries: Record<string, unknown[]>; extras: { pre: { id: string }[] } } };
+    expect(restored.data.extras.pre.map((i) => i.id)).toEqual(["p1", "p2"]);
+    expect(restored.data.entries["@p1"]).toHaveLength(1);
+  });
+
+  it("quem só lê não vê os botões de criar pré e pós-culto", async () => {
+    renderView(["WORSHIP"]);
+    await screen.findByText("Subir o microfone");
+    expect(screen.queryByRole("button", { name: /Adicionar pr|Adicionar p/ })).toBeNull();
+  });
 });

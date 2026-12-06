@@ -125,12 +125,36 @@ export const mediaLabelSchema = z.object({
   aviso: z.string().max(300).default(""),
 });
 
+/**
+ * Um item só da Mídia (pré ou pós-culto): título (vazio = "Pré-culto"/"Pós-culto") e duração em minutos. As ações
+ * dele ficam em `entries`, na chave `@<id>` (`lib/media-keys.ts#mediaOnlyKey`).
+ */
+export const mediaOnlyItemSchema = z.object({
+  id: z.string().min(1).max(64),
+  title: z.string().trim().max(120),
+  durationMin: z.number().min(0).max(600).nullable(),
+});
+export type MediaOnlyItem = z.infer<typeof mediaOnlyItemSchema>;
+
+const EMPTY_EXTRAS = { pre: [] as MediaOnlyItem[], pos: [] as MediaOnlyItem[] };
+
+/** Itens só da Mídia, antes e depois do culto, em ordem. Formato inesperado vale como vazio (não derruba a camada). */
+export const mediaExtrasSchema = z
+  .object({
+    pre: z.array(mediaOnlyItemSchema).max(20).default([]),
+    pos: z.array(mediaOnlyItemSchema).max(20).default([]),
+  })
+  .catch(EMPTY_EXTRAS);
+export type MediaExtras = z.infer<typeof mediaExtrasSchema>;
+
 export const serviceMediaDataSchema = z.object({
   // chave = clientId do item do roteiro
   entries: z.record(z.string(), z.array(mediaEntrySchema).max(50)),
   crew: z.array(mediaCrewMemberSchema).max(60),
   // chave (item ou item#aviso) -> de onde veio; registros antigos não têm
   labels: z.record(z.string(), mediaLabelSchema).default({}),
+  // Pré e pós-culto: itens só da Mídia (sem item no Roteiro), em ordem; existem mesmo sem ações.
+  extras: mediaExtrasSchema.default(EMPTY_EXTRAS),
 });
 
 /** Corpo do PUT: os dados e o `updatedAt` lido (trava otimista; null = ainda não existia). */
@@ -145,4 +169,4 @@ export type ServiceMediaData = z.infer<typeof serviceMediaDataSchema>;
 
 export type MediaLabel = z.infer<typeof mediaLabelSchema>;
 
-export const EMPTY_SERVICE_MEDIA: ServiceMediaData = { entries: {}, crew: [], labels: {} };
+export const EMPTY_SERVICE_MEDIA: ServiceMediaData = { entries: {}, crew: [], labels: {}, extras: { pre: [], pos: [] } };
