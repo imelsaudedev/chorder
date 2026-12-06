@@ -442,24 +442,61 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "l", "x"]);
   });
 
-  it("pré-culto e pós-culto: só na Mídia, criados pela primeira ação e fora de 'Removidos do Roteiro'", async () => {
+  it("pré-culto: criado pela configuração (duração, horário vindo do culto), com ações e fora de 'Removidos'", async () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
     expect(screen.getByRole("button", { name: "Adicionar pós-culto" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Adicionar pré-culto" }));
-    const dialog = await screen.findByRole("dialog");
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Duração"), { target: { value: "30" } });
+    // o culto começa às 10:00: o pré-culto começa 30 min antes
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Começa às 09:30 (o culto começa às 10:00).");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const first = puts[0] as { data: { extras: Record<string, { durationMin: number | null }> } };
+    expect(first.data.extras["@pre-culto"]).toEqual({ durationMin: 30 });
+
+    // vira uma linha da linha do tempo: horário, duração, "Mídia" e o título; ainda sem ações
+    const pre = await screen.findByRole("region", { name: "Pré-culto" });
+    expect(within(pre).getByText("09:30")).toBeInTheDocument();
+    expect(within(pre).getByText("30 min")).toBeInTheDocument();
+    expect(within(pre).getAllByText("Mídia").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Adicionar pré-culto" })).toBeNull();
+
+    // as ações entram como em qualquer item
+    fireEvent.click(within(pre).getByRole("button", { name: "Nova ação em Pré-culto" }));
+    dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Passagem de som" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    await waitFor(() => expect(puts).toHaveLength(1));
-    const saved = (puts[0] as { data: { entries: Record<string, { text: string }[]> } }).data.entries;
-    expect(saved["@pre-culto"]).toEqual([expect.objectContaining({ text: "Passagem de som" })]);
-
-    // vira um item no topo, com o botão de nova ação; não aparece como removido
-    const pre = await screen.findByRole("region", { name: "Pré-culto" });
-    expect(within(pre).getByText("Passagem de som")).toBeInTheDocument();
-    expect(within(pre).getByRole("button", { name: "Nova ação em Pré-culto" })).toBeInTheDocument();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    const second = puts[1] as { data: { entries: Record<string, { text: string }[]> } };
+    expect(second.data.entries["@pre-culto"]).toEqual([expect.objectContaining({ text: "Passagem de som" })]);
     expect(screen.queryByRole("region", { name: "Removidos do Roteiro" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Adicionar pré-culto" })).toBeNull();
+  });
+
+  it("remover o pré-culto apaga a configuração e as ações, com Desfazer", async () => {
+    const pre = { ...entry, id: "p", text: "Passagem de som" };
+    stored = {
+      data: { entries: { u1: [entry], "@pre-culto": [pre] }, crew: [], extras: { "@pre-culto": { durationMin: 20 } } },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("Passagem de som");
+    fireEvent.click(screen.getByRole("button", { name: "Configurar Pré-culto" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remover pré-culto" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const removed = puts[0] as { data: { entries: Record<string, unknown>; extras: Record<string, unknown> } };
+    expect(removed.data.entries["@pre-culto"]).toBeUndefined();
+    expect(removed.data.extras["@pre-culto"]).toBeUndefined();
+
+    const [, options] = toastMock.mock.calls.at(-1)! as [string, { action: { onClick: () => void } }];
+    options.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    const restored = puts[1] as { data: { entries: Record<string, unknown[]>; extras: Record<string, unknown> } };
+    expect(restored.data.entries["@pre-culto"]).toHaveLength(1);
+    expect(restored.data.extras["@pre-culto"]).toEqual({ durationMin: 20 });
   });
 
   it("quem só lê não vê os botões de criar pré e pós-culto", async () => {

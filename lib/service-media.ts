@@ -19,7 +19,10 @@ export type ServiceMediaRecord = {
   updatedAt: string | null;
 };
 
-/** Tira as chaves vazias; as notas de itens e avisos removidos do Roteiro **ficam** (aparecem em "Removidos do Roteiro"). */
+/**
+ * Tira as chaves vazias; as notas de itens e avisos removidos do Roteiro **ficam** (aparecem em "Removidos do
+ * Roteiro"). O pré e o pós-culto criados (`extras`) ficam, mesmo sem ações.
+ */
 export function dropEmptyKeys(data: ServiceMediaData): ServiceMediaData {
   const entries: ServiceMediaData["entries"] = {};
   const labels: ServiceMediaData["labels"] = {};
@@ -28,7 +31,7 @@ export function dropEmptyKeys(data: ServiceMediaData): ServiceMediaData {
     entries[key] = list;
     if (data.labels[key]) labels[key] = data.labels[key];
   }
-  return { entries, crew: data.crew, labels };
+  return { entries, crew: data.crew, labels, extras: data.extras ?? {} };
 }
 
 type SeedPlan = {
@@ -55,7 +58,7 @@ export function buildSeedMediaData(plan: SeedPlan, validFunctionIds: ReadonlySet
       if (list.length > 0) entries[unit.clientId] = mergeByFunction(list);
     }
   }
-  return Object.keys(entries).length > 0 ? { entries, crew: [], labels: {} } : null;
+  return Object.keys(entries).length > 0 ? { entries, crew: [], labels: {}, extras: {} } : null;
 }
 
 export async function getServiceMedia(serviceId: number): Promise<ServiceMediaRecord> {

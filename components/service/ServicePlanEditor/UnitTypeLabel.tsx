@@ -32,24 +32,40 @@ const TypeColumnContext = createContext<string[] | null>(null);
 /** Envolve uma lista inteira (todas as seções), para a coluna valer igual em todas. */
 export function TypeColumnProvider({
   sections,
+  extraLabels = [],
   children,
 }: {
   sections: ClientServiceSection[];
+  /** Nomes de linhas que não são tipos de item (ex.: "Mídia" no pré e pós-culto), que também entram na medida. */
+  extraLabels?: string[];
   children: React.ReactNode;
 }) {
   const unitTypes = useUnitTypes();
   const key = sections.flatMap((s) => (s.units ?? []).map((u) => u.type)).join(",");
+  const extra = extraLabels.join("\n");
   const labels = useMemo(() => {
     const types = new Set(key ? key.split(",") : []);
-    return [...types].map((t) => unitTypes.label(t));
-  }, [key, unitTypes]);
+    return [...new Set([...[...types].map((t) => unitTypes.label(t)), ...(extra ? extra.split("\n") : [])])];
+  }, [key, extra, unitTypes]);
   return <TypeColumnContext.Provider value={labels}>{children}</TypeColumnContext.Provider>;
 }
 
-export default function UnitTypeLabel({ type, className = "" }: { type?: string; className?: string }) {
+export default function UnitTypeLabel({
+  type,
+  label,
+  colorClass,
+  className = "",
+}: {
+  type?: string;
+  /** Nome próprio, para uma linha que não é tipo de item (ex.: "Mídia"); com ele, `type` é ignorado. */
+  label?: string;
+  colorClass?: string;
+  className?: string;
+}) {
   const unitTypes = useUnitTypes();
   const labels = useContext(TypeColumnContext) ?? unitTypes.allLabels;
-  const config = type ? unitTypes.config(type) : undefined;
+  const typeConfig = type && !label ? unitTypes.config(type) : undefined;
+  const config = label ? { label, color: colorClass ?? "text-foreground" } : typeConfig;
   return (
     <span className={`${TYPE_LABEL_COLUMN} ${className}`} aria-hidden={config ? undefined : true}>
       <span className="grid pr-[13px]">
