@@ -64,6 +64,29 @@ const entry = {
 };
 
 let puts: unknown[] = [];
+
+// Comentários em memória, como o servidor: quem envia é "Você" (mine); os de outros vêm de `serverComments`.
+type FakeComment = { id: number; taskId: string; body: string; createdAt: string; editedAt: string | null; author: { id: string | null; name: string; image: null }; mine: boolean; canDelete: boolean };
+let serverComments: FakeComment[] = [];
+let nextCommentId = 100;
+function commentsApi(url: string, init?: RequestInit): Response {
+  const method = init?.method ?? "GET";
+  const id = Number(url.split("/").pop());
+  if (method === "GET") return new Response(JSON.stringify(serverComments), { status: 200 });
+  if (method === "POST") {
+    const { taskId, body } = JSON.parse(init!.body as string);
+    const c: FakeComment = { id: nextCommentId++, taskId, body, createdAt: new Date().toISOString(), editedAt: null, author: { id: "me", name: "Você", image: null }, mine: true, canDelete: true };
+    serverComments = [...serverComments, c];
+    return new Response(JSON.stringify(c), { status: 201 });
+  }
+  if (method === "PATCH") {
+    const { body } = JSON.parse(init!.body as string);
+    serverComments = serverComments.map((c) => (c.id === id ? { ...c, body, editedAt: new Date().toISOString() } : c));
+    return new Response(JSON.stringify(serverComments.find((c) => c.id === id)), { status: 200 });
+  }
+  serverComments = serverComments.filter((c) => c.id !== id);
+  return new Response(null, { status: 204 });
+}
 let stored: { data: unknown; updatedAt: string | null };
 
 beforeAll(() => {
@@ -84,6 +107,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   puts = [];
+  serverComments = [];
   stored = {
     data: {
       entries: { u1: [entry] },
@@ -94,6 +118,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/media/comments")) return commentsApi(String(url), init);
       if (String(url).startsWith("/api/people"))
         return new Response("[]", { status: 200 });
       if (init?.method === "PUT") {
@@ -532,5 +557,70 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     renderView(["WORSHIP"]);
     await screen.findByText("Subir o microfone");
     expect(screen.queryByRole("button", { name: /Adicionar pr|Adicionar p/ })).toBeNull();
+  });
+
+  it("comentar uma tarefa: o balão abre a conversa, Enter envia e a tarefa ganha o marcador", async () => {
+    renderView(["MEDIA"]);
+    await screen.findByText("Subir o microfone");
+    fireEvent.click(screen.getByRole("button", { name: "Comentar Subir o microfone" }));
+    expect(await screen.findByText(/Nenhum comentário ainda/)).toBeInTheDocument();
+    const reply = screen.getByLabelText("Responder");
+    fireEvent.change(reply, { target: { value: "Microfone 3 falhando" } });
+    fireEvent.keyDown(reply, { key: "Enter" });
+    expect(await screen.findByText("Microfone 3 falhando")).toBeInTheDocument();
+    expect(serverComments).toEqual([expect.objectContaining({ taskId: "e1-1", body: "Microfone 3 falhando" })]);
+    // (aqui a conversa abre na gaveta, que esconde o resto da página para leitor de tela: por isso `hidden`)
+    expect(await screen.findByRole("button", { name: "1 comentário em Subir o microfone. Abrir a conversa", hidden: true })).toBeInTheDocument();
+  });
+
+  it("só quem escreveu edita; quem escreveu (ou o Admin) apaga, com confirmação", async () => {
+    serverComments = [
+      { id: 1, taskId: "e1-1", body: "Comentário da Ana", createdAt: new Date().toISOString(), editedAt: null, author: { id: "ana", name: "Ana", image: null }, mine: false, canDelete: false },
+      { id: 2, taskId: "e1-1", body: "Meu comentário", createdAt: new Date().toISOString(), editedAt: null, author: { id: "me", name: "Você", image: null }, mine: true, canDelete: true },
+    ];
+    renderView(["MEDIA"]);
+    fireEvent.click(await screen.findByRole("button", { name: "2 comentários em Subir o microfone. Abrir a conversa" }));
+    await screen.findByText("Comentário da Ana");
+    // só um par Editar/Apagar: o do próprio comentário
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Editar comentário"), { target: { value: "Meu comentário (corrigido)" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.getByText("Meu comentário (corrigido)")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/editado/)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    expect(screen.getByText("Apagar este comentário?")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Apagar" }));
+    await waitFor(() => expect(screen.queryByText("Meu comentário (corrigido)")).toBeNull());
+    expect(serverComments.map((c) => c.id)).toEqual([1]);
+  });
+
+  it("remover tarefas na gaveta tem Desfazer, que as devolve no mesmo lugar (com as conversas, presas ao id)", async () => {
+    stored = {
+      data: {
+        entries: { u1: [{ ...entry, tasks: [{ id: "t1", text: "Primeira", colors: [], file: "", done: false }, { id: "t2", text: "Segunda", colors: [], file: "", done: true }] }] },
+        crew: [],
+      },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("Segunda");
+    fireEvent.click(screen.getByRole("button", { name: "Editar Áudio" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remover a tarefa 1" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(lastPut().data.entries.u1[0].tasks!.map((t) => t.id)).toEqual(["t2"]);
+
+    const [message, options] = toastMock.mock.calls.at(-1)! as [string, { action: { onClick: () => void } }];
+    expect(message).toBe("Tarefa removida");
+    options.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(lastPut().data.entries.u1[0].tasks!.map((t) => [t.id, t.done])).toEqual([
+      ["t1", false],
+      ["t2", true],
+    ]);
   });
 });

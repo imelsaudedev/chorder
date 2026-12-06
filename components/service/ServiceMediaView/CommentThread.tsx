@@ -1,0 +1,156 @@
+"use client";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { COMMENT_MAX, formatCommentTime, type MediaCommentView } from "@/lib/media-comments";
+import { useEffect, useRef, useState } from "react";
+
+const initialsOf = (name: string) => {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+};
+
+/**
+ * A conversa de uma tarefa: os comentários (foto, nome, hora, texto) e o campo para responder. Quem escreveu edita
+ * e apaga o próprio comentário; o Admin também apaga. Apagar pede confirmação na própria linha. Enter envia,
+ * Shift+Enter quebra a linha.
+ */
+export default function CommentThread({
+  comments,
+  onSend,
+  onEdit,
+  onDelete,
+}: {
+  comments: MediaCommentView[];
+  onSend: (body: string) => Promise<boolean>;
+  onEdit: (id: number, body: string) => Promise<boolean>;
+  onDelete: (id: number) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: number; body: string } | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  // Mensagem nova: rola até o fim da conversa.
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [comments.length]);
+
+  async function send() {
+    const body = draft.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    if (await onSend(body)) setDraft("");
+    setBusy(false);
+  }
+
+  async function saveEdit() {
+    if (!editing || !editing.body.trim()) return;
+    if (await onEdit(editing.id, editing.body.trim())) setEditing(null);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="flex max-h-72 min-h-0 flex-col gap-3 overflow-y-auto px-3 py-3">
+        {comments.length === 0 && (
+          <p className="text-sm text-muted-foreground">Nenhum comentário ainda. Só a equipe da Mídia e o Admin veem.</p>
+        )}
+        {comments.map((c) => (
+          <div key={c.id} className="flex gap-2">
+            <Avatar className="size-7 shrink-0">
+              {c.author.image && <AvatarImage src={c.author.image} alt="" />}
+              <AvatarFallback className="bg-secondary/15 text-[10px] font-medium text-secondary">{initialsOf(c.author.name)}</AvatarFallback>
+            </Avatar>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs">
+                <span className="text-sm font-semibold">{c.author.name}</span>
+                <span className="text-muted-foreground">
+                  {formatCommentTime(c.createdAt)}
+                  {c.editedAt && " · editado"}
+                </span>
+              </div>
+              {editing?.id === c.id ? (
+                <div className="flex flex-col gap-1.5">
+                  <Textarea
+                    aria-label="Editar comentário"
+                    value={editing.body}
+                    maxLength={COMMENT_MAX}
+                    rows={2}
+                    autoFocus
+                    onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
+                  />
+                  <div className="flex gap-1.5">
+                    <Button type="button" size="sm" onClick={saveEdit} disabled={!editing.body.trim()}>
+                      Salvar
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="whitespace-pre-wrap break-words text-sm leading-5">{c.body}</p>
+              )}
+              {confirming === c.id ? (
+                <div role="alert" className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+                  <span>Apagar este comentário?</span>
+                  <Button type="button" size="sm" variant="destructive" className="h-7" onClick={() => onDelete(c.id).then(() => setConfirming(null))}>
+                    Apagar
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => setConfirming(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              ) : (
+                editing?.id !== c.id &&
+                (c.mine || c.canDelete) && (
+                  <div className="flex gap-3 text-xs text-muted-foreground">
+                    {c.mine && (
+                      <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => setEditing({ id: c.id, body: c.body })}>
+                        Editar
+                      </button>
+                    )}
+                    {c.canDelete && (
+                      <button type="button" className="cursor-pointer hover:text-destructive" onClick={() => setConfirming(c.id)}>
+                        Apagar
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        ))}
+        <div ref={endRef} />
+      </div>
+      <form
+        className="flex items-end gap-1.5 border-t border-border px-3 py-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        <Textarea
+          aria-label="Responder"
+          placeholder={comments.length ? "Responder…" : "Escreva um comentário…"}
+          value={draft}
+          maxLength={COMMENT_MAX}
+          rows={1}
+          className="min-h-10 flex-1"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <Button type="submit" className="h-10" disabled={!draft.trim() || busy}>
+          Enviar
+        </Button>
+      </form>
+    </div>
+  );
+}

@@ -120,6 +120,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/media/comments")) return new Response("[]", { status: 200 });
       if (String(url).startsWith("/api/people"))
         return new Response("[]", { status: 200 });
       if (init?.method === "PUT") {

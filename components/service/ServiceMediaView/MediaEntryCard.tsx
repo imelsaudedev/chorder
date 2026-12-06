@@ -30,6 +30,8 @@ type Props = {
   onMoveTask: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
+  /** Comentários da tarefa (botão e conversa), no fim da linha dela. */
+  renderComments?: (task: MediaTask) => React.ReactNode;
   /**
    * Reordenar os cartões do item, numa grade: o cartão arrasta pelo cabeçalho e pelas bordas, sem alça (no toque,
    * segurando); tocar numa tarefa arrasta a tarefa. `index` e `count` são a posição entre os cartões visíveis;
@@ -61,6 +63,7 @@ export default function MediaEntryCard({
   onMoveTask,
   onEdit,
   onRemove,
+  renderComments,
   sort,
 }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -191,6 +194,7 @@ export default function MediaEntryCard({
             canEdit={canEdit}
             onToggle={() => onToggleTask(task.id)}
             onMove={onMoveTask}
+            comments={renderComments?.(task)}
           />
         ))}
       </ul>
@@ -208,7 +212,9 @@ function TaskLine({
   canEdit,
   onToggle,
   onMove,
+  comments,
 }: {
+  comments?: React.ReactNode;
   task: MediaTask;
   index: number;
   count: number;
@@ -246,7 +252,7 @@ function TaskLine({
         const to = e.key === "ArrowUp" ? index - 1 : index + 1;
         if (to >= 0 && to < count) onMove(index, to);
       }}
-      className={`flex min-w-0 items-start rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+      className={`group/task flex min-w-0 items-start rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
         sortable ? "select-none [-webkit-touch-callout:none]" : ""
       }`}
     >
@@ -281,6 +287,7 @@ function TaskLine({
           </span>
         )}
       </span>
+      {comments && <span className="-my-1 ml-auto flex shrink-0 items-center pl-1">{comments}</span>}
     </li>
   );
 }
