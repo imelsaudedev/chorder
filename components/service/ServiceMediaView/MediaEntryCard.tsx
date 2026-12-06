@@ -30,6 +30,8 @@ type Props = {
   onMoveTask: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
+  /** Comentários da tarefa (botão e conversa), no fim da linha dela. */
+  renderComments?: (task: MediaTask) => React.ReactNode;
   /**
    * Reordenar os cartões do item, numa grade: o cartão arrasta pelo cabeçalho e pelas bordas, sem alça (no toque,
    * segurando); tocar numa tarefa arrasta a tarefa. `index` e `count` são a posição entre os cartões visíveis;
@@ -37,10 +39,6 @@ type Props = {
    */
   sort?: { kind: string; index: number; count: number; onMove: (from: number, to: number) => void; onMoveBy: (delta: -1 | 1) => void };
 };
-
-// Mesmo desenho do seletor de tipo do bloco da cifra (`BlockEditor/TypeSelector`): bolinha da cor, nome, seta.
-const CHIP =
-  "flex h-6 shrink-0 items-center gap-1.5 rounded-sm border border-border bg-background px-2 text-xs font-medium text-foreground shadow-xs";
 
 function Dot({ color }: { color: string }) {
   return <span aria-hidden="true" className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
@@ -61,6 +59,7 @@ export default function MediaEntryCard({
   onMoveTask,
   onEdit,
   onRemove,
+  renderComments,
   sort,
 }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -101,15 +100,20 @@ export default function MediaEntryCard({
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border py-2 pl-1.5 pr-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+      // Medidas: cartão com 6px em volta; cabeçalho e linhas com 4px; texto a 10px da borda; 8px entre os cartões
+      className={`flex min-w-0 flex-col gap-1 rounded-lg border p-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
         sortable ? "select-none [-webkit-touch-callout:none]" : ""
       }`}
     >
-      <div className={`flex min-w-0 items-center gap-1.5 pl-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
-        {/* Só informativa: trocar a função fica na gaveta de Editar. */}
-        <span className={CHIP}>
-          <Dot color={color} />
-          {name}
+      {/* 4px em cima, como as linhas das tarefas: o nome fica a 10px da borda em cima e nas laterais */}
+      <div className={`flex min-w-0 items-center gap-2 px-1 pt-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
+        {/* Nome da função, só informativo (trocar fica na gaveta de Editar), sem caixa e na fonte das tarefas
+            (14/20). A bolinha fica centrada numa coluna de 16px, a da caixa de ✓; o nome, alinhado ao texto delas. */}
+        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 text-foreground">
+          <span className="flex w-4 shrink-0 justify-center">
+            <Dot color={color} />
+          </span>
+          <span className="truncate">{name}</span>
         </span>
         {crew.length > 0 && (
           <>
@@ -178,7 +182,8 @@ export default function MediaEntryCard({
         )}
       </div>
 
-      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col gap-1">
+      {/* Sem gap: o preenchimento de 4px de cada linha já dá 8px entre os textos */}
+      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col">
         {tasks.map((task, index) => (
           <TaskLine
             key={task.id}
@@ -191,6 +196,7 @@ export default function MediaEntryCard({
             canEdit={canEdit}
             onToggle={() => onToggleTask(task.id)}
             onMove={onMoveTask}
+            comments={renderComments?.(task)}
           />
         ))}
       </ul>
@@ -208,7 +214,9 @@ function TaskLine({
   canEdit,
   onToggle,
   onMove,
+  comments,
 }: {
+  comments?: React.ReactNode;
   task: MediaTask;
   index: number;
   count: number;
@@ -246,20 +254,22 @@ function TaskLine({
         const to = e.key === "ArrowUp" ? index - 1 : index + 1;
         if (to >= 0 && to < count) onMove(index, to);
       }}
-      className={`flex min-w-0 items-start rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
-        sortable ? "select-none [-webkit-touch-callout:none]" : ""
-      }`}
+      className={`group/task flex min-w-0 items-start gap-2 rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+        canEdit ? "hover:bg-foreground/[0.045] [@media(hover:none)]:hover:bg-transparent" : ""
+      } ${sortable ? "select-none [-webkit-touch-callout:none]" : ""}`}
     >
       {/* Quem só lê vê a caixa desabilitada (estado, não ação) */}
+      {/* Caixa de 16px alinhada à primeira linha do texto (20px); alvo de toque de 32px em volta */}
       <CheckButton
         checked={task.done}
         color={color}
+        size="sm"
         disabled={!canEdit}
-        className="-my-1"
+        className="mt-0.5"
         onClick={onToggle}
         aria-label={`${label}: ${task.done ? (canEdit ? "marcar como pendente" : "feita") : canEdit ? "marcar como feita" : "pendente"}`}
       />
-      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pl-1">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
         {task.colors.map((c) => (
           <ColorDot key={c} value={c} />
         ))}
@@ -281,6 +291,7 @@ function TaskLine({
           </span>
         )}
       </span>
+      {comments && <span className="ml-auto flex h-5 shrink-0 items-center">{comments}</span>}
     </li>
   );
 }

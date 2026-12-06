@@ -25,6 +25,8 @@ import { planLabels } from "./planLabels";
 import CrewModal from "./CrewModal";
 import MediaEntryCard from "./MediaEntryCard";
 import MediaEntryForm from "./MediaEntryForm";
+import TaskComments from "./TaskComments";
+import { useMediaComments } from "./useMediaComments";
 import MediaExtraDrawer from "./MediaExtraDrawer";
 import { useServiceMedia } from "./useServiceMedia";
 
@@ -46,6 +48,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   const unitTypes = useUnitTypes();
   const canEdit = viewer.canEditServiceMedia;
   const { data, functions, people, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
+  // Comentários das tarefas (só Mídia e Admin, que são quem vê a aba e pode editar).
+  const commentsApi = useMediaComments(service?.slug ?? null, !!service && canEdit);
   // Sempre o dado e a gravação mais recentes: o "Desfazer" roda segundos depois, quando a tela já pode ter mudado.
   const latest = useRef({ data, save });
   latest.current = { data, save };
@@ -187,6 +191,20 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               onMoveTask={(from, to) => updateTasks(key, entry.id, (ts) => moveItem(ts, from, to))}
               onEdit={() => setForm({ clientId: key, entry })}
               onRemove={() => removeCard(key, entry)}
+              renderComments={(task) => {
+                const fn = fnById.get(entry.functionId);
+                return (
+                  <TaskComments
+                    label={task.text || task.file}
+                    fnName={fn?.name ?? "Sem função"}
+                    color={fn?.color ?? "#6b7280"}
+                    comments={commentsByTask[task.id] ?? []}
+                    onSend={(body) => commentsApi.add(task.id, body)}
+                    onEdit={commentsApi.edit}
+                    onDelete={commentsApi.remove}
+                  />
+                );
+              }}
               sort={{
                 kind,
                 index,
@@ -373,6 +391,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     return true;
   }
 
+  const commentsByTask: Record<string, typeof commentsApi.comments> = {};
+  for (const c of commentsApi.comments) (commentsByTask[c.taskId] ??= []).push(c);
   const orphans = orphanKeys(data.entries, service.plan);
   const hasExtras = data.extras.pre.length + data.extras.pos.length > 0;
   const avisosUnit = avisosEdit
@@ -618,6 +638,29 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           functionsInItem={(data.entries[form.clientId] ?? []).filter((e) => e.id !== form.entry?.id).map((e) => e.functionId)}
           onSubmit={({ functionId, tasks }) => {
             const editing = form.entry;
+            if (editing) {
+              // Tarefas removidas na gaveta: "Desfazer" as devolve no mesmo lugar (com as conversas, presas ao id).
+              const before = entryTasks(editing);
+              const removed = before.map((t, i) => ({ t, i })).filter(({ t }) => !tasks.some((n) => n.id === t.id));
+              if (removed.length > 0) {
+                const key = form.clientId;
+                toast(removed.length === 1 ? "Tarefa removida" : `${removed.length} tarefas removidas`, {
+                  duration: 8000,
+                  action: {
+                    label: "Desfazer",
+                    onClick: () =>
+                      updateList(key, (l) =>
+                        l.map((e) => {
+                          if (e.id !== editing.id) return e;
+                          const now = entryTasks(e);
+                          for (const { t, i } of removed) if (!now.some((x) => x.id === t.id)) now.splice(Math.min(i, now.length), 0, t);
+                          return withTasks(e, now);
+                        })
+                      ),
+                  },
+                });
+              }
+            }
             updateList(form.clientId, (list) => {
               if (editing) return list.map((e) => (e.id === editing.id ? withTasks({ ...e, functionId }, tasks) : e));
               // Nova ação numa função que o item já tem: as tarefas entram no cartão dela.

@@ -179,6 +179,7 @@ model Service {
   shares    ServiceShare[]
   units     ServiceUnit[]
   media     ServiceMedia?
+  mediaComments MediaComment[]
 
   @@index([createdById])
   @@index([scope])
@@ -283,6 +284,7 @@ model User {
   sessions        Session[]
   createdServices Service[]       @relation("CreatedServices")
   ledServices     ServiceLeader[] @relation("ServiceLeaderUser")
+  mediaComments   MediaComment[]
   sharedServices  ServiceShare[]
   notifications   Notification[]
 
@@ -377,4 +379,25 @@ model DataBackup {
   createdAt DateTime @default(now())
 
   @@index([reason, kind])
+}
+
+/// Comentários da equipe da Mídia numa tarefa da aba Mídia (conversa: sem "resolvido" por enquanto). Ficam fora de
+/// `ServiceMedia`: o autor vem do login (o servidor grava, ninguém comenta em nome de outro) e comentar não esbarra
+/// na trava otimista de quem edita a Mídia. Presos ao id da tarefa (`MediaTask.id`): tarefa removida esconde a
+/// conversa, e o Desfazer, que devolve a tarefa com o mesmo id, a traz de volta.
+model MediaComment {
+  id         Int       @id @default(autoincrement())
+  serviceId  Int
+  taskId     String
+  /// Conta de quem escreveu; apagar a conta mantém o comentário com o nome (`authorName`).
+  authorId   String?
+  authorName String
+  body       String
+  createdAt  DateTime  @default(now())
+  editedAt   DateTime?
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([serviceId, taskId])
 }
