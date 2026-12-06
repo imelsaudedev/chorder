@@ -20,8 +20,9 @@ export const MEDIA_COLOR_NAMES: Record<string, string> = {
 };
 
 /**
- * Bolinhas de cor das funções que usam cores (ex.: Luzes): 16 cores de iluminação com nome, na ordem do círculo
- * (do vermelho ao rosa) e os brancos no fim. As 7 originais mantêm id e cor.
+ * Bolinhas de cor das funções que usam cores (ex.: Luzes): cores de iluminação com nome, na ordem do círculo (do
+ * vermelho ao rosa) e, no fim, os brancos e o preto (o Branco e o Preto são as últimas antes da outra cor). As 7
+ * originais mantêm id e cor.
  */
 export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex: string }[] = [
   { id: "vermelho", label: "Vermelho", hex: "#ef4444" },
@@ -32,7 +33,6 @@ export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex
   { id: "verde", label: "Verde", hex: "#22c55e" },
   { id: "ciano", label: "Ciano", hex: "#06b6d4" },
   { id: "ceu", label: "Azul-céu", hex: "#38bdf8" },
-  { id: "preto", label: "Preto", hex: "#111111" },
   { id: "azul", label: "Azul", hex: "#3b82f6" },
   { id: "anil", label: "Anil", hex: "#4f46e5" },
   { id: "roxo", label: "Roxo", hex: "#8b5cf6" },
@@ -41,6 +41,7 @@ export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex
   { id: "rosa", label: "Rosa", hex: "#ec4899" },
   { id: "branco-quente", label: "Branco quente", hex: "#fde7c3" },
   { id: "branco", label: "Branco", hex: "#ffffff" },
+  { id: "preto", label: "Preto", hex: "#111111" },
 ];
 
 /**

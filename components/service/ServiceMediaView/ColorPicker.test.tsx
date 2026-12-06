@@ -20,6 +20,9 @@ describe("ColorPicker", () => {
     expect(screen.queryByRole("button", { name: "Azul-céu" })).toBeNull();
     expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(15 + 1); // + o botão Meia/meia
     expect(screen.getByLabelText("Outra cor")).toHaveAttribute("type", "color");
+    // Branco e Preto são as últimas antes da outra cor
+    const names = screen.getAllByRole("button", { pressed: false }).map((b) => b.getAttribute("aria-label")).filter(Boolean);
+    expect(names.slice(-2)).toEqual(["Branco", "Preto"]);
     // o Preto ganha borda clara no tema escuro; as cores claras não
     expect(screen.getByRole("button", { name: "Preto" }).className).toContain("dark:border-foreground/70");
     expect(screen.getByRole("button", { name: "Ciano" }).className).not.toContain("dark:border-foreground/70");
