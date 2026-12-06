@@ -331,15 +331,15 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     stored = { data: { entries: { u1: [a, b, c] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
     renderView(["MEDIA"]);
     await screen.findByText("BIANCA");
-    // dois cartões (Áudio e Luzes), na ordem das funções; o de Luzes com as duas tarefas
+    // dois cartões (Luzes e Áudio), na ordem gravada; o de Luzes com as duas tarefas
     const cards = screen.getAllByTestId("media-entry");
     expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText("Banda completa")).toBeInTheDocument();
-    expect(within(cards[1]).getByText("BIANCA")).toBeInTheDocument();
-    expect(within(cards[1]).getByText("adol 1 ?")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("BIANCA")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("adol 1 ?")).toBeInTheDocument();
+    expect(within(cards[1]).getByText("Banda completa")).toBeInTheDocument();
 
     // marcar uma tarefa grava o cartão já junto
-    fireEvent.click(within(cards[1]).getByRole("checkbox", { name: "adol 1 ?: marcar como feita" }));
+    fireEvent.click(within(cards[0]).getByRole("checkbox", { name: "adol 1 ?: marcar como feita" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     const saved = lastPut().data.entries.u1;
     expect(saved.map((e) => e.id)).toEqual(["a", "b"]);
@@ -416,5 +416,29 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     const notice = within(dialog).getByRole("status");
     expect(notice).toHaveTextContent("Este item já tem um cartão de Áudio: as tarefas vão para ele.");
     expect(notice).toHaveTextContent("Áudio não usa cores: as cores das tarefas saem ao salvar.");
+  });
+
+  it("reordena os cartões (Mover para depois, Alt+setas); com filtro, os escondidos ficam no lugar", async () => {
+    const audio = { ...entry, id: "a", text: "Banda completa" };
+    const luz = { ...entry, id: "l", text: "Fundo escuro", functionId: 4 };
+    const outra = { ...entry, id: "x", text: "Câmera aberta", functionId: 9 };
+    stored = { data: { entries: { u1: [audio, luz, outra] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    renderView(["MEDIA"]);
+    await screen.findByText("Fundo escuro");
+
+    const first = screen.getAllByTestId("media-entry")[0];
+    fireEvent.pointerDown(within(first).getByRole("button", { name: "Mais ações" }), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mover para depois" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["l", "a", "x"]);
+
+    // Filtro em Áudio e Luzes: o cartão escondido (função 9) fica no lugar.
+    fireEvent.click(screen.getByRole("button", { name: "Áudio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Luzes" }));
+    const cards = screen.getAllByTestId("media-entry");
+    expect(cards).toHaveLength(2);
+    fireEvent.keyDown(cards[1], { key: "ArrowLeft", altKey: true });
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["a", "l", "x"]);
   });
 });

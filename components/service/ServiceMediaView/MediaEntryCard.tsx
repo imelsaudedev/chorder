@@ -13,7 +13,7 @@ import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { usePointerSort } from "@/hooks/usePointerSort";
 import { entryTasks, taskProgress } from "@/lib/media-tasks";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
-import { Check, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import ColorDot from "./ColorDot";
 import { fileIcon } from "./entryIcon";
@@ -30,6 +30,12 @@ type Props = {
   onMoveTask: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
+  /**
+   * Reordenar os cartões do item, numa grade: o cartão arrasta pelo cabeçalho e pelas bordas, sem alça (no toque,
+   * segurando); tocar numa tarefa arrasta a tarefa. `index` e `count` são a posição entre os cartões visíveis;
+   * `onMoveBy` é o "Mover para antes/depois" do menu e o Alt+setas do teclado.
+   */
+  sort?: { kind: string; index: number; count: number; onMove: (from: number, to: number) => void; onMoveBy: (delta: -1 | 1) => void };
 };
 
 // Mesmo desenho do seletor de tipo do bloco da cifra (`BlockEditor/TypeSelector`): bolinha da cor, nome, seta.
@@ -55,7 +61,18 @@ export default function MediaEntryCard({
   onMoveTask,
   onEdit,
   onRemove,
+  sort,
 }: Props) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const sortable = canEdit && !!sort && sort.count > 1;
+  usePointerSort({
+    kind: sort?.kind ?? "media-cards-off",
+    itemRef: cardRef,
+    handleRef: sortable ? cardRef : { current: null },
+    onMove: (from, to) => sort?.onMove(from.index, to.index),
+    wholeItem: true,
+    grid: true,
+  });
   const tasks = entryTasks(entry);
   const progress = taskProgress(tasks);
   const allDone = tasks.length > 0 && progress.done === progress.total;
@@ -67,14 +84,28 @@ export default function MediaEntryCard({
 
   return (
     <div
+      ref={cardRef}
       data-testid="media-entry"
+      data-sort-item={sortable ? sort!.kind : undefined}
+      tabIndex={sortable ? 0 : undefined}
+      aria-keyshortcuts={sortable ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
+      onKeyDown={(e) => {
+        // Teclado: Alt+setas move o cartão, como o arrastar (←/↑ para antes, →/↓ para depois).
+        if (!sortable || !e.altKey) return;
+        const delta = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : 0;
+        if (!delta) return;
+        e.preventDefault();
+        sort!.onMoveBy(delta);
+      }}
       style={{
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className="flex min-w-0 flex-col gap-1.5 rounded-lg border py-2 pl-1.5 pr-1.5"
+      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border py-2 pl-1.5 pr-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+        sortable ? "select-none [-webkit-touch-callout:none]" : ""
+      }`}
     >
-      <div className="flex min-w-0 items-center gap-1.5 pl-1">
+      <div className={`flex min-w-0 items-center gap-1.5 pl-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
         {/* Só informativa: trocar a função fica na gaveta de Editar. */}
         <span className={CHIP}>
           <Dot color={color} />
@@ -121,6 +152,20 @@ export default function MediaEntryCard({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {sortable && (
+                  <>
+                    <DropdownMenuItem disabled={sort!.index === 0} onClick={() => sort!.onMoveBy(-1)} className="cursor-pointer gap-2">
+                      <ArrowLeft className="size-4" aria-hidden="true" /> Mover para antes
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={sort!.index === sort!.count - 1}
+                      onClick={() => sort!.onMoveBy(1)}
+                      className="cursor-pointer gap-2"
+                    >
+                      <ArrowRight className="size-4" aria-hidden="true" /> Mover para depois
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
                   <Pencil className="size-4" aria-hidden="true" /> Editar
                 </DropdownMenuItem>
@@ -190,13 +235,14 @@ function TaskLine({
   return (
     <li
       ref={ref}
-      data-sort-item={kind}
+      data-sort-item={sortable ? kind : undefined}
       tabIndex={sortable ? 0 : undefined}
       aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
       onKeyDown={(e) => {
         // Teclado: Alt+↑/↓ move a tarefa, como o arrastar.
         if (!sortable || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
         e.preventDefault();
+        e.stopPropagation(); // move a tarefa, não o cartão
         const to = e.key === "ArrowUp" ? index - 1 : index + 1;
         if (to >= 0 && to < count) onMove(index, to);
       }}

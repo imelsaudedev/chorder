@@ -16,7 +16,12 @@ import { useEffect, useRef } from "react";
  * Com mouse, começa depois de alguns pixels; um clique parado continua sendo clique.
  * No toque, só depois de segurar parado (`LONG_PRESS_MS`): mexer antes disso é rolar
  * a página. Botões, links e campos dentro do item não começam arrasto, e o clique que
- * viria logo depois de soltar é engolido (não marca nada por acidente).
+ * viria logo depois de soltar é engolido (não marca nada por acidente). Um toque que começa num item
+ * arrastável aninhado (ex.: uma tarefa dentro do cartão) é dele, não do item de fora.
+ *
+ * `grid`: itens numa grade (linhas e colunas), só dentro da própria lista. O item acompanha o ponteiro nos dois
+ * eixos; o lugar de soltar é antes do item que está à frente do ponteiro (mais abaixo, ou na mesma linha e à
+ * direita do meio dele), marcado por uma barra vertical.
  */
 type Position = { list: number; index: number };
 
@@ -26,6 +31,7 @@ type UsePointerSortOptions = {
   handleRef: React.RefObject<HTMLElement | null>;
   onMove: (from: Position, to: Position) => void;
   wholeItem?: boolean;
+  grid?: boolean;
 };
 
 // Distância antes de começar a arrastar: um toque parado na alça não move nada.
@@ -48,7 +54,7 @@ function scrollParentOf(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = false }: UsePointerSortOptions) {
+export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = false, grid = false }: UsePointerSortOptions) {
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -67,7 +73,10 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = f
       const touchLike = e.pointerType === "touch" || e.pointerType === "pen";
       if (wholeItem) {
         // Botões e campos do item fazem o que fazem; não começam arrasto.
-        if ((e.target as Element | null)?.closest(INTERACTIVE)) return;
+        const hit = e.target as Element | null;
+        if (hit?.closest(INTERACTIVE)) return;
+        // Um item arrastável dentro deste (ex.: tarefa no cartão) cuida do próprio arrasto.
+        if (hit?.closest("[data-sort-item]") !== item) return;
       } else {
         e.preventDefault(); // sem seleção de texto nem rolagem a partir da alça
       }
@@ -80,8 +89,11 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = f
       const pointerId = e.pointerId;
       const startY = e.clientY;
       const grab = startY - item.getBoundingClientRect().top;
+      const grabX = startX - item.getBoundingClientRect().left;
       let y = startY;
+      let x = startX;
       let offset = 0;
+      let offsetX = 0;
       let dragging = false;
       let target: Position | null = null;
       let from: Position | null = null;
@@ -121,7 +133,38 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = f
         return true;
       }
 
+      function updateGrid() {
+        // O item acompanha o ponteiro nos dois eixos, mesmo que a página se mova embaixo dele.
+        const own = item!.getBoundingClientRect();
+        offset = y - grab - (own.top - offset);
+        offsetX = x - grabX - (own.left - offsetX);
+        item!.style.transform = `translate(${offsetX}px, ${offset}px)`;
+        if (!from) return;
+        const list = lists()[from.list];
+        if (!list) return;
+        const rects = itemsOf(list).map((el) => {
+          const r = el.getBoundingClientRect();
+          const dy = el === item ? offset : 0;
+          const dx = el === item ? offsetX : 0;
+          return { top: r.top - dy, bottom: r.bottom - dy, left: r.left - dx, right: r.right - dx };
+        });
+        let gap = rects.findIndex((r) => y < r.top || (y <= r.bottom && x < (r.left + r.right) / 2));
+        if (gap === -1) gap = rects.length;
+        target = { list: from.list, index: from.index < gap ? gap - 1 : gap };
+        const ref = rects[gap] ?? rects[rects.length - 1];
+        if (!ref) return;
+        Object.assign(line!.style, { top: "0px", left: "0px" });
+        const origin = line!.getBoundingClientRect();
+        Object.assign(line!.style, {
+          top: `${ref.top - origin.top}px`,
+          left: `${(gap < rects.length ? ref.left - 6 : ref.right + 2) - origin.left}px`,
+          width: "4px",
+          height: `${ref.bottom - ref.top}px`,
+        });
+      }
+
       function update() {
+        if (grid) return updateGrid();
         // O item acompanha o ponteiro, mesmo que a página se mova embaixo dele.
         const base = item!.getBoundingClientRect().top - offset;
         offset = y - grab - base;
@@ -210,13 +253,14 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = f
       function onPointerMove(ev: PointerEvent) {
         if (ev.pointerId !== pointerId) return;
         y = ev.clientY;
+        x = ev.clientX;
         if (!dragging) {
           if (wholeItem && touchLike) {
             // Ainda não armou: mexer o dedo é rolar a página, então desiste.
             if (Math.hypot(ev.clientX - startX, y - startY) > TOUCH_SLOP) finish(false);
             return;
           }
-          if (Math.abs(y - startY) < START_DISTANCE) return;
+          if ((grid ? Math.hypot(x - startX, y - startY) : Math.abs(y - startY)) < START_DISTANCE) return;
           if (!start()) return finish(false);
           dragging = true;
         }
@@ -257,5 +301,5 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = f
       handle.removeEventListener("pointerdown", onPointerDown);
       cleanup?.();
     };
-  }, [kind, itemRef, handleRef, wholeItem]);
+  }, [kind, itemRef, handleRef, wholeItem, grid]);
 }

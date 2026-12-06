@@ -130,22 +130,46 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   }
 
   /**
-   * Cartões da Mídia de uma chave (item do roteiro ou aviso): um por função, lado a lado na ordem das funções
-   * (faltando largura, descem; no celular, um embaixo do outro), já filtrados pelas funções marcadas. Devolve um
-   * array vazio quando não há cartões.
+   * Move um cartão entre os visíveis (com filtro de função, só parte deles aparece): ele vai para logo antes do
+   * visível que passa a vir depois dele, ou logo depois do último visível. Os escondidos ficam onde estão.
+   */
+  function reorder(key: string, visibleIds: string[], from: number, to: number) {
+    const movingId = visibleIds[from];
+    const others = visibleIds.filter((id) => id !== movingId);
+    if (!movingId || others.length === 0 || from === to || to < 0 || to > others.length) return;
+    updateList(key, (list) => {
+      const moving = list.find((e) => e.id === movingId);
+      if (!moving) return list;
+      const rest = list.filter((e) => e.id !== movingId);
+      const beforeId = others[to];
+      let at = beforeId
+        ? rest.findIndex((e) => e.id === beforeId)
+        : rest.findIndex((e) => e.id === others[others.length - 1]) + 1;
+      if (at < 0) at = rest.length;
+      rest.splice(at, 0, moving);
+      return rest;
+    });
+  }
+
+  /**
+   * Cartões da Mídia de uma chave (item do roteiro ou aviso): um por função, lado a lado na ordem em que a equipe
+   * os arrumou (novo entra no fim), numa grade que se reordena arrastando o cartão; já filtrados pelas funções
+   * marcadas. Devolve um array vazio quando não há cartões.
    */
   function renderCards(key: string, { readOnly = false }: { readOnly?: boolean } = {}) {
-    const order = (e: MediaEntry) => functions.findIndex((f) => f.id === e.functionId);
-    const visible = mergeByFunction(data?.entries[key] ?? [])
-      .filter(matches)
-      .sort((a, b) => order(a) - order(b));
+    const visible = mergeByFunction(data?.entries[key] ?? []).filter(matches);
     if (visible.length === 0) return [];
+    const ids = visible.map((e) => e.id);
+    const kind = `media-cards-${key}`;
     return [
       // Colunas de largura igual, conforme o espaço dos cartões (não o da tela): 1, 2, 3 e no máximo 4. A mesma grade
       // em todos os itens, então os cartões ficam alinhados de um item para o outro.
       <div key={`cards-${key}`} className="@container">
-        <div className="grid grid-cols-1 items-start gap-2 @[480px]:grid-cols-2 @[720px]:grid-cols-3 @[960px]:grid-cols-4">
-        {visible.map((entry) => (
+        <div
+          data-sort-list={kind}
+          className="grid grid-cols-1 items-start gap-2 @[480px]:grid-cols-2 @[720px]:grid-cols-3 @[960px]:grid-cols-4"
+        >
+        {visible.map((entry, index) => (
           <div key={entry.id} className="min-w-0">
             <MediaEntryCard
               entry={entry}
@@ -156,6 +180,13 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               onMoveTask={(from, to) => updateTasks(key, entry.id, (ts) => moveItem(ts, from, to))}
               onEdit={() => setForm({ clientId: key, entry })}
               onRemove={() => removeCard(key, entry)}
+              sort={{
+                kind,
+                index,
+                count: visible.length,
+                onMove: (from, to) => reorder(key, ids, from, to),
+                onMoveBy: (delta) => reorder(key, ids, index, index + delta),
+              }}
             />
           </div>
         ))}
