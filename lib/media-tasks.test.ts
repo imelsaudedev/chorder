@@ -127,3 +127,13 @@ describe("tarefas da Mídia", () => {
     expect(serviceMediaDataSchema.safeParse(data).success).toBe(true);
   });
 });
+
+describe("paleta", () => {
+  it("cor muito escura (Preto, ou cor livre escura) pede borda clara no tema escuro", async () => {
+    const { isVeryDark } = await import("./media-palette");
+    expect(isVeryDark("#111111")).toBe(true);
+    expect(isVeryDark("#1e1b4b")).toBe(true);
+    expect(isVeryDark("#3b82f6")).toBe(false);
+    expect(isVeryDark("#ffffff")).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { colorLabel, MEDIA_PICKER_COLORS } from "@/lib/media-palette";
+import { colorLabel, isVeryDark, MEDIA_PICKER_COLORS } from "@/lib/media-palette";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -94,6 +94,7 @@ export default function ColorPicker({
               style={{ backgroundColor: c.hex }}
               className={cn(
                 "aspect-square w-full max-w-9 justify-self-center rounded-full border border-foreground/20 ring-offset-2 ring-offset-surface-subtle transition",
+                isVeryDark(c.hex) && "dark:border-foreground/70",
                 (on || isFirst) && "ring-2 ring-foreground"
               )}
             />

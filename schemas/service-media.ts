@@ -33,6 +33,7 @@ export const MEDIA_COLOR_IDS = [
   "rosa",
   "branco-quente",
   "branco",
+  "preto",
 ] as const;
 export type MediaColorId = (typeof MEDIA_COLOR_IDS)[number];
 

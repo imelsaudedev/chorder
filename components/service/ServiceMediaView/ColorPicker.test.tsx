@@ -14,15 +14,25 @@ function Harness() {
 }
 
 describe("ColorPicker", () => {
-  it("15 cores com nome (sem o Âmbar) e a outra cor; tocar liga e desliga", () => {
+  it("15 cores com nome (com o Preto, sem o Âmbar e o Azul-céu) e a outra cor; tocar liga e desliga", () => {
     render(<Harness />);
     expect(screen.queryByRole("button", { name: "Âmbar" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Laranja" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Azul-céu" })).toBeNull();
+    expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(15 + 1); // + o botão Meia/meia
     expect(screen.getByLabelText("Outra cor")).toHaveAttribute("type", "color");
-    fireEvent.click(screen.getByRole("button", { name: "Azul-céu" }));
-    expect(screen.getByRole("status")).toHaveTextContent(/^ceu$/);
-    fireEvent.click(screen.getByRole("button", { name: "Azul-céu" }));
+    // o Preto ganha borda clara no tema escuro; as cores claras não
+    expect(screen.getByRole("button", { name: "Preto" }).className).toContain("dark:border-foreground/70");
+    expect(screen.getByRole("button", { name: "Ciano" }).className).not.toContain("dark:border-foreground/70");
+    fireEvent.click(screen.getByRole("button", { name: "Preto" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^preto$/);
+    fireEvent.click(screen.getByRole("button", { name: "Preto" }));
     expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+  });
+
+  it("cores que saíram da escolha continuam aparecendo onde já foram usadas", () => {
+    render(<ColorPicker value={["ceu", "ambar"]} onChange={() => {}} onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Remover Azul-céu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remover Âmbar" })).toBeInTheDocument();
   });
 
   it("outra cor: a escolhida no seletor do aparelho entra na tarefa (ao fechar o seletor)", () => {

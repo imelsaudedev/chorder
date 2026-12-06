@@ -32,6 +32,7 @@ export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex
   { id: "verde", label: "Verde", hex: "#22c55e" },
   { id: "ciano", label: "Ciano", hex: "#06b6d4" },
   { id: "ceu", label: "Azul-céu", hex: "#38bdf8" },
+  { id: "preto", label: "Preto", hex: "#111111" },
   { id: "azul", label: "Azul", hex: "#3b82f6" },
   { id: "anil", label: "Anil", hex: "#4f46e5" },
   { id: "roxo", label: "Roxo", hex: "#8b5cf6" },
@@ -43,10 +44,21 @@ export const MEDIA_LIGHT_COLORS: readonly { id: MediaColorId; label: string; hex
 ];
 
 /**
- * As cores da grade do seletor: todas menos o Âmbar, que saiu da escolha (perto demais do Laranja e do Amarelo).
- * Quem já usa Âmbar continua com a bolinha âmbar: ela segue valendo para mostrar.
+ * As cores da grade do seletor. Saíram da escolha o Âmbar (perto demais do Laranja e do Amarelo) e o Azul-céu
+ * (quase igual ao Ciano), cujo lugar ficou com o Preto. Quem já usa as que saíram continua com a bolinha delas:
+ * elas seguem valendo para mostrar.
  */
-export const MEDIA_PICKER_COLORS = MEDIA_LIGHT_COLORS.filter((c) => c.id !== "ambar");
+const RETIRED: ReadonlySet<string> = new Set(["ambar", "ceu"]);
+export const MEDIA_PICKER_COLORS = MEDIA_LIGHT_COLORS.filter((c) => !RETIRED.has(c.id));
+
+/** Cor escura demais para aparecer no fundo do tema escuro (ex.: Preto): ganha borda mais clara nele. */
+export function isVeryDark(hex: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.03;
+}
 
 const BY_ID = new Map(MEDIA_LIGHT_COLORS.map((c) => [c.id as string, c]));
 const CUSTOM = /^#[0-9a-f]{6}$/;
