@@ -176,7 +176,7 @@ describe("avisos na aba Mídia", () => {
     const second = within(list).getAllByRole("listitem")[1];
     fireEvent.click(within(second).getByRole("button", { name: "Nova ação no aviso 2" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("O que fazer"), {
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), {
       target: { value: "Cartaz na tela" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));

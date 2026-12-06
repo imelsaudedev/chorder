@@ -38,13 +38,23 @@ describe("TemplateMediaActions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nova ação da Mídia" }));
     const luzes = await screen.findByRole("radio", { name: "Luzes" });
     fireEvent.click(luzes);
-    fireEvent.change(screen.getByLabelText("O que fazer"), { target: { value: "Luz roxa no refrão" } });
+    fireEvent.change(screen.getByLabelText("Tarefa 1"), { target: { value: "Luz roxa no refrão" } });
     fireEvent.change(screen.getByLabelText("Arquivo (opcional)"), { target: { value: "roteiro-luz.pdf" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cores da tarefa 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Roxo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
     expect(onUpdate).toHaveBeenCalledWith({
-      mediaSeed: [{ functionId: 4, text: "Luz roxa no refrão", file: "roteiro-luz.pdf", colors: ["roxo"] }],
+      mediaSeed: [
+        {
+          functionId: 4,
+          file: "roteiro-luz.pdf",
+          tasks: [{ text: "Luz roxa no refrão", colors: ["roxo"] }],
+          // espelho no formato anterior
+          text: "Luz roxa no refrão",
+          colors: ["roxo"],
+        },
+      ],
     });
   });
 
@@ -60,8 +70,14 @@ describe("TemplateMediaActions", () => {
     expect(onUpdate).toHaveBeenLastCalledWith({ mediaSeed: [seed[1]] });
 
     fireEvent.click(screen.getAllByRole("button", { name: "Editar ação" })[1]);
-    fireEvent.change(await screen.findByLabelText("O que fazer"), { target: { value: "Teste de luzes (cores)" } });
+    // a ação antiga (sem tarefas) abre como uma tarefa
+    fireEvent.change(await screen.findByLabelText("Tarefa 1"), { target: { value: "Teste de luzes (cores)" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    expect(onUpdate).toHaveBeenLastCalledWith({ mediaSeed: [seed[0], { ...seed[1], text: "Teste de luzes (cores)" }] });
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      mediaSeed: [
+        seed[0],
+        { ...seed[1], text: "Teste de luzes (cores)", tasks: [{ text: "Teste de luzes (cores)", colors: [] }] },
+      ],
+    });
   });
 });

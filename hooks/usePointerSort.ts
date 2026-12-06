@@ -11,6 +11,12 @@ import { useEffect, useRef } from "react";
  *   ex.: uma por seção; uma lista vazia também aceita).
  *
  * `onMove` recebe os índices já ajustados para "tirar e inserir".
+ *
+ * `wholeItem`: sem alça, o item inteiro arrasta (passe o próprio item em `handleRef`).
+ * Com mouse, começa depois de alguns pixels; um clique parado continua sendo clique.
+ * No toque, só depois de segurar parado (`LONG_PRESS_MS`): mexer antes disso é rolar
+ * a página. Botões, links e campos dentro do item não começam arrasto, e o clique que
+ * viria logo depois de soltar é engolido (não marca nada por acidente).
  */
 type Position = { list: number; index: number };
 
@@ -19,6 +25,7 @@ type UsePointerSortOptions = {
   itemRef: React.RefObject<HTMLElement | null>;
   handleRef: React.RefObject<HTMLElement | null>;
   onMove: (from: Position, to: Position) => void;
+  wholeItem?: boolean;
 };
 
 // Distância antes de começar a arrastar: um toque parado na alça não move nada.
@@ -26,6 +33,10 @@ const START_DISTANCE = 4;
 // Faixa nas bordas da área rolável que rola a lista, e o passo máximo por quadro.
 const SCROLL_EDGE = 64;
 const SCROLL_STEP = 14;
+// Item inteiro, no toque: segurar parado por este tempo (e sem passar de TOUCH_SLOP) arma o arrasto.
+const LONG_PRESS_MS = 350;
+const TOUCH_SLOP = 8;
+const INTERACTIVE = 'button, a, input, textarea, select, label, [role="checkbox"], [role="button"], [data-no-drag]';
 
 function scrollParentOf(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
@@ -37,7 +48,7 @@ function scrollParentOf(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function usePointerSort({ kind, itemRef, handleRef, onMove }: UsePointerSortOptions) {
+export function usePointerSort({ kind, itemRef, handleRef, onMove, wholeItem = false }: UsePointerSortOptions) {
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -53,7 +64,18 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove }: UsePointerS
     function onPointerDown(e: PointerEvent) {
       const item = itemRef.current;
       if (!item || e.button !== 0 || cleanup) return;
-      e.preventDefault(); // sem seleção de texto nem rolagem a partir da alça
+      const touchLike = e.pointerType === "touch" || e.pointerType === "pen";
+      if (wholeItem) {
+        // Botões e campos do item fazem o que fazem; não começam arrasto.
+        if ((e.target as Element | null)?.closest(INTERACTIVE)) return;
+      } else {
+        e.preventDefault(); // sem seleção de texto nem rolagem a partir da alça
+      }
+      const startX = e.clientX;
+      let pressTimer = 0;
+      // No toque, depois de armado, a página para de rolar enquanto o dedo arrasta.
+      const blockTouchScroll = (ev: TouchEvent) => ev.preventDefault();
+      const blockContextMenu = (ev: Event) => ev.preventDefault();
 
       const pointerId = e.pointerId;
       const startY = e.clientY;
@@ -155,6 +177,18 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove }: UsePointerS
       }
 
       function finish(drop: boolean) {
+        window.clearTimeout(pressTimer);
+        window.removeEventListener("touchmove", blockTouchScroll);
+        window.removeEventListener("contextmenu", blockContextMenu, true);
+        if (wholeItem && dragging) {
+          // O clique que o navegador manda ao soltar não deve marcar nem abrir nada.
+          const swallow = (ev: MouseEvent) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+          };
+          window.addEventListener("click", swallow, { capture: true, once: true });
+          window.setTimeout(() => window.removeEventListener("click", swallow, true), 400);
+        }
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerup", onPointerUp);
         window.removeEventListener("pointercancel", onPointerCancel);
@@ -177,6 +211,11 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove }: UsePointerS
         if (ev.pointerId !== pointerId) return;
         y = ev.clientY;
         if (!dragging) {
+          if (wholeItem && touchLike) {
+            // Ainda não armou: mexer o dedo é rolar a página, então desiste.
+            if (Math.hypot(ev.clientX - startX, y - startY) > TOUCH_SLOP) finish(false);
+            return;
+          }
           if (Math.abs(y - startY) < START_DISTANCE) return;
           if (!start()) return finish(false);
           dragging = true;
@@ -197,6 +236,16 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove }: UsePointerS
       }
 
       cleanup = () => finish(false);
+      if (wholeItem && touchLike) {
+        pressTimer = window.setTimeout(() => {
+          window.addEventListener("touchmove", blockTouchScroll, { passive: false });
+          window.addEventListener("contextmenu", blockContextMenu, true);
+          if (!start()) return finish(false);
+          dragging = true;
+          navigator.vibrate?.(10);
+          update();
+        }, LONG_PRESS_MS);
+      }
       window.addEventListener("pointermove", onPointerMove);
       window.addEventListener("pointerup", onPointerUp);
       window.addEventListener("pointercancel", onPointerCancel);
@@ -208,5 +257,5 @@ export function usePointerSort({ kind, itemRef, handleRef, onMove }: UsePointerS
       handle.removeEventListener("pointerdown", onPointerDown);
       cleanup?.();
     };
-  }, [kind, itemRef, handleRef]);
+  }, [kind, itemRef, handleRef, wholeItem]);
 }

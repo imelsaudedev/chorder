@@ -2,13 +2,16 @@
 
 import MediaEntryFields, {
   canSaveDraft,
+  filledTasks,
+  newTaskDraft,
   type MediaEntryDraft,
 } from "@/components/service/ServiceMediaView/MediaEntryFields";
+import ColorDot from "@/components/service/ServiceMediaView/ColorDot";
+import { legacyMirror, seedTasks } from "@/lib/media-tasks";
 import { fileIcon } from "@/components/service/ServiceMediaView/entryIcon";
 import { useMediaFunctionList } from "@/components/media/useMediaFunctionList";
 import Tag from "@/components/common/Tag";
 import { Button } from "@/components/ui/button";
-import { MEDIA_LIGHT_COLORS } from "@/lib/media-palette";
 import { ClientServiceUnit } from "@/prisma/models";
 import type { MediaSeed } from "@/schemas/service-media";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -19,7 +22,7 @@ type Props = {
   onUpdate: (changes: Partial<ClientServiceUnit>) => void;
 };
 
-const EMPTY: MediaEntryDraft = { functionId: null, text: "", file: "", colors: [] };
+const empty = (): MediaEntryDraft => ({ functionId: null, file: "", tasks: [newTaskDraft()] });
 
 /**
  * Ações da Mídia pré-salvas num item do modelo. Quando um culto nasce do modelo, elas já aparecem na aba Mídia, no
@@ -30,16 +33,17 @@ export default function TemplateMediaActions({ unit, onUpdate }: Props) {
   const actions = unit.mediaSeed ?? [];
   // índice em edição, "new" para uma ação nova, ou nada
   const [editing, setEditing] = useState<number | "new" | null>(null);
-  const [draft, setDraft] = useState<MediaEntryDraft>(EMPTY);
+  const [draft, setDraft] = useState<MediaEntryDraft>(empty);
 
   const fnById = new Map(functions.map((f) => [f.id, f]));
 
   function open(target: number | "new") {
     const current = target === "new" ? null : actions[target];
+    const tasks = current ? seedTasks(current).map((t) => ({ ...newTaskDraft(), text: t.text, colors: t.colors })) : [];
     setDraft(
       current
-        ? { functionId: current.functionId, text: current.text, file: current.file, colors: current.colors }
-        : { ...EMPTY, functionId: functions[0]?.id ?? null }
+        ? { functionId: current.functionId, file: current.file, tasks: tasks.length > 0 ? tasks : [newTaskDraft()] }
+        : { ...empty(), functionId: functions[0]?.id ?? null }
     );
     setEditing(target);
   }
@@ -51,12 +55,10 @@ export default function TemplateMediaActions({ unit, onUpdate }: Props) {
   function save() {
     if (!canSaveDraft(draft) || draft.functionId === null) return;
     const fn = fnById.get(draft.functionId);
-    const action: MediaSeed = {
-      functionId: draft.functionId,
-      text: draft.text.trim(),
-      file: draft.file.trim(),
-      colors: fn?.usesColors ? draft.colors : [],
-    };
+    const tasks = filledTasks(draft).map((t) => ({ text: t.text.trim(), colors: fn?.usesColors ? t.colors : [] }));
+    // `text` e `colors` ficam como espelho do formato anterior, como na ação do culto.
+    const { text, colors } = legacyMirror(tasks.map((t) => ({ ...t, done: false })));
+    const action: MediaSeed = { functionId: draft.functionId, file: draft.file.trim(), tasks, text, colors };
     commit(editing === "new" ? [...actions, action] : actions.map((a, i) => (i === editing ? action : a)));
     setEditing(null);
   }
@@ -83,16 +85,19 @@ export default function TemplateMediaActions({ unit, onUpdate }: Props) {
         return (
           <div key={i} className="flex items-start gap-2 rounded-lg border border-border bg-background px-2 py-2">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Tag label={fn?.name ?? "Função removida"} color={fn?.color} size="xs" />
-                {action.colors.map((id) => {
-                  const c = MEDIA_LIGHT_COLORS.find((x) => x.id === id);
-                  return c ? (
-                    <span key={id} role="img" aria-label={c.label} title={c.label} style={{ backgroundColor: c.hex }} className="size-3 rounded-full border border-foreground/20" />
-                  ) : null;
-                })}
-              </div>
-              {action.text && <span className="break-words text-sm leading-5">{action.text}</span>}
+              <Tag label={fn?.name ?? "Função removida"} color={fn?.color} size="xs" />
+              {seedTasks(action).length > 0 && (
+                <ul className="flex flex-col gap-0.5">
+                  {seedTasks(action).map((t, j) => (
+                    <li key={j} className="flex flex-wrap items-center gap-1.5 text-sm leading-5">
+                      <span className="break-words">{t.text}</span>
+                      {t.colors.map((c) => (
+                        <ColorDot key={c} value={c} />
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {action.file && (
                 <span className="inline-flex max-w-full items-center gap-1 self-start text-xs leading-5 text-muted-foreground">
                   <FileIcon aria-hidden="true" className="size-3.5 shrink-0" />

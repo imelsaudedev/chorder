@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-/** Cores das bolinhas das funções que usam cores (ex.: Luzes). */
+/**
+ * As 7 cores originais das bolinhas (funções que usam cores, ex.: Luzes). Ficam como estão no campo `colors` da
+ * ação, que o código anterior às tarefas lê e valida só com elas: cor nova ali faria o código antigo descartar a
+ * camada inteira num rollback. As cores novas e as meia/meia vivem só nas tarefas.
+ */
 export const MEDIA_COLORS = [
   "roxo",
   "vermelho",
@@ -11,9 +15,60 @@ export const MEDIA_COLORS = [
   "branco",
 ] as const;
 
+/** Todas as cores com nome (as 7 originais + as novas); a cor de cada uma está em `lib/media-palette.ts`. */
+export const MEDIA_COLOR_IDS = [
+  "vermelho",
+  "laranja",
+  "ambar",
+  "amarelo",
+  "lima",
+  "verde",
+  "ciano",
+  "ceu",
+  "azul",
+  "anil",
+  "roxo",
+  "lavanda",
+  "magenta",
+  "rosa",
+  "branco-quente",
+  "branco",
+] as const;
+export type MediaColorId = (typeof MEDIA_COLOR_IDS)[number];
+
+const COLOR_ID_SET: ReadonlySet<string> = new Set(MEDIA_COLOR_IDS);
+
+/** Uma bolinha: uma cor (`azul`) ou meia/meia (`azul/ambar`, duas cores diferentes). */
+export const mediaColorSchema = z.string().refine(
+  (v) => {
+    const parts = v.split("/");
+    return parts.length <= 2 && parts.every((p) => COLOR_ID_SET.has(p)) && (parts.length === 1 || parts[0] !== parts[1]);
+  },
+  { message: "Cor inválida" }
+);
+
+/** Uma tarefa dentro de uma ação: o que fazer, cores (se a função usa cores) e o ✓ dela. */
+export const mediaTaskSchema = z.object({
+  id: z.string().min(1).max(64),
+  text: z.string().trim().min(1).max(300),
+  colors: z.array(mediaColorSchema).max(8).default([]),
+  done: z.boolean(),
+});
+export type MediaTask = z.infer<typeof mediaTaskSchema>;
+
+/** Tarefa pré-salva num modelo (sem id nem ✓, que só existem no culto). */
+export const mediaSeedTaskSchema = z.object({
+  text: z.string().trim().min(1).max(300),
+  colors: z.array(mediaColorSchema).max(8).default([]),
+});
+
 /**
- * Uma ação da Mídia: o que fazer (texto) e, se for o caso, o arquivo a usar (só o nome: o arquivo em si não é
- * guardado). Precisa de pelo menos um dos dois.
+ * Uma ação da Mídia: uma ou mais tarefas (o que fazer) e, se for o caso, o arquivo a usar (só o nome: o arquivo em
+ * si não é guardado). Precisa de pelo menos uma tarefa ou do arquivo.
+ *
+ * `tasks` é o formato atual. `text`, `colors` e `done` são o formato anterior às tarefas, que continua gravado
+ * como espelho (texto das tarefas, só as cores originais, ✓ quando todas estão feitas; `lib/media-tasks.ts`) para
+ * o código antigo seguir lendo a camada se o deploy voltar atrás. Ação antiga sem `tasks` vale como uma tarefa.
  */
 export const mediaEntrySchema = z
   .object({
@@ -24,6 +79,7 @@ export const mediaEntrySchema = z
     file: z.string().max(200).default(""),
     colors: z.array(z.enum(MEDIA_COLORS)).max(MEDIA_COLORS.length),
     done: z.boolean(),
+    tasks: z.array(mediaTaskSchema).max(20).optional(),
   })
   .refine((e) => e.text.trim() !== "" || e.file.trim() !== "", { message: "Informe o que fazer ou o arquivo" });
 
@@ -37,6 +93,8 @@ export const mediaSeedSchema = z
     text: z.string().max(500),
     file: z.string().max(200).default(""),
     colors: z.array(z.enum(MEDIA_COLORS)).max(MEDIA_COLORS.length).default([]),
+    // Formato atual; `text` e `colors` ficam como espelho, como na ação do culto.
+    tasks: z.array(mediaSeedTaskSchema).max(20).optional(),
   })
   .refine((a) => a.text.trim() !== "" || a.file.trim() !== "", { message: "Informe o que fazer ou o arquivo" });
 

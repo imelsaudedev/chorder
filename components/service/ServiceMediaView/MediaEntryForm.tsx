@@ -2,10 +2,13 @@
 
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { Button } from "@/components/ui/button";
-import type { MediaEntry } from "@/schemas/service-media";
+import { entryTasks } from "@/lib/media-tasks";
+import type { MediaEntry, MediaTask } from "@/schemas/service-media";
 import { useState } from "react";
-import MediaEntryFields, { canSaveDraft, type MediaEntryDraft } from "./MediaEntryFields";
+import MediaEntryFields, { canSaveDraft, filledTasks, newTaskDraft, type MediaEntryDraft } from "./MediaEntryFields";
 import type { MediaFunctionItem } from "./useServiceMedia";
+
+export type MediaEntryValues = { functionId: number; file: string; tasks: MediaTask[] };
 
 type Props = {
   open: boolean;
@@ -13,27 +16,33 @@ type Props = {
   functions: MediaFunctionItem[];
   /** Entrada em edição; ausente = adicionar. */
   entry?: MediaEntry;
-  onSubmit: (entry: Omit<MediaEntry, "id" | "done">) => void;
+  onSubmit: (values: MediaEntryValues) => void;
 };
 
 /** Adicionar ou editar uma ação da Mídia (gaveta no celular, painel à direita no desktop). */
 export default function MediaEntryForm({ open, onOpenChange, functions, entry, onSubmit }: Props) {
+  const existing = entry ? entryTasks(entry) : [];
   const [draft, setDraft] = useState<MediaEntryDraft>({
     functionId: entry?.functionId ?? functions[0]?.id ?? null,
-    text: entry?.text ?? "",
     file: entry?.file ?? "",
-    colors: entry?.colors ?? [],
+    tasks: existing.length > 0 ? existing.map(({ id, text, colors }) => ({ id, text, colors })) : [newTaskDraft()],
   });
   const fn = functions.find((f) => f.id === draft.functionId);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSaveDraft(draft) || draft.functionId === null) return;
+    // Cada tarefa que já existia mantém o seu ✓; as em branco ficam de fora.
+    const doneById = new Map(existing.map((t) => [t.id, t.done]));
     onSubmit({
       functionId: draft.functionId,
-      text: draft.text.trim(),
       file: draft.file.trim(),
-      colors: fn?.usesColors ? draft.colors : [],
+      tasks: filledTasks(draft).map((t) => ({
+        id: t.id,
+        text: t.text.trim(),
+        colors: fn?.usesColors ? t.colors : [],
+        done: doneById.get(t.id) ?? false,
+      })),
     });
     onOpenChange(false);
   }
