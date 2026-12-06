@@ -494,7 +494,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       )}
                     </div>
                     {unit.type === "AVISOS" && avisoItems(unit).length > 0 && (
-                      <ol aria-label="Avisos" className="flex flex-col gap-3 border-l border-muted-foreground/40 pl-3">
+                      <ol aria-label="Avisos" className="flex flex-col gap-3 max-sm:pl-6">
                         {avisoItems(unit).map((aviso, n) => {
                           const key = avisoKey(unit.clientId, aviso.id);
                           const all = data.entries[key] ?? [];
