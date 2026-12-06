@@ -104,8 +104,8 @@ export default function MediaEntryCard({
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      // Medidas: "8 por fora, 4 por dentro" (cartão 8px; cabeçalho e linhas 4px; texto a 12px da borda)
-      className={`flex min-w-0 flex-col gap-1 rounded-lg border p-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+      // Medidas: cartão com 6px em volta; cabeçalho e linhas com 4px; texto a 10px da borda; 8px entre os cartões
+      className={`flex min-w-0 flex-col gap-1 rounded-lg border p-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
         sortable ? "select-none [-webkit-touch-callout:none]" : ""
       }`}
     >
