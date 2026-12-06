@@ -53,7 +53,7 @@ export default function CommentThread({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="flex max-h-72 min-h-0 flex-col gap-3 overflow-y-auto px-3 py-3">
+      <div className="flex max-h-72 min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3">
         {comments.length === 0 && (
           <p className="text-sm text-muted-foreground">Nenhum comentário ainda. Só a equipe da Mídia e o Admin veem.</p>
         )}
@@ -78,6 +78,8 @@ export default function CommentThread({
                     value={editing.body}
                     maxLength={COMMENT_MAX}
                     rows={2}
+                    // O Textarea do kit cresce com o conteúdo (field-sizing), também para os lados: aqui só para baixo
+                    className="max-h-40 min-w-0 max-w-full [overflow-wrap:anywhere]"
                     autoFocus
                     onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
                   />
@@ -91,7 +93,8 @@ export default function CommentThread({
                   </div>
                 </div>
               ) : (
-                <p className="whitespace-pre-wrap break-words text-sm leading-5">{c.body}</p>
+                // `overflow-wrap: anywhere` (e não só break-words): um link ou palavra longa quebra e não alarga a gaveta
+                <p className="whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]">{c.body}</p>
               )}
               {confirming === c.id ? (
                 <div role="alert" className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
@@ -138,7 +141,8 @@ export default function CommentThread({
           value={draft}
           maxLength={COMMENT_MAX}
           rows={1}
-          className="min-h-10 flex-1"
+          // min-w-0 + quebra em qualquer ponto: o campo cresce só para baixo (até ~160px, depois rola), nunca para os lados
+          className="max-h-40 min-h-10 min-w-0 flex-1 [overflow-wrap:anywhere]"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
