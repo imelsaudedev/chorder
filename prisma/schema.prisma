@@ -361,3 +361,20 @@ model ServiceItemTypeSetting {
   order     Int?
   updatedAt DateTime @updatedAt
 }
+
+/// Cópias de segurança feitas por conversões de dados no deploy (ex.: Mídia para tarefas por função), para
+/// restaurar se algo der errado (`prisma/seed/restore-data-backup.ts`). Uma linha por registro alterado.
+model DataBackup {
+  id        Int      @id @default(autoincrement())
+  /// Tabela do registro: "ServiceMedia" ou "ServiceTemplate".
+  kind      String
+  /// id do registro (para ServiceMedia, o `serviceId`).
+  refId     Int
+  /// Qual conversão fez a cópia (ex.: "midia-tarefas-por-funcao-2026-12").
+  reason    String
+  /// O dado como estava antes da conversão.
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([reason, kind])
+}
