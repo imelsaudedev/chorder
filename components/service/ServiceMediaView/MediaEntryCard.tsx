@@ -104,11 +104,11 @@ export default function MediaEntryCard({
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`,
         borderColor: `color-mix(in srgb, ${color} 30%, var(--background))`,
       }}
-      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border py-2 pl-1.5 pr-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border p-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
         sortable ? "select-none [-webkit-touch-callout:none]" : ""
       }`}
     >
-      <div className={`flex min-w-0 items-center gap-1.5 pl-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
+      <div className={`flex min-w-0 items-center gap-1.5 px-1.5 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
         {/* Só informativa: trocar a função fica na gaveta de Editar. */}
         <span className={CHIP}>
           <Dot color={color} />
@@ -181,7 +181,7 @@ export default function MediaEntryCard({
         )}
       </div>
 
-      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col gap-1">
+      <ul aria-label={`Tarefas de ${name}`} data-sort-list={kind} className="flex flex-col gap-0.5">
         {tasks.map((task, index) => (
           <TaskLine
             key={task.id}
@@ -252,20 +252,22 @@ function TaskLine({
         const to = e.key === "ArrowUp" ? index - 1 : index + 1;
         if (to >= 0 && to < count) onMove(index, to);
       }}
-      className={`group/task flex min-w-0 items-start rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
-        sortable ? "select-none [-webkit-touch-callout:none]" : ""
-      }`}
+      className={`group/task flex min-w-0 items-start gap-2 rounded-md px-1.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+        canEdit ? "hover:bg-foreground/[0.045] [@media(hover:none)]:hover:bg-transparent" : ""
+      } ${sortable ? "select-none [-webkit-touch-callout:none]" : ""}`}
     >
       {/* Quem só lê vê a caixa desabilitada (estado, não ação) */}
+      {/* Caixa de 16px alinhada à primeira linha do texto (20px); alvo de toque de 32px em volta */}
       <CheckButton
         checked={task.done}
         color={color}
+        size="sm"
         disabled={!canEdit}
-        className="-my-1"
+        className="mt-0.5"
         onClick={onToggle}
         aria-label={`${label}: ${task.done ? (canEdit ? "marcar como pendente" : "feita") : canEdit ? "marcar como feita" : "pendente"}`}
       />
-      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pl-1">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
         {task.colors.map((c) => (
           <ColorDot key={c} value={c} />
         ))}
@@ -287,7 +289,7 @@ function TaskLine({
           </span>
         )}
       </span>
-      {comments && <span className="-my-1 ml-auto flex shrink-0 items-center pl-1">{comments}</span>}
+      {comments && <span className="ml-auto flex h-5 shrink-0 items-center">{comments}</span>}
     </li>
   );
 }

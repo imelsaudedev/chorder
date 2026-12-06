@@ -36,9 +36,10 @@ export default function TaskComments({ label, fnName, color, comments, ...action
         type="button"
         onClick={() => setOpen(!open)}
         aria-label={`${count} ${count === 1 ? "comentário" : "comentários"} em ${label}. Abrir a conversa`}
-        className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-secondary px-2 text-xs font-semibold text-secondary-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        // 20px, como a linha do texto da tarefa; alvo de toque de 32px numa área invisível em volta
+        className="relative inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[11px] font-semibold leading-none text-secondary-foreground before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <MessageCircle className="size-3.5" aria-hidden="true" />
+        <MessageCircle className="size-3" aria-hidden="true" />
         {count}
       </button>
     ) : (
@@ -47,9 +48,10 @@ export default function TaskComments({ label, fnName, color, comments, ...action
         onClick={() => setOpen(!open)}
         aria-label={`Comentar ${label}`}
         title="Comentar"
-        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/task:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+        // 24px (alvo de toque de 32px em volta); aparece com o hover da tarefa, sempre visível no toque
+        className="relative -my-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity before:absolute before:-inset-1 before:content-[''] hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/task:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
       >
-        <MessageCirclePlus className="size-4" aria-hidden="true" />
+        <MessageCirclePlus className="size-3.5" aria-hidden="true" />
       </button>
     );
 
