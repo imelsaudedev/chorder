@@ -313,7 +313,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           const key = mediaOnlyKey(item.id);
           return (
             <div key={item.id} role="group" aria-label={title} className="flex">
-              <span className="flex w-12 shrink-0 flex-col py-2.5">
+              <span className="flex w-12 shrink-0 flex-col py-2.5 max-sm:hidden">
                 <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
                   {range ? formatTime(range.start) : ""}
                 </span>
@@ -322,7 +322,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                 </span>
               </span>
               {/* Ícone da aba Mídia, em preto, com o fio da linha do tempo ligando os itens e descendo */}
-              <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
+              <span className="flex w-10 shrink-0 flex-col items-center max-sm:hidden" aria-hidden="true">
                 <span className={`h-[7px] w-px shrink-0 ${i === 0 ? "" : "bg-muted-foreground/40"}`} />
                 <span className="grid size-7 shrink-0 place-items-center text-foreground">
                   <MonitorPlay className="size-5" />
@@ -330,8 +330,11 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                 <span className="w-px flex-1 bg-muted-foreground/40" />
               </span>
               <UnitTypeLabel label="Mídia" colorClass="text-foreground" className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
-              <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:pr-0">
+                {/* Celular: sem as colunas da linha do tempo, o horário vem em cima e o ícone ao lado do título */}
+                <MobileTime start={range?.start} durationMin={item.durationMin} />
                 <div className="flex min-w-0 items-center gap-2">
+                  <MonitorPlay className="size-4 shrink-0 text-foreground sm:hidden" aria-hidden="true" />
                   <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">{title}</span>
                   {canEdit && (
                     <Button
@@ -439,7 +442,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               // Os cartões e o botão ficam na coluna do texto, alinhados ao título.
               return (
                 <div key={unit.clientId} className="flex">
-                  <span className="flex w-12 shrink-0 flex-col py-2.5">
+                  <span className="flex w-12 shrink-0 flex-col py-2.5 max-sm:hidden">
                     <span className="whitespace-nowrap font-display text-base font-semibold leading-[22px] tabular-nums tracking-tight text-muted-foreground">
                       {startTime ? formatTime(startTime) : ""}
                     </span>
@@ -447,7 +450,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       {unit.durationMin ? formatDuration(unit.durationMin) : ""}
                     </span>
                   </span>
-                  <span className="flex w-10 shrink-0 flex-col items-center" aria-hidden="true">
+                  <span className="flex w-10 shrink-0 flex-col items-center max-sm:hidden" aria-hidden="true">
                     <span className={`h-[7px] w-px shrink-0 ${isFirst ? "" : "bg-muted-foreground/40"}`} />
                     <span className={`grid size-7 shrink-0 place-items-center ${config?.color ?? "text-muted-foreground"}`}>
                       {Icon && <Icon className="size-5" />}
@@ -456,10 +459,13 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                   </span>
                   {/* Nome do tipo, só do `lg` em diante, como no Roteiro */}
                   <UnitTypeLabel type={unit.type} className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:pr-0">
                     {/* Quem faz e o link do vídeo, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
                     <div className="flex min-w-0 flex-col">
+                      {/* Celular: sem as colunas da linha do tempo, o horário vem em cima e o ícone ao lado do título */}
+                      <MobileTime start={startTime} durationMin={unit.durationMin} />
                       <div className="flex min-w-0 items-center gap-2">
+                        {Icon && <Icon className={`size-4 shrink-0 sm:hidden ${config?.color ?? "text-muted-foreground"}`} aria-hidden="true" />}
                         <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">
                           {summary.title ?? summary.placeholder}
                         </span>
@@ -675,4 +681,14 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     </div>
     </TypeColumnProvider>
   );
+}
+
+/**
+ * Horário e duração no celular, acima do título (no lugar da coluna da linha do tempo, que some abaixo de 640px
+ * para as ações ganharem a largura toda): "10:30 · 2 min".
+ */
+function MobileTime({ start, durationMin }: { start?: Date | null; durationMin?: number | null }) {
+  const parts = [start ? formatTime(start) : null, durationMin ? formatDuration(durationMin) : null].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <span className="text-xs leading-4 tabular-nums text-muted-foreground sm:hidden">{parts.join(" · ")}</span>;
 }

@@ -164,6 +164,8 @@ describe("ServiceMediaView", () => {
     expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
     // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
     expect(screen.getByText("5 min")).toBeInTheDocument();
+    // no celular, horário e duração numa linha acima do título (as colunas da linha do tempo somem)
+    expect(screen.getByText("10:00 · 5 min")).toBeInTheDocument();
     // quem faz (do Roteiro) aparece abaixo do título; a descrição não
     expect(screen.getByText("Pr. João")).toBeInTheDocument();
     expect(screen.queryByText("Recepção e avisos iniciais")).toBeNull();
