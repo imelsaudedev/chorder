@@ -333,7 +333,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:py-3 max-sm:pr-0">
                 {/* Celular: sem as colunas da linha do tempo, o horário vem em cima e o ícone ao lado do título */}
                 <MobileTime start={range?.start} durationMin={item.durationMin} />
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2 max-sm:mb-1">
                   <MonitorPlay className="size-4 shrink-0 text-foreground sm:hidden" aria-hidden="true" />
                   <span className="break-words font-display text-base font-semibold leading-[22px] tracking-tight">{title}</span>
                   {canEdit && (
@@ -461,7 +461,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                   <UnitTypeLabel type={unit.type} className={`py-2.5 ${TYPE_LABEL_PULL.timeline}`} />
                   <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5 pb-3 pr-2 max-sm:py-3 max-sm:pr-0">
                     {/* Quem faz e o link do vídeo, como o dirigente preencheu no Roteiro (a descrição não vem para a Mídia) */}
-                    <div className="flex min-w-0 flex-col">
+                    <div className="flex min-w-0 flex-col max-sm:mb-1">
                       {/* Celular: sem as colunas da linha do tempo, o horário vem em cima e o ícone ao lado do título */}
                       <MobileTime start={startTime} durationMin={unit.durationMin} />
                       <div className="flex min-w-0 items-center gap-2">
@@ -483,10 +483,15 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                         )}
                       </div>
                       {summary.subtitle && (
-                        <span className="break-words text-sm leading-5 text-muted-foreground">{summary.subtitle}</span>
+                        // No celular, alinhado ao título (o ícone fica pendurado à esquerda)
+                        <span className="break-words text-sm leading-5 text-muted-foreground max-sm:pl-6">{summary.subtitle}</span>
                       )}
                       {/* Link ou arquivo do vídeo, como quem montou o roteiro deixou */}
-                      {summary.link && <ItemLink value={summary.link} interactive />}
+                      {summary.link && (
+                        <span className="flex min-w-0 max-sm:pl-6">
+                          <ItemLink value={summary.link} interactive />
+                        </span>
+                      )}
                     </div>
                     {unit.type === "AVISOS" && avisoItems(unit).length > 0 && (
                       <ol aria-label="Avisos" className="flex flex-col gap-3 border-l border-muted-foreground/40 pl-3">
@@ -690,7 +695,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
 function MobileTime({ start, durationMin }: { start?: Date | null; durationMin?: number | null }) {
   const parts = [start ? formatTime(start) : null, durationMin ? formatDuration(durationMin) : null].filter(Boolean);
   if (parts.length === 0) return null;
-  return <span className="text-xs leading-4 tabular-nums text-muted-foreground sm:hidden">{parts.join(" · ")}</span>;
+  return <span className="mb-1 text-xs leading-4 tabular-nums text-muted-foreground sm:hidden">{parts.join(" · ")}</span>;
 }
 
 /**
