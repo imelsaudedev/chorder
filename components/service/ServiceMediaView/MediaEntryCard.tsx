@@ -105,7 +105,8 @@ export default function MediaEntryCard({
         sortable ? "select-none [-webkit-touch-callout:none]" : ""
       }`}
     >
-      <div className={`flex min-w-0 items-center gap-2 px-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
+      {/* 4px em cima, como as linhas das tarefas: o nome fica a 10px da borda em cima e nas laterais */}
+      <div className={`flex min-w-0 items-center gap-2 px-1 pt-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
         {/* Nome da função, só informativo (trocar fica na gaveta de Editar), sem caixa e na fonte das tarefas
             (14/20). A bolinha fica centrada numa coluna de 16px, a da caixa de ✓; o nome, alinhado ao texto delas. */}
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 text-foreground">
