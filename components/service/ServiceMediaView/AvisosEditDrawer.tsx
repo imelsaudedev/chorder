@@ -65,7 +65,7 @@ export default function AvisosEditDrawer({ open, onOpenChange, unit, onSave, not
         />
       </div>
       </MediaNotesProvider>
-      <div className="flex justify-end gap-2 border-t px-4 py-3">
+      <div className="flex shrink-0 justify-end gap-2 border-t px-4 py-3">
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
           Cancelar
         </Button>

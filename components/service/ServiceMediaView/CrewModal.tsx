@@ -26,7 +26,8 @@ export default function CrewModal({ open, onOpenChange, functions, crew, canEdit
 
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} title="Equipe do dia">
-      <div className="flex flex-col gap-4 px-4 pb-6">
+      {/* Com muitas funções a lista rola dentro da gaveta. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-6">
         {functions.map((f) => {
           const people = crew.filter((m) => m.functionId === f.id);
           return (
