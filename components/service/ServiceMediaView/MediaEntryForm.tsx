@@ -73,9 +73,12 @@ export default function MediaEntryForm({
 
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} title={entry ? "Editar ação" : "Nova ação"}>
-      <form onSubmit={submit} className="flex flex-col gap-4 px-4 pb-6">
-        <MediaEntryFields functions={functions} value={draft} onChange={setDraft} notice={notice} autoFocus />
-        <div className="flex justify-end gap-2 pt-2">
+      {/* Com muitas tarefas o conteúdo rola e o rodapé (Salvar) fica sempre à vista. */}
+      <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4">
+          <MediaEntryFields functions={functions} value={draft} onChange={setDraft} notice={notice} autoFocus />
+        </div>
+        <div className="flex shrink-0 justify-end gap-2 border-t px-4 py-3">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button type="submit" disabled={!canSaveDraft(draft)}>Salvar</Button>
         </div>
