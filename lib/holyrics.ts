@@ -43,8 +43,14 @@ export function saveHolyricsConfig(config: HolyricsConfig): HolyricsConfig {
   return saved;
 }
 
-/** Chamada de leitura (não altera nada) para saber se o Holyrics responde neste host/token. */
-export async function holyricsPing(token: string, host: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * Chamada de leitura (não altera nada) para saber se o Holyrics responde neste host/token. Devolve também
+ * quantos itens a lista de músicas do Holyrics tem agora (o envio da setlist substitui essa lista).
+ */
+export async function holyricsPing(
+  token: string,
+  host: string
+): Promise<{ ok: true; playlistCount: number | null } | { ok: false; reason: "offline" | "token"; error: string }> {
   try {
     const res = await fetch(apiUrl("GetLyricsPlaylist", token, host), {
       method: "POST",
@@ -52,12 +58,12 @@ export async function holyricsPing(token: string, host: string): Promise<{ ok: t
       body: "{}",
       signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    if (!res.ok) return { ok: false, reason: "offline", error: `HTTP ${res.status}` };
     const json = await res.json();
-    if (json?.status === "error") return { ok: false, error: "token sem permissão ou inválido" };
-    return { ok: true };
+    if (json?.status === "error") return { ok: false, reason: "token", error: "token sem permissão ou inválido" };
+    return { ok: true, playlistCount: Array.isArray(json?.data) ? json.data.length : null };
   } catch {
-    return { ok: false, error: "sem resposta" };
+    return { ok: false, reason: "offline", error: "sem resposta" };
   }
 }
 
@@ -112,13 +118,33 @@ export async function holyricsPopupCreateSong(
   if (!res.ok) throw new Error(`popup-createsong falhou: ${res.status}`);
 }
 
-export async function holyricsSearchSong(token: string, host: string, title: string): Promise<string | null> {
+export type HolyricsMatch = { id: string; title: string; exact: boolean };
+
+/** Compara títulos sem caixa, acentos e espaços repetidos. */
+export function sameSongTitle(a: string, b: string): boolean {
+  const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  return norm(a) === norm(b);
+}
+
+/**
+ * Escolhe, entre os resultados da busca do Holyrics, o título igual (`exact`) ou, sem ele, o primeiro
+ * resultado como sugestão (`exact: false`): quem chama decide se pede confirmação antes de vincular.
+ */
+export function pickHolyricsMatch(title: string, results: { id: string; title: string }[]): HolyricsMatch | null {
+  const exact = results.find((s) => sameSongTitle(s.title, title));
+  if (exact) return { id: exact.id, title: exact.title, exact: true };
+  const first = results[0];
+  return first ? { id: first.id, title: first.title, exact: false } : null;
+}
+
+export async function holyricsFindSong(token: string, host: string, title: string): Promise<HolyricsMatch | null> {
   const json = await holyricsApiCall("SearchSong", token, host, { text: title, search_title: true });
-  const results: { id: string; title: string }[] = json?.data ?? [];
-  const exact = results.find(
-    (s) => s.title.toLowerCase().trim() === title.toLowerCase().trim()
-  );
-  return exact?.id ?? results[0]?.id ?? null;
+  return pickHolyricsMatch(title, json?.data ?? []);
+}
+
+/** Usada pela página /admin/holyrics: devolve o título igual ou, sem ele, o primeiro resultado. */
+export async function holyricsSearchSong(token: string, host: string, title: string): Promise<string | null> {
+  return (await holyricsFindSong(token, host, title))?.id ?? null;
 }
 
 export async function holyricsSetPlaylist(token: string, host: string, holyricsIds: string[]): Promise<void> {
