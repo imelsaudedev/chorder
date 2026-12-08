@@ -846,3 +846,24 @@ html.stage-mode-active .sm\:ml-20 {
     animation: none;
   }
 }
+
+/* Popup do Holyrics (components/service/ServiceHeader/HolyricsSetlistButton.tsx): a linha pisca em verde ao
+   vincular, a barra esvazia enquanto espera a música ser salva no Holyrics e o título treme quando não acha. */
+@keyframes holyrics-flash {
+  from { background-color: var(--success-subtle); }
+  to { background-color: transparent; }
+}
+@keyframes holyrics-drain {
+  from { width: 100%; }
+  to { width: 0; }
+}
+@keyframes holyrics-shake {
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+.holyrics-flash { animation: holyrics-flash 1.2s ease-out; }
+.holyrics-shake { animation: holyrics-shake 0.35s; }
+@media (prefers-reduced-motion: reduce) {
+  .holyrics-flash,
+  .holyrics-shake { animation: none; }
+}

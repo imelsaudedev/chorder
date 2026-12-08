@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holyrics no popup da liturgia (protótipo)</title>
+<style>
+@font-face{font-family:Plex;src:url(../../app/fonts/ibm-plex-sans-latin-variable.woff2)}
+@font-face{font-family:Grotesk;src:url(../../app/fonts/space-grotesk-latin-600.woff2);font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/20px Plex,system-ui,sans-serif;color:#0a0f1f;background:#e4e4e7;padding:24px}
+h1.doc{font:600 24px/1.2 Grotesk,sans-serif;margin-bottom:4px}
+p.doc{max-width:78ch;color:#52525b;margin-bottom:6px}
+.ctl{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:#e4e4e7;padding:12px 0}
+.ctl fieldset{border:0;display:flex;align-items:center;gap:6px}
+.ctl legend{float:left;margin-right:4px;font-weight:600}
+.ctl label{background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.ctl label:has(:checked){background:#0a0f1f;color:#fff}.ctl input{position:absolute;opacity:0}
+.ctl button{background:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cap{font-weight:600;margin-bottom:6px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Tela do app */
+.app{background:#fff;border-radius:12px;position:relative;min-height:640px;padding:0 32px 32px;width:760px;max-width:100%}
+body[data-largura=celular] .app{width:390px;padding:0 20px 24px}
+.top{display:flex;align-items:center;justify-content:space-between;height:36px;margin:20px 0 8px}
+.back{color:#6b7587}
+.acts{display:flex;align-items:center;gap:2px;margin-right:-8px;position:relative}
+.hb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;border:0;border-radius:6px;background:none;font:500 14px Plex,sans-serif;color:#171717;cursor:pointer}
+.hb:hover,.hb[aria-expanded=true]{background:#f4f4f5}
+.ic{position:relative;display:inline-flex}.ic em{position:absolute;top:-3px;right:-4px;width:8px;height:8px;border-radius:9px;background:#f59e0b;border:1.5px solid #fff;box-sizing:content-box}
+body[data-largura=celular] .hb .lbl{display:none}
+h1.t{font:600 32px/1.15 Grotesk,sans-serif;letter-spacing:-.04em;color:#171717}
+body[data-largura=celular] h1.t{font-size:28px}
+.meta{margin-top:8px;color:#6b7587}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:#eef0f3;height:44px;margin-top:24px}
+.seg span{display:inline-flex;align-items:center;justify-content:center;min-width:96px;border-radius:6px;font-weight:500;color:#6b7587}
+.seg span.on{background:#fff;color:#171717;box-shadow:0 1px 3px #0002}
+.sl{margin-top:20px}.sl div{display:grid;grid-template-columns:48px 1fr;padding:10px 0;font:600 16px/22px Grotesk,sans-serif;border-bottom:1px solid #f1f1f3}
+.sl time{color:#6b7587}.sl small{display:block;font:400 14px/20px Plex,sans-serif;color:#6b7587}
+
+/* Popover */
+.pop{position:absolute;top:42px;right:0;width:368px;background:#fff;border:1px solid #e5e5e5;border-radius:10px;box-shadow:0 10px 30px #0002,0 2px 6px #0001;z-index:20;display:flex;flex-direction:column;max-height:560px}
+body[data-largura=celular] .pop{position:absolute;inset:auto 0 0 0;width:auto;max-height:85%;border-radius:14px 14px 0 0}
+body[data-largura=celular] .app{overflow:hidden}
+body[data-largura=celular] .scrim{position:absolute;inset:0;background:#0006;border-radius:12px;z-index:15}
+.ph{padding:12px 14px 8px}
+.ph h3{font:600 12px Plex;letter-spacing:.06em;text-transform:uppercase;color:#6b7587}
+.conn{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;flex-wrap:wrap}
+.conn code{font:12px ui-monospace,monospace;color:#3f4757}
+.conn a{margin-left:auto;color:#6b7587;text-decoration:underline;cursor:pointer}
+.ok{color:#047857}.warn{color:#92400e}.bad{color:#b91c1c}.mut{color:#6b7587}
+.pl{overflow-y:auto;padding:4px 6px;border-top:1px solid #f1f1f3;border-bottom:1px solid #f1f1f3}
+.row{padding:8px 8px;border-radius:8px}
+.row + .row{margin-top:2px}
+.row.hl{background:#f8fafc}
+.rl{display:flex;align-items:center;gap:8px;min-height:24px}
+.rl .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.rl .tag{font-size:12px;white-space:nowrap}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:none;color:#6b7587;cursor:pointer}
+.ib:hover{background:#f1f2f5;color:#171717}
+.sub{margin:6px 0 0 24px;font-size:13px;line-height:18px;color:#52525b}
+.sub p + p,.sub p + .btns,.sub .btns + p{margin-top:6px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.b{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:6px;border:1px solid #e5e5e5;background:#fff;font:500 13px Plex;color:#171717;cursor:pointer;white-space:nowrap}
+.b:hover{background:#f4f4f5}
+.b.pri{background:#2563eb;border-color:#2563eb;color:#fff}.b.pri:hover{background:#1d4ed8}
+.b.ghost{border-color:transparent;background:none}
+.b:disabled{opacity:.5;cursor:default}
+.idf{display:flex;gap:6px;margin-top:6px}.idf input{flex:1;min-width:0;height:30px;border:1px solid #e5e5e5;border-radius:6px;padding:0 8px;font:13px ui-monospace,monospace}
+.note{border-radius:6px;padding:6px 8px;font-size:12px;line-height:17px}
+.note.w{background:#fffbeb;color:#92400e}.note.s{background:#ecfdf5;color:#047857}.note.d{background:#fef2f2;color:#b91c1c}.note.i{background:#eff6ff;color:#1e40af}
+.pf{padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.send{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;border:0;border-radius:6px;background:#2563eb;color:#fff;font:500 14px Plex;cursor:pointer;width:100%}
+.send:hover{background:#1d4ed8}.send:disabled{opacity:.5;cursor:default}
+.send.sec{background:#fff;color:#171717;border:1px solid #e5e5e5}.send.sec:hover{background:#f4f4f5}
+.fine{font-size:12px;line-height:17px;color:#6b7587;text-align:center}
+
+/* v2: menos texto, mais estado */
+.ph{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 14px}
+.ph h3{margin-right:2px}
+.ph code{font:12px ui-monospace,monospace;color:#6b7587}
+.ph .ib{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:9px;background:#a1a1aa}
+.dot.on{background:#10b981;box-shadow:0 0 0 3px #10b98126}
+.dot.no{background:#ef4444;box-shadow:0 0 0 3px #ef444426}
+.dot.wait{animation:blink 1s ease-in-out infinite}@keyframes blink{50%{opacity:.25}}
+.alert{display:flex;align-items:center;gap:8px;margin:0 10px 8px;padding:4px 4px 4px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-weight:500;font-size:13px}
+.alert span{flex:1}
+.row{padding:6px 8px;transition:background .2s}
+.rl{gap:8px;min-height:30px}
+.tt.off{color:#6b7587}
+.b.sm{height:28px;padding:0 10px;font-size:13px}
+.sm-t{font-size:12px;white-space:nowrap}
+.ib[aria-pressed=true]{background:#eff6ff;color:#2563eb}
+.rv{opacity:0;transition:opacity .15s}.row:hover .rv,.rv:focus-visible{opacity:1}
+@media (hover:none){.rv{opacity:1}}
+body[data-largura=celular] .rv{opacity:1}
+.hint{margin:2px 0 0 24px;font-size:12px;color:#1e40af}
+.cand{display:flex;align-items:center;gap:6px;margin:4px 0 0 24px;font-size:13px;color:#52525b}
+.cand span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idf{margin:6px 0 0 24px}
+.idf.err input{border-color:#ef4444;animation:shake .3s}
+.bar{height:2px;margin:6px 0 0 24px;background:#e5e7eb;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:#10b981;animation:drain 20s linear forwards}
+@keyframes drain{from{width:100%}to{width:0}}
+.flash{animation:flash 1.2s ease-out}@keyframes flash{from{background:#d1fae5}to{background:transparent}}
+.pop-in{display:inline-flex;animation:popin .35s cubic-bezier(.3,1.6,.6,1)}@keyframes popin{from{transform:scale(.3)}to{transform:scale(1)}}
+.shake .tt{animation:shake .35s;animation-delay:var(--d,0s)}@keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.send{transition:background .2s}
+.send.done{background:#059669}
+.send.bad-b{background:#dc2626}
+.dim .tt{color:#6b7587}
+
+/* Holyrics simulado */
+.hol{width:420px;max-width:100%;background:#1f2330;color:#e6e8ef;border-radius:12px;overflow:hidden;font-size:13px;position:relative;min-height:640px}
+.hol header{display:flex;align-items:center;gap:8px;background:#151821;padding:8px 12px;font-weight:600}
+.hol header i{width:10px;height:10px;border-radius:9px;background:#ef4444;display:inline-block}.hol header i+i{background:#f59e0b}.hol header i+i+i{background:#22c55e}
+.hol header span{margin-left:8px}
+.hol .st{margin-left:auto;font-weight:400;font-size:12px}
+.hc{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#2b3040}
+.hc section{background:#1f2330;padding:10px 12px;min-height:240px}
+.hc h4{font:600 11px Plex;text-transform:uppercase;letter-spacing:.08em;color:#8a93a8;margin-bottom:6px}
+.hc li{list-style:none;padding:3px 0;border-bottom:1px solid #2b3040;display:flex;gap:6px}
+.hc li small{color:#6b7488;font-family:ui-monospace,monospace}
+.hc li.new{color:#86efac}
+.hlog{padding:10px 12px;border-top:1px solid #2b3040}
+.hlog h4{font:600 11px Plex;text-transform:uppercase;letter-spacing:.08em;color:#8a93a8;margin-bottom:6px}
+.hlog div{font:12px/18px ui-monospace,monospace;color:#9aa3b8}
+.hm{position:absolute;inset:40px 16px auto;background:#2a2f3e;border:1px solid #3a4054;border-radius:10px;padding:14px;box-shadow:0 20px 40px #0008}
+.hm h5{font:600 14px Plex;margin-bottom:8px}
+.hm label{display:block;color:#8a93a8;font-size:12px;margin-top:8px}
+.hm input{width:100%;background:#1f2330;border:1px solid #3a4054;border-radius:6px;color:#e6e8ef;padding:6px 8px;font:13px Plex;margin-top:2px}
+.hm pre{background:#1f2330;border:1px solid #3a4054;border-radius:6px;padding:8px;font:12px/17px Plex;white-space:pre-wrap;max-height:150px;overflow:auto;margin-top:2px;color:#c9cede}
+.hm .hb2{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.hm button{height:30px;padding:0 12px;border-radius:6px;border:1px solid #3a4054;background:#353b4d;color:#e6e8ef;font:500 13px Plex;cursor:pointer}
+.hm button.go{background:#16a34a;border-color:#16a34a}
+.hm p{color:#c9cede}
+.off{position:absolute;inset:36px 0 0;background:#0009;display:flex;align-items:center;justify-content:center;color:#cbd2e1;text-align:center;padding:20px}
+
+.notes{max-width:78ch;margin-top:28px;color:#3f4757}
+.notes h2{font:600 18px/1.3 Grotesk,sans-serif;margin:0 0 8px}
+.notes li{margin:4px 0 4px 18px}
+</style></head>
+<body data-largura="computador">
+
+<h1 class="doc">Holyrics no popup da liturgia</h1>
+<p class="doc">Protótipo navegável, versão 2: menos texto, estado dito por ícone, cor e movimento. À direita, um <b>Holyrics simulado</b> faz o papel do programa. Abra <b>Holyrics</b> no cabeçalho.</p>
+<p class="doc">No protótipo o vínculo automático desiste em <b>20 s</b> (no app, ~2 min). Para cair nesse caso, mude o título ao salvar no simulado.</p>
+
+<div class="ctl">
+ <fieldset><legend>Largura</legend>
+  <label><input type="radio" name="larg" value="computador" checked>Computador</label>
+  <label><input type="radio" name="larg" value="celular">Celular</label></fieldset>
+ <fieldset><legend>Holyrics</legend>
+  <label><input type="radio" name="conn" value="ok" checked>Respondendo</label>
+  <label><input type="radio" name="conn" value="off">Fechado</label>
+  <label><input type="radio" name="conn" value="token">Token inválido</label></fieldset>
+ <button type="button" id="reset">Recomeçar</button>
+</div>
+
+<div class="stage">
+ <div><div class="cap">Tela da liturgia</div><div class="app" id="app"></div></div>
+ <div><div class="cap">Holyrics (simulado)</div><div class="hol" id="hol"></div></div>
+</div>
+
+<div class="notes">
+ <h2>Microinterações</h2>
+ <ul>
+  <li><b>Ao abrir</b>: o ponto de conexão pisca enquanto verifica; as músicas sem vínculo giram enquanto são procuradas.</li>
+  <li><b>Vinculou</b>: o ✓ entra com um pulo e a linha pisca em verde. Sem texto.</li>
+  <li><b>Título parecido</b>: aparece só “≈ título do Holyrics” com <i>Vincular</i> ou ✕.</li>
+  <li><b>Não existe</b>: botão <i>Criar</i> na própria linha; o ícone de corrente abre o campo de ID.</li>
+  <li><b>Aguardando salvar</b>: barrinha verde que esvazia até desistir. Encontrou, vira ✓ sozinho; não achou, o título treme e o campo de ID já aparece.</li>
+  <li><b>↻</b> só aparece ao passar o mouse (no celular, sempre). Atualizando: uma linha só, “No Holyrics: Atualizar a existente”, e <i>Pronto</i>.</li>
+  <li><b>Enviar</b>: o rótulo diz o que vai (“Enviar 3 de 5”); quem fica de fora já está em cinza na lista. Enviou, o botão fica verde com “Enviada” e volta a “Enviar de novo”.</li>
+  <li><b>Erros</b>: ✕ vermelho na linha; o motivo fica na dica do botão de tentar de novo. Conexão: uma faixa curta (“Holyrics fechado”, “Token sem permissão”) com <i>Verificar</i>.</li>
+ </ul>
+</div>
+
+<script>
+const I = {
+  radio:'<path d="M5 19a10 10 0 0 1 0-14M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="12" r="2"/>',
+  check:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  circle:'<circle cx="12" cy="12" r="10"/>',
+  half:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  load:'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
+  sync:'<path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M21 21v-5h-5"/>',
+  x:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  ext:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  close:'<path d="M18 6 6 18M6 6l12 12"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  pen:'<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+};
+const svg = (k, cls='') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${I[k]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const LYRICS = {
+  'Santo Espírito':'Santo Espírito, és bem-vindo aqui\nVem inundar, encher este lugar\n\n[refrão]\nTua presença, Senhor, é tudo o que eu quero',
+  'Te Louvarei':'Te louvarei, não importam as circunstâncias\nTe adorarei, Senhor\n\n[refrão]\nPorque Tu és bom',
+  'Grande é o Senhor':'Grande é o Senhor e mui digno de louvor\nNa cidade do nosso Deus',
+  'Ousado Amor':'Antes de eu falar, Tu cantavas sobre mim\nTu tens sido tão, tão bom pra mim',
+  'Deus de Promessas':'Deus de promessas, nunca falhou\nTudo o que disse, Ele cumpriu',
+};
+
+let S, timers = [];
+function initial() {
+  return {
+    conn: document.querySelector('[name=conn]:checked')?.value ?? 'ok',
+    open: false, checking: false, connChecked: null, searched: false,
+    sending: false, sent: null,
+    songs: [
+      { title:'Grande é o Senhor', artist:'Adhemar de Campos', time:'19:05', id:'101', st:'linked' },
+      { title:'Ousado Amor', artist:'Isaías Saad', time:'19:09', id:null, st:'idle' },
+      { title:'Te Louvarei', artist:'Toque no Altar', time:'19:14', id:null, st:'idle' },
+      { title:'Santo Espírito', artist:'Laura Souguellis', time:'19:40', id:null, st:'idle' },
+      { title:'Deus de Promessas', artist:'Davi Sacer', time:'20:20', id:'104', st:'linked' },
+    ],
+    lib: [
+      { id:'101', title:'Grande é o Senhor' }, { id:'102', title:'Ousado Amor' },
+      { id:'103', title:'Te Louvarei (Ao Vivo)' }, { id:'104', title:'Deus de Promessas' },
+      { id:'105', title:'Bondade de Deus' }, { id:'106', title:'Aclame ao Senhor' },
+      { id:'107', title:'A Ele a Glória' },
+    ],
+    playlist: ['105','106','101','107','104','102'],
+    nextId: 108,
+    modal: null, // { kind:'create'|'update', idx, title }
+    log: [],
+  };
+}
+function reset() { timers.forEach(clearInterval); timers = []; S = initial(); render(); }
+
+function log(msg) { S.log.unshift(msg); S.log = S.log.slice(0, 6); }
+const linked = () => S.songs.filter((s) => s.id);
+const libTitle = (id) => S.lib.find((l) => l.id === id)?.title ?? '?';
+
+// ---- Holyrics "API" ------------------------------------------------------
+async function apiPing() { await wait(500); return S.conn === 'ok' ? 'ok' : S.conn === 'off' ? 'sem resposta' : 'token sem permissão ou inválido'; }
+async function apiSearch(title) {
+  await wait(350);
+  if (S.conn !== 'ok') throw new Error('Holyrics não respondeu.');
+  log(`SearchSong "${title}"`);
+  const exact = S.lib.find((l) => norm(l.title) === norm(title));
+  if (exact) return { exact };
+  const similar = S.lib.find((l) => norm(l.title).includes(norm(title)) || norm(title).includes(norm(l.title)));
+  return { similar };
+}
+
+// ---- Ações do popup -------------------------------------------------------
+async function openPop() {
+  S.open = !S.open; S.sent = null;
+  if (!S.open) return render();
+  S.checking = true; render();
+  const r = await apiPing();
+  S.checking = false; S.connChecked = r; render();
+  if (r !== 'ok') return;
+  // Busca as músicas sem vínculo, uma a uma
+  for (const [i, s] of S.songs.entries()) {
+    if (s.id || !['idle','error'].includes(s.st)) continue;
+    await search(i);
+  }
+}
+async function search(i) {
+  const s = S.songs[i];
+  s.st = 'searching'; s.err = ''; render();
+  try {
+    const r = await apiSearch(s.title);
+    if (r.exact) { link(i, r.exact.id, 'auto'); }
+    else if (r.similar) { s.st = 'similar'; s.cand = r.similar; }
+    else s.st = 'notfound';
+  } catch (e) { s.st = 'error'; s.err = e.message; }
+  render();
+}
+function link(i, id, how) {
+  const s = S.songs[i];
+  s.id = id; s.st = how === 'auto' ? 'justlinked' : 'justlinked-manual'; s.manual = false; s.at = Date.now();
+  log(`PATCH /api/songs/… holyricsId=${id}`);
+  render();
+  setTimeout(() => { if (s.st.startsWith('justlinked')) { s.st = 'linked'; render(); } }, 1500);
+}
+function create(i) {
+  const s = S.songs[i];
+  if (S.conn !== 'ok') { s.st = 'error'; s.err = 'Holyrics não respondeu'; return render(); }
+  s.st = 'waiting'; s.since = Date.now(); s.manual = false;
+  S.modal = { kind:'create', idx:i, title:s.title };
+  log(`popup-createsong "${s.title}"`);
+  render();
+  const t = setInterval(async () => {
+    if (s.st !== 'waiting') return clearInterval(t);
+    if (S.conn === 'ok') {
+      const hit = S.lib.find((l) => norm(l.title) === norm(s.title));
+      if (hit) { clearInterval(t); return link(i, hit.id, 'auto'); }
+    }
+    if (Date.now() - s.since > 20000) { clearInterval(t); s.st = 'lost'; s.at = Date.now(); render(); }
+  }, 1500);
+  timers.push(t);
+}
+function update(i) {
+  const s = S.songs[i];
+  if (S.conn !== 'ok') { s.st = 'updateerror'; return render(); }
+  s.st = 'updating';
+  S.modal = { kind:'update', idx:i, title:s.title };
+  log(`popup-createsong "${s.title}" (atualizar)`);
+  render();
+}
+function updateDone(i) {
+  const s = S.songs[i]; s.st = 'updated'; s.at = Date.now(); render();
+  setTimeout(() => { if (s.st === 'updated') { s.st = 'linked'; render(); } }, 1500);
+}
+function manualLink(i) {
+  const s = S.songs[i]; const v = (s.manualVal ?? '').trim();
+  if (!S.lib.some((l) => l.id === v)) { s.manualErr = 'ID não encontrado'; return render(); }
+  s.manualErr = ''; s.manualVal = ''; link(i, v, 'manual');
+}
+async function send() {
+  S.sending = true; render();
+  await wait(700);
+  if (S.conn !== 'ok') { S.sending = false; S.sent = { error:true }; return render(); }
+  const ids = linked().map((s) => s.id);
+  const replaced = S.playlist.length;
+  S.playlist = ids;
+  log(`RemoveFromLyricsPlaylist (${replaced}) + AddLyricsToPlaylist (${ids.length})`);
+  S.sending = false;
+  S.sent = { count: ids.length, at: Date.now() };
+  render();
+  setTimeout(render, 2600);
+}
+
+// ---- Holyrics simulado ----------------------------------------------------
+function holSave(choice) {
+  const m = S.modal; const s = S.songs[m.idx];
+  if (m.kind === 'create') {
+    const title = document.getElementById('htitle').value.trim() || s.title;
+    S.lib.push({ id: String(S.nextId++), title, fresh: true });
+  } else if (choice === 'new') {
+    S.lib.push({ id: String(S.nextId++), title: s.title, fresh: true, dup: true });
+  }
+  S.modal = null; render();
+}
+function holCancel() { S.modal = null; render(); }
+
+// ---- Render ---------------------------------------------------------------
+// Cada estado é dito pelo ícone, pela cor e pelo movimento; texto só onde há escolha a fazer.
+const ago = (t) => ((Date.now() - (t ?? Date.now())) / 1000).toFixed(2);
+function rowHTML(s, i) {
+  const st = s.st;
+  let icon, right = '', below = '', cls = '';
+  if (st === 'searching') { icon = svg('load','spin mut'); cls = 'dim'; }
+  else if (s.id && !['updateerror'].includes(st)) {
+    icon = svg('check','ok');
+    if (st.startsWith('justlinked')) { cls = 'flash'; icon = `<span class="pop-in" style="animation-delay:-${ago(s.at)}s">${svg('check','ok')}</span>`; }
+    if (st === 'updated') icon = `<span class="pop-in" style="animation-delay:-${ago(s.at)}s">${svg('check','ok')}</span>`;
+    if (st === 'updating') {
+      icon = svg('load','spin ok');
+      right = `<button class="b sm" data-a="updone" data-i="${i}">Pronto</button>`;
+      below = `<div class="hint">No Holyrics: <b>Atualizar a existente</b></div>`;
+    } else {
+      right = `<button class="ib rv" title="Atualizar letra no Holyrics" aria-label="Atualizar letra no Holyrics" data-a="update" data-i="${i}">${svg('sync')}</button>`;
+    }
+  }
+  else if (st === 'similar') {
+    icon = svg('half','warn');
+    below = `<div class="cand"><span>≈ ${esc(s.cand.title)}</span><button class="b sm pri" data-a="accept" data-i="${i}">Vincular</button><button class="ib" title="Não é essa" aria-label="Não é essa" data-a="reject" data-i="${i}">${svg('close')}</button></div>`;
+  }
+  else if (st === 'notfound') {
+    icon = svg('circle','warn');
+    right = `<button class="ib" title="Vincular pelo ID" aria-label="Vincular pelo ID" data-a="manual" data-i="${i}" aria-pressed="${!!s.manual}">${svg('link')}</button><button class="b sm pri" data-a="create" data-i="${i}">Criar</button>`;
+    below = manualHTML(s, i);
+  }
+  else if (st === 'waiting') {
+    icon = svg('load','spin ok');
+    right = `<span class="mut sm-t">salve no Holyrics</span><button class="ib" title="Cancelar" aria-label="Cancelar" data-a="cancelwait" data-i="${i}">${svg('close')}</button>`;
+    below = `<div class="bar"><i style="animation-delay:-${ago(s.since)}s"></i></div>`;
+  }
+  else if (st === 'lost') {
+    icon = svg('circle','warn'); cls = 'shake';
+    right = `<span class="warn sm-t">não encontrada</span><button class="ib" title="Procurar de novo" aria-label="Procurar de novo" data-a="search" data-i="${i}">${svg('sync')}</button>`;
+    below = manualHTML({ ...s, manual: true }, i);
+  }
+  else if (st === 'error' || st === 'updateerror') {
+    icon = svg('x','bad');
+    right = `<button class="ib" title="${esc(s.err || 'Holyrics não respondeu')} · tentar de novo" aria-label="Tentar de novo" data-a="${s.id ? 'update' : 'search'}" data-i="${i}">${svg('sync')}</button>`;
+  }
+  else { icon = svg('circle','mut'); }
+  const dim = !s.id && st !== 'searching' ? 'off' : '';
+  const d = cls === 'shake' ? ` style="--d:-${ago(s.at)}s"` : '';
+  return `<div class="row ${cls}"${d} ${cls === 'flash' ? `style="animation-delay:-${ago(s.at)}s"` : ''}><div class="rl">${icon}<span class="tt ${dim}" title="${esc(s.title)}">${esc(s.title)}</span>${right}</div>${below}</div>`;
+}
+function manualHTML(s, i) {
+  if (!s.manual) return '';
+  return `<div class="idf ${s.manualErr ? 'err' : ''}"><input data-f="id-${i}" data-i="${i}" placeholder="ID no Holyrics" aria-label="ID da música no Holyrics" value="${esc(s.manualVal ?? '')}" title="${esc(s.manualErr ?? '')}"><button class="b sm" data-a="manuallink" data-i="${i}">Vincular</button></div>`;
+}
+
+function popHTML() {
+  const c = S.checking ? 'checking' : S.connChecked;
+  const dot = c === 'checking' ? 'dot wait' : c === 'ok' ? 'dot on' : 'dot no';
+  const L = linked().length, N = S.songs.length;
+  const problem = c === 'sem resposta' ? 'Holyrics fechado' : c && c !== 'ok' && c !== 'checking' ? 'Token sem permissão' : '';
+  let btn;
+  if (S.sending) btn = `<button class="send" disabled>${svg('load','spin')} Enviando</button>`;
+  else if (S.sent?.error) btn = `<button class="send bad-b" data-a="send">${svg('sync')} Falhou · tentar de novo</button>`;
+  else if (S.sent && Date.now() - S.sent.at < 2500) btn = `<button class="send done">${svg('check')} Enviada</button>`;
+  else {
+    const label = S.sent ? 'Enviar de novo' : L === N ? 'Enviar setlist' : `Enviar ${L} de ${N}`;
+    btn = `<button class="send ${S.sent ? 'sec' : ''}" data-a="send" ${c !== 'ok' || L === 0 ? 'disabled' : ''}>${svg('send')} ${label}</button>`;
+  }
+  const fine = c === 'ok' && !S.sent && S.playlist.length ? `<p class="fine">Substitui os ${S.playlist.length} itens atuais</p>` : '';
+  return `<div class="pop" role="dialog" aria-label="Setlist no Holyrics">
+    <div class="ph"><h3>Holyrics</h3><span class="${dot}" title="${c === 'ok' ? 'Conectado' : esc(problem)}"></span><code>localhost:8091</code>
+      <button class="ib" title="Configurar" aria-label="Configurar">${svg('gear')}</button></div>
+    ${problem ? `<div class="alert">${svg('x')}<span>${problem}</span><button class="b sm" data-a="recheck">Verificar</button></div>` : ''}
+    <div class="pl">${S.songs.map(rowHTML).join('')}</div>
+    <div class="pf">${btn}${fine}</div>
+  </div>`;
+}
+
+function appHTML() {
+  const allLinked = S.songs.every((s) => s.id);
+  return `
+  <div class="top"><span class="back">← Liturgias</span><div class="acts">
+    <button class="hb" data-a="toggle" aria-expanded="${S.open}" aria-label="${allLinked ? 'Holyrics' : 'Holyrics: há música sem vínculo'}"><span class="ic">${svg('radio')}${allLinked ? '' : '<em></em>'}</span><span class="lbl">Holyrics</span></button>
+    <button class="hb" aria-label="Compartilhar">${svg('share')}<span class="lbl">Compartilhar</span></button>
+    <button class="hb" aria-label="Editar">${svg('pen')}<span class="lbl">Editar</span></button>
+    ${S.open && document.body.dataset.largura === 'computador' ? popHTML() : ''}
+  </div></div>
+  <h1 class="t">Culto de Celebração</h1>
+  <div class="meta">Domingo, 13/12/2026 · Dirigido por <b style="font-weight:500;color:#3f4757">Ana Exemplo</b></div>
+  <div class="seg"><span>Roteiro</span><span class="on">Cifras</span></div>
+  <div class="sl">${S.songs.map((s) => `<div><time>${s.time}</time><span>${esc(s.title)}<small>${esc(s.artist)}</small></span></div>`).join('')}</div>
+  ${S.open && document.body.dataset.largura === 'celular' ? `<div class="scrim" data-a="toggle"></div>${popHTML()}` : ''}`;
+}
+
+function holHTML() {
+  const state = S.conn === 'ok' ? '<span class="st" style="color:#86efac">API Server ativo</span>' : S.conn === 'off' ? '<span class="st" style="color:#fca5a5">fechado</span>' : '<span class="st" style="color:#fcd34d">token sem permissão</span>';
+  const m = S.modal; let modal = '';
+  if (m?.kind === 'create') modal = `<div class="hm"><h5>Nova música</h5><label>Título<input id="htitle" value="${esc(m.title)}"></label><label>Letra (desta liturgia)<pre>${esc(LYRICS[m.title] ?? '')}</pre></label><p style="font-size:12px;margin-top:8px;color:#8a93a8">Mude o título para testar quando o app não encontra a música.</p><div class="hb2"><button data-a="hcancel">Cancelar</button><button class="go" data-a="hsave">Salvar</button></div></div>`;
+  if (m?.kind === 'update') modal = `<div class="hm"><h5>Já existe uma música “${esc(m.title)}”</h5><p>O que fazer com a letra recebida?</p><label>Letra (desta liturgia)<pre>${esc(LYRICS[m.title] ?? '')}</pre></label><div class="hb2"><button data-a="hcancel">Cancelar</button><button data-a="hnew">Criar nova</button><button class="go" data-a="hupdate">Atualizar a existente</button></div></div>`;
+  return `<header><i></i><i></i><i></i><span>Holyrics</span>${state}</header>
+  <div class="hc">
+    <section><h4>Biblioteca</h4><ul>${S.lib.map((l) => `<li class="${l.fresh ? 'new' : ''}"><small>${l.id}</small>${esc(l.title)}${l.dup ? ' <span style="color:#fca5a5">(duplicada)</span>' : ''}</li>`).join('')}</ul></section>
+    <section><h4>Lista do culto</h4><ul>${S.playlist.length ? S.playlist.map((id, n) => `<li><small>${n + 1}</small>${esc(libTitle(id))}</li>`).join('') : '<li style="color:#6b7488">vazia</li>'}</ul></section>
+  </div>
+  <div class="hlog"><h4>Chamadas recebidas</h4>${S.log.length ? S.log.map((l) => `<div>${esc(l)}</div>`).join('') : '<div>nenhuma</div>'}</div>
+  ${modal}
+  ${S.conn === 'off' ? '<div class="off">Programa fechado: o app não consegue falar com ele.</div>' : ''}`;
+}
+
+function render() {
+  // Preserva foco e cursor dos campos de texto entre renderizações
+  const a = document.activeElement, key = a?.dataset?.f ?? a?.id, pos = a?.selectionStart;
+  document.getElementById('app').innerHTML = appHTML();
+  document.getElementById('hol').innerHTML = holHTML();
+  if (key) { const el = document.querySelector(`[data-f="${key}"]`) ?? document.getElementById(key); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
+}
+
+document.addEventListener('input', (e) => {
+  const f = e.target.dataset?.f; if (f?.startsWith('id-')) S.songs[+e.target.dataset.i].manualVal = e.target.value;
+  if (e.target.id === 'htitle' && S.modal) S.modal.title = e.target.value;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.dataset?.f?.startsWith('id-')) manualLink(+e.target.dataset.i);
+  if (e.key === 'Escape' && S.open) { S.open = false; render(); }
+});
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el) {
+    if (S.open && !e.target.closest('.pop') && e.target.closest('#app')) { S.open = false; render(); }
+    return;
+  }
+  const i = +el.dataset.i, s = S.songs[i];
+  switch (el.dataset.a) {
+    case 'toggle': openPop(); break;
+    case 'recheck': S.open = false; openPop(); break;
+    case 'search': search(i); break;
+    case 'accept': link(i, s.cand.id, 'auto'); break;
+    case 'reject': s.st = 'notfound'; render(); break;
+    case 'create': create(i); break;
+    case 'cancelwait': s.st = 'notfound'; if (S.modal?.idx === i) S.modal = null; render(); break;
+    case 'manual': s.manual = !s.manual; s.manualErr = ''; render(); document.querySelector(`[data-f="id-${i}"]`)?.focus(); break;
+    case 'manuallink': manualLink(i); break;
+    case 'update': update(i); break;
+    case 'updone': updateDone(i); break;
+    case 'send': send(); break;
+    case 'hsave': holSave(); break;
+    case 'hupdate': holSave('update'); break;
+    case 'hnew': holSave('new'); break;
+    case 'hcancel': holCancel(); break;
+  }
+});
+document.querySelectorAll('[name=larg]').forEach((r) => r.addEventListener('change', () => { document.body.dataset.largura = r.value; render(); }));
+document.querySelectorAll('[name=conn]').forEach((r) => r.addEventListener('change', () => { S.conn = r.value; render(); }));
+document.getElementById('reset').addEventListener('click', reset);
+reset();
+</script>
+</body></html>
