@@ -513,7 +513,6 @@
     "granularityBalanced": "Padrão",
     "granularityGlobal": "Mais global",
     "toggleGroupLabels": "Rótulos dos grupos",
-    "toggleSongTitles": "Títulos",
     "labelClustersAI": "Nomear grupos com IA",
     "aiLabelSuccess": "Grupos nomeados com IA!",
     "aiLabelError": "Não foi possível nomear os grupos com IA.",

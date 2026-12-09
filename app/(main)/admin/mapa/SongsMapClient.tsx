@@ -28,7 +28,6 @@ import {
   Search,
   Sparkles,
   Tag,
-  Type,
   Wand2,
   X,
   ZoomIn,
@@ -128,7 +127,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
 
   // Label toggles & AI labels
   const [showGroupLabels, setShowGroupLabels] = useState(true);
-  const [showSongTitles, setShowSongTitles] = useState(false);
   const [aiClusterLabels, setAiClusterLabels] = useState<Record<string, string>>(
     {}
   );
@@ -676,12 +674,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     dragStartRef.current = null;
   };
 
-  // Show individual song titles when explicitly toggled OR zoomed in OR filtering a small subset
-  const autoShowTitlesForFiltered =
-    (activeLegendKey !== null || matchingIds !== null) &&
-    filteredSongsList.length > 0 &&
-    filteredSongsList.length <= 28;
-
   if (points.length === 0) {
     return (
       <div className="max-w-xl rounded-xl border border-border bg-card p-8 text-center space-y-3">
@@ -883,21 +875,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
           >
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
             {t("toggleGroupLabels")}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowSongTitles((v) => !v)}
-            aria-pressed={showSongTitles}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors cursor-pointer",
-              showSongTitles
-                ? "border-secondary/40 bg-secondary/10 font-medium text-secondary"
-                : "border-border bg-card text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Type className="h-3.5 w-3.5" aria-hidden="true" />
-            {t("toggleSongTitles")}
           </button>
 
           {(colorMode === "clusters768" || colorMode === "clusters2d") &&
@@ -1195,13 +1172,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                           ? 6
                           : 4.5) * depthScale;
 
-                  const shouldShowTitle =
-                    !dimmed &&
-                    (showSongTitles ||
-                      isSelected ||
-                      zoom >= 2.6 ||
-                      autoShowTitlesForFiltered);
-
                   return (
                     <g
                       key={song.id}
@@ -1236,26 +1206,9 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedSongId(song.id);
+                          setActiveLegendKey(meta.groupKey);
                         }}
                       />
-                      {shouldShowTitle && (
-                        <text
-                          x={(baseR + 3) / Math.sqrt(zoom)}
-                          y={3 / Math.sqrt(zoom)}
-                          fontSize={10 / Math.sqrt(zoom)}
-                          className="pointer-events-none fill-foreground/85 font-medium"
-                          style={{
-                            paintOrder: "stroke",
-                            stroke: "var(--card)",
-                            strokeWidth: 3 / Math.sqrt(zoom),
-                            strokeLinejoin: "round",
-                          }}
-                        >
-                          {song.title.length > 26
-                            ? `${song.title.slice(0, 25)}…`
-                            : song.title}
-                        </text>
-                      )}
                     </g>
                   );
                 })}

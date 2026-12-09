@@ -512,7 +512,6 @@
     "granularityBalanced": "Balanced",
     "granularityGlobal": "More global",
     "toggleGroupLabels": "Group labels",
-    "toggleSongTitles": "Song titles",
     "labelClustersAI": "Name groups with AI",
     "aiLabelSuccess": "Groups named with AI!",
     "aiLabelError": "Could not name groups with AI.",
