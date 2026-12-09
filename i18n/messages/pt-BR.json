@@ -507,6 +507,20 @@
     "noSimilarSongs": "Nenhuma música vizinha encontrada.",
     "emptyTitle": "Nenhuma música indexada ainda",
     "emptyDescription": "Indexe as músicas primeiro na tela de Busca semântica para gerar o mapa.",
-    "goToEmbeddings": "Ir para Busca semântica"
+    "goToEmbeddings": "Ir para Busca semântica",
+    "granularityLabel": "Estrutura:",
+    "granularityLocal": "Mais local (ilhas)",
+    "granularityBalanced": "Padrão",
+    "granularityGlobal": "Mais global",
+    "toggleGroupLabels": "Rótulos dos grupos",
+    "toggleSongTitles": "Títulos",
+    "labelClustersAI": "Nomear grupos com IA",
+    "aiLabelSuccess": "Grupos nomeados com IA!",
+    "aiLabelError": "Não foi possível nomear os grupos com IA.",
+    "dragToRotate3D": "Arraste para girar em 3D",
+    "filteredGroupTitle": "{group} · {count, plural, =0 {nenhuma música} =1 {1 música} other {# músicas}}",
+    "filteredSearchTitle": "Músicas encontradas · {count}",
+    "clearFilter": "Limpar filtro",
+    "noFilteredSongs": "Nenhuma música corresponde ao filtro atual."
   }
 }

@@ -3,16 +3,22 @@
 import Text from "@/components/common/Text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { AdminSongsMapResponse, MapSongPoint } from "@/lib/song-map";
+import type {
+  AdminSongsMapResponse,
+  MapSongPoint,
+  UmapGranularity,
+} from "@/lib/song-map";
 import {
-  CLUSTER_PALETTE,
   type Point2D,
   assignQuadrants2D,
+  getClusterColor,
   kMeansEuclidean2D,
+  project3DTo2D,
 } from "@/lib/song-map-math";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeftRight,
+  Box,
   Compass,
   ExternalLink,
   Layers,
@@ -21,6 +27,9 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Tag,
+  Type,
+  Wand2,
   X,
   ZoomIn,
   ZoomOut,
@@ -75,7 +84,6 @@ const AXIS_PRESETS: AxisPreset[] = [
   },
 ];
 
-const K_OPTIONS = [4, 6, 8, 10, 12];
 const SVG_W = 800;
 const SVG_H = 540;
 const PAD_X = 64;
@@ -90,7 +98,7 @@ type NeighborSong = {
 };
 
 function usageColor(count: number, maxCount: number): string {
-  if (count === 0) return "#94a3b8"; // muted slate
+  if (count === 0) return "#94a3b8";
   const ratio = maxCount > 0 ? Math.min(1, count / maxCount) : 0;
   if (ratio < 0.25) return "#38bdf8";
   if (ratio < 0.6) return "#2563eb";
@@ -106,13 +114,25 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
 
   const [points, setPoints] = useState<MapSongPoint[]>(initialData.points);
   const [k, setK] = useState<number>(initialData.k);
-  const [isUpdatingK, setIsUpdatingK] = useState(false);
+  const [dims, setDims] = useState<2 | 3>(initialData.dims);
+  const [granularity, setGranularity] = useState<UmapGranularity>(
+    initialData.granularity
+  );
+  const [isLoadingMap, setIsLoadingMap] = useState(false);
 
   const [projectionMode, setProjectionMode] = useState<ProjectionMode>("umap");
   const [colorMode, setColorMode] = useState<ColorMode>("clusters768");
   const [selectedTagGroupId, setSelectedTagGroupId] = useState<number | null>(
     initialData.tagGroups[0]?.id ?? null
   );
+
+  // Label toggles & AI labels
+  const [showGroupLabels, setShowGroupLabels] = useState(true);
+  const [showSongTitles, setShowSongTitles] = useState(false);
+  const [aiClusterLabels, setAiClusterLabels] = useState<Record<string, string>>(
+    {}
+  );
+  const [isLabelingAI, setIsLabelingAI] = useState(false);
 
   // Free axes state
   const [xPos, setXPos] = useState("");
@@ -141,12 +161,24 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   const [neighbors, setNeighbors] = useState<NeighborSong[]>([]);
   const [loadingNeighbors, setLoadingNeighbors] = useState(false);
 
-  // Pan & Zoom state
+  // Pan/Zoom (2D) & Orbit Rotation (3D)
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point2D>({ x: 0, y: 0 });
-  const [isPanning, setIsPanning] = useState(false);
-  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const [yaw, setYaw] = useState(0.55);
+  const [pitch, setPitch] = useState(0.32);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    panX: number;
+    panY: number;
+    yaw: number;
+    pitch: number;
+  } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const kDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const is3DActive = projectionMode === "umap" && dims === 3;
 
   const tagById = useMemo(() => {
     const map = new Map<number, { name: string; color: string; groupId: number }>();
@@ -167,8 +199,8 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     [points]
   );
 
-  // Current 2D coordinates in [-1, 1]
-  const activeCoords = useMemo(() => {
+  // Base 2D coordinates (used for 2D mode + 2D K-Means/Quadrants)
+  const base2DCoords = useMemo(() => {
     return points.map((p) => {
       if (projectionMode === "axes" && projectedCoords?.[p.id]) {
         return projectedCoords[p.id];
@@ -177,18 +209,26 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     });
   }, [points, projectionMode, projectedCoords]);
 
-  // Client-side 2D K-Means & Quadrants on the active 2D coordinates
+  // Screen-space projected coordinates (2D or rotated 3D)
+  const displayCoords = useMemo(() => {
+    if (!is3DActive) {
+      return base2DCoords.map((p) => ({ x: p.x, y: p.y, z: 0, depth: 1 }));
+    }
+    return points.map((p) =>
+      project3DTo2D({ x: p.umapX, y: p.umapY, z: p.umapZ }, yaw, pitch)
+    );
+  }, [is3DActive, base2DCoords, points, yaw, pitch]);
+
   const clusters2d = useMemo(
-    () => kMeansEuclidean2D(activeCoords, k),
-    [activeCoords, k]
+    () => kMeansEuclidean2D(base2DCoords, k),
+    [base2DCoords, k]
   );
 
   const quadrants2d = useMemo(
-    () => assignQuadrants2D(activeCoords),
-    [activeCoords]
+    () => assignQuadrants2D(base2DCoords),
+    [base2DCoords]
   );
 
-  // Assign color + legend key for every point
   const pointMeta = useMemo(() => {
     const selectedGroup = initialData.tagGroups.find(
       (g) => g.id === selectedTagGroupId
@@ -198,18 +238,20 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     return points.map((p, idx) => {
       if (colorMode === "clusters768") {
         const c = p.cluster768;
+        const key = `c768:${k}:${c}`;
         return {
-          color: CLUSTER_PALETTE[c % CLUSTER_PALETTE.length],
-          groupKey: `c768:${c}`,
-          groupLabel: t("clusterLabel", { index: c + 1 }),
+          color: getClusterColor(c),
+          groupKey: key,
+          groupLabel: aiClusterLabels[key] || t("clusterLabel", { index: c + 1 }),
         };
       }
       if (colorMode === "clusters2d") {
         const c = clusters2d[idx] ?? 0;
+        const key = `c2d:${projectionMode}:${k}:${c}`;
         return {
-          color: CLUSTER_PALETTE[c % CLUSTER_PALETTE.length],
-          groupKey: `c2d:${c}`,
-          groupLabel: t("clusterLabel", { index: c + 1 }),
+          color: getClusterColor(c),
+          groupKey: key,
+          groupLabel: aiClusterLabels[key] || t("clusterLabel", { index: c + 1 }),
         };
       }
       if (colorMode === "quadrants") {
@@ -221,7 +263,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
           t("quadrantBR"),
         ];
         return {
-          color: CLUSTER_PALETTE[q % CLUSTER_PALETTE.length],
+          color: getClusterColor(q),
           groupKey: `q:${q}`,
           groupLabel: qLabels[q] ?? qLabels[0],
         };
@@ -242,7 +284,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
           groupLabel: t("untagged"),
         };
       }
-      // usage
       const bucket =
         p.usageCount === 0
           ? "usage:0"
@@ -268,17 +309,23 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   }, [
     points,
     colorMode,
+    k,
+    projectionMode,
     clusters2d,
     quadrants2d,
     selectedTagGroupId,
     initialData.tagGroups,
     tagById,
     maxUsage,
+    aiClusterLabels,
     t,
   ]);
 
   const legendItems = useMemo(() => {
-    const counts = new Map<string, { key: string; label: string; color: string; count: number }>();
+    const counts = new Map<
+      string,
+      { key: string; label: string; color: string; count: number }
+    >();
     for (const meta of pointMeta) {
       const existing = counts.get(meta.groupKey);
       if (existing) {
@@ -295,6 +342,46 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     return Array.from(counts.values()).sort((a, b) => b.count - a.count);
   }, [pointMeta]);
 
+  // Centroids of each visible group for drawing group labels on the map
+  const groupCentroids = useMemo(() => {
+    if (!showGroupLabels) return [];
+    const acc = new Map<
+      string,
+      { key: string; label: string; color: string; sumX: number; sumY: number; count: number }
+    >();
+    for (let i = 0; i < points.length; i++) {
+      const meta = pointMeta[i];
+      if (activeLegendKey && meta.groupKey !== activeLegendKey) continue;
+      if (meta.groupKey === "tag:none") continue;
+      const coord = displayCoords[i];
+      const existing = acc.get(meta.groupKey);
+      if (existing) {
+        existing.sumX += coord.x;
+        existing.sumY += coord.y;
+        existing.count++;
+      } else {
+        acc.set(meta.groupKey, {
+          key: meta.groupKey,
+          label: meta.groupLabel,
+          color: meta.color,
+          sumX: coord.x,
+          sumY: coord.y,
+          count: 1,
+        });
+      }
+    }
+    return Array.from(acc.values())
+      .filter((g) => g.count >= 2)
+      .map((g) => ({
+        key: g.key,
+        label: g.label,
+        color: g.color,
+        x: g.sumX / g.count,
+        y: g.sumY / g.count,
+        count: g.count,
+      }));
+  }, [showGroupLabels, points.length, pointMeta, displayCoords, activeLegendKey]);
+
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const matchingIds = useMemo(() => {
     if (!normalizedSearch) return null;
@@ -310,6 +397,25 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     return set;
   }, [points, normalizedSearch]);
 
+  // Filtered song list shown below the map when a group or search is active
+  const filteredSongsList = useMemo(() => {
+    if (!activeLegendKey && !matchingIds) return [];
+    const list: Array<{ song: MapSongPoint; meta: (typeof pointMeta)[number] }> = [];
+    for (let i = 0; i < points.length; i++) {
+      const song = points[i];
+      const meta = pointMeta[i];
+      if (activeLegendKey && meta.groupKey !== activeLegendKey) continue;
+      if (matchingIds && !matchingIds.has(song.id)) continue;
+      list.push({ song, meta });
+    }
+    return list.sort((a, b) => a.song.title.localeCompare(b.song.title, "pt-BR"));
+  }, [points, pointMeta, activeLegendKey, matchingIds]);
+
+  const activeLegendLabel = useMemo(() => {
+    if (!activeLegendKey) return null;
+    return legendItems.find((i) => i.key === activeLegendKey)?.label ?? null;
+  }, [activeLegendKey, legendItems]);
+
   const selectedSong = useMemo(
     () => points.find((p) => p.id === selectedSongId) ?? null,
     [points, selectedSongId]
@@ -318,8 +424,17 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   const hoveredSong = useMemo(() => {
     const idx = points.findIndex((p) => p.id === hoveredSongId);
     if (idx === -1) return null;
-    return { point: points[idx], meta: pointMeta[idx], coord: activeCoords[idx] };
-  }, [points, pointMeta, activeCoords, hoveredSongId]);
+    return { point: points[idx], meta: pointMeta[idx] };
+  }, [points, pointMeta, hoveredSongId]);
+
+  // Render order: in 3D sort back-to-front by rotated z so closer points draw on top
+  const renderIndices = useMemo(() => {
+    const indices = points.map((_, i) => i);
+    if (is3DActive) {
+      indices.sort((a, b) => displayCoords[a].z - displayCoords[b].z);
+    }
+    return indices;
+  }, [points, is3DActive, displayCoords]);
 
   useEffect(() => {
     if (selectedSongId === null) {
@@ -345,21 +460,95 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     return () => controller.abort();
   }, [selectedSongId]);
 
-  const handleChangeK = async (nextK: number) => {
-    setK(nextK);
-    setActiveLegendKey(null);
-    if (colorMode !== "clusters768") return;
-
-    setIsUpdatingK(true);
+  const fetchMapData = async (next: {
+    k: number;
+    dims: 2 | 3;
+    granularity: UmapGranularity;
+  }) => {
+    setIsLoadingMap(true);
     try {
-      const res = await fetch(`/api/admin/songs/map?k=${nextK}`);
+      const params = new URLSearchParams({
+        k: String(next.k),
+        dims: String(next.dims),
+        granularity: next.granularity,
+      });
+      const res = await fetch(`/api/admin/songs/map?${params.toString()}`);
       if (!res.ok) throw new Error("Failed");
       const data: AdminSongsMapResponse = await res.json();
       setPoints(data.points);
     } catch {
       toast.error(t("clusterError"));
     } finally {
-      setIsUpdatingK(false);
+      setIsLoadingMap(false);
+    }
+  };
+
+  const handleSliderKChange = (nextK: number) => {
+    setK(nextK);
+    setActiveLegendKey(null);
+    if (colorMode !== "clusters768") return;
+
+    if (kDebounceRef.current) clearTimeout(kDebounceRef.current);
+    kDebounceRef.current = setTimeout(() => {
+      void fetchMapData({ k: nextK, dims, granularity });
+    }, 250);
+  };
+
+  const handleChangeDims = (nextDims: 2 | 3) => {
+    if (nextDims === dims) return;
+    setDims(nextDims);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    void fetchMapData({ k, dims: nextDims, granularity });
+  };
+
+  const handleChangeGranularity = (nextGran: UmapGranularity) => {
+    if (nextGran === granularity) return;
+    setGranularity(nextGran);
+    void fetchMapData({ k, dims, granularity: nextGran });
+  };
+
+  const handleLabelClustersAI = async () => {
+    if (isLabelingAI || !initialData.configured) return;
+    if (colorMode !== "clusters768" && colorMode !== "clusters2d") return;
+
+    // Collect up to 8 representative titles per cluster
+    const grouped = new Map<string, string[]>();
+    for (let i = 0; i < points.length; i++) {
+      const key = pointMeta[i].groupKey;
+      const list = grouped.get(key) ?? [];
+      if (list.length < 8) {
+        list.push(points[i].title);
+        grouped.set(key, list);
+      }
+    }
+
+    const groups = Array.from(grouped.entries()).map(([key, titles]) => ({
+      key,
+      titles,
+    }));
+    if (groups.length === 0) return;
+
+    setIsLabelingAI(true);
+    try {
+      const res = await fetch("/api/admin/songs/map/label-clusters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groups }),
+      });
+      if (!res.ok) {
+        toast.error(res.status === 429 ? t("rateLimitError") : t("aiLabelError"));
+        return;
+      }
+      const data: { labels?: Record<string, string> } = await res.json();
+      if (data.labels) {
+        setAiClusterLabels((prev) => ({ ...prev, ...data.labels }));
+        toast.success(t("aiLabelSuccess"));
+      }
+    } catch {
+      toast.error(t("aiLabelError"));
+    } finally {
+      setIsLabelingAI(false);
     }
   };
 
@@ -388,11 +577,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
         }),
       });
       if (!res.ok) {
-        if (res.status === 429) {
-          toast.error(t("rateLimitError"));
-        } else {
-          toast.error(t("projectError"));
-        }
+        toast.error(res.status === 429 ? t("rateLimitError") : t("projectError"));
         return;
       }
       const data: {
@@ -436,7 +621,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     });
   };
 
-  // Convert normalized [-1, 1] to SVG coords (Y inverted so +1 is top)
   const toSvg = (p: Point2D) => ({
     sx: PAD_X + ((p.x + 1) / 2) * (SVG_W - PAD_X * 2),
     sy: PAD_Y + ((1 - p.y) / 2) * (SVG_H - PAD_Y * 2),
@@ -450,18 +634,32 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
 
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if ((e.target as HTMLElement).dataset.songPoint === "true") return;
-    setIsPanning(true);
+    setIsDragging(true);
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
       panX: pan.x,
       panY: pan.y,
+      yaw,
+      pitch,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
-    if (!isPanning || !dragStartRef.current || !svgRef.current) return;
+    if (!isDragging || !dragStartRef.current || !svgRef.current) return;
+    if (is3DActive) {
+      const dx = e.clientX - dragStartRef.current.x;
+      const dy = e.clientY - dragStartRef.current.y;
+      setYaw(dragStartRef.current.yaw + dx * 0.008);
+      setPitch(
+        Math.max(
+          -Math.PI / 2 + 0.05,
+          Math.min(Math.PI / 2 - 0.05, dragStartRef.current.pitch + dy * 0.008)
+        )
+      );
+      return;
+    }
     const rect = svgRef.current.getBoundingClientRect();
     const scaleX = SVG_W / Math.max(1, rect.width);
     const scaleY = SVG_H / Math.max(1, rect.height);
@@ -474,9 +672,15 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   };
 
   const handlePointerUp = () => {
-    setIsPanning(false);
+    setIsDragging(false);
     dragStartRef.current = null;
   };
+
+  // Show individual song titles when explicitly toggled OR zoomed in OR filtering a small subset
+  const autoShowTitlesForFiltered =
+    (activeLegendKey !== null || matchingIds !== null) &&
+    filteredSongsList.length > 0 &&
+    filteredSongsList.length <= 28;
 
   if (points.length === 0) {
     return (
@@ -501,8 +705,8 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   }
 
   return (
-    <div className="space-y-5 pb-12">
-      {/* Header summary + mode controls */}
+    <div className="space-y-4 pb-12">
+      {/* Row 1: Projection mode, 2D/3D, UMAP granularity, Search */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-border bg-surface-subtle p-1">
@@ -535,85 +739,185 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
             </button>
           </div>
 
-          <Text variant="caption" size="xs" as="span">
-            {t("indexedCount", {
-              indexed: initialData.indexedSongs,
-              total: initialData.totalSongs,
-            })}
-          </Text>
+          {projectionMode === "umap" && (
+            <>
+              <div className="inline-flex rounded-lg border border-border bg-surface-subtle p-1">
+                <button
+                  type="button"
+                  disabled={isLoadingMap}
+                  onClick={() => handleChangeDims(2)}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                    dims === 2
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  2D
+                </button>
+                <button
+                  type="button"
+                  disabled={isLoadingMap}
+                  onClick={() => handleChangeDims(3)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                    dims === 3
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Box className="h-3 w-3" aria-hidden="true" />
+                  3D
+                </button>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>{t("granularityLabel")}</span>
+                <select
+                  value={granularity}
+                  disabled={isLoadingMap}
+                  onChange={(e) =>
+                    handleChangeGranularity(e.target.value as UmapGranularity)
+                  }
+                  className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+                >
+                  <option value="local">{t("granularityLocal")}</option>
+                  <option value="balanced">{t("granularityBalanced")}</option>
+                  <option value="global">{t("granularityGlobal")}</option>
+                </select>
+              </label>
+            </>
+          )}
+
+          {isLoadingMap && (
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>{t("colorBy")}</span>
-            <select
-              value={colorMode}
-              onChange={(e) => {
-                setColorMode(e.target.value as ColorMode);
-                setActiveLegendKey(null);
-              }}
-              className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
-            >
-              <option value="clusters768">{t("colorClusters768")}</option>
-              <option value="clusters2d">{t("colorClusters2d")}</option>
-              {projectionMode === "axes" && (
-                <option value="quadrants">{t("colorQuadrants")}</option>
-              )}
-              {initialData.tagGroups.length > 0 && (
-                <option value="tagGroup">{t("colorTagGroup")}</option>
-              )}
-              <option value="usage">{t("colorUsage")}</option>
-            </select>
+        <div className="relative w-full sm:w-56">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("highlightPlaceholder")}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+      </div>
+
+      {/* Row 2: Coloring, Cluster K slider, Label toggles, AI Naming */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface-subtle/50 px-3.5 py-2.5">
+        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span>{t("colorBy")}</span>
+          <select
+            value={colorMode}
+            onChange={(e) => {
+              setColorMode(e.target.value as ColorMode);
+              setActiveLegendKey(null);
+            }}
+            className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+          >
+            <option value="clusters768">{t("colorClusters768")}</option>
+            <option value="clusters2d">{t("colorClusters2d")}</option>
+            {projectionMode === "axes" && (
+              <option value="quadrants">{t("colorQuadrants")}</option>
+            )}
+            {initialData.tagGroups.length > 0 && (
+              <option value="tagGroup">{t("colorTagGroup")}</option>
+            )}
+            <option value="usage">{t("colorUsage")}</option>
+          </select>
+        </label>
+
+        {(colorMode === "clusters768" || colorMode === "clusters2d") && (
+          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{t("clustersCount")}</span>
+            <input
+              type="range"
+              min={2}
+              max={30}
+              step={1}
+              value={k}
+              onChange={(e) => handleSliderKChange(parseInt(e.target.value, 10))}
+              className="h-1.5 w-24 accent-secondary cursor-pointer"
+              aria-label={t("clustersCount")}
+            />
+            <span className="w-6 tabular-nums font-semibold text-foreground">
+              {k}
+            </span>
           </label>
+        )}
 
-          {(colorMode === "clusters768" || colorMode === "clusters2d") && (
-            <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span>{t("clustersCount")}</span>
-              <select
-                value={k}
-                disabled={isUpdatingK}
-                onChange={(e) => void handleChangeK(parseInt(e.target.value, 10))}
-                className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+        {colorMode === "tagGroup" && initialData.tagGroups.length > 0 && (
+          <select
+            value={selectedTagGroupId ?? ""}
+            onChange={(e) => {
+              setSelectedTagGroupId(parseInt(e.target.value, 10));
+              setActiveLegendKey(null);
+            }}
+            className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+          >
+            {initialData.tagGroups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <button
+            type="button"
+            onClick={() => setShowGroupLabels((v) => !v)}
+            aria-pressed={showGroupLabels}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors cursor-pointer",
+              showGroupLabels
+                ? "border-secondary/40 bg-secondary/10 font-medium text-secondary"
+                : "border-border bg-card text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("toggleGroupLabels")}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSongTitles((v) => !v)}
+            aria-pressed={showSongTitles}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors cursor-pointer",
+              showSongTitles
+                ? "border-secondary/40 bg-secondary/10 font-medium text-secondary"
+                : "border-border bg-card text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Type className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("toggleSongTitles")}
+          </button>
+
+          {(colorMode === "clusters768" || colorMode === "clusters2d") &&
+            initialData.configured && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isLabelingAI}
+                onClick={handleLabelClustersAI}
+                className="h-8 text-xs"
               >
-                {K_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          {colorMode === "tagGroup" && initialData.tagGroups.length > 0 && (
-            <select
-              value={selectedTagGroupId ?? ""}
-              onChange={(e) => {
-                setSelectedTagGroupId(parseInt(e.target.value, 10));
-                setActiveLegendKey(null);
-              }}
-              className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
-            >
-              {initialData.tagGroups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <div className="relative w-full sm:w-52">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t("highlightPlaceholder")}
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
+                {isLabelingAI ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Wand2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {t("labelClustersAI")}
+              </Button>
+            )}
         </div>
       </div>
 
@@ -639,7 +943,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
 
           <form onSubmit={handleAxesSubmit} className="space-y-3">
             <div className="grid gap-3 md:grid-cols-2">
-              {/* X Axis */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-foreground">
@@ -694,7 +997,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                 </div>
               </div>
 
-              {/* Y Axis */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-foreground">
@@ -787,7 +1089,14 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-3">
           <div className="relative overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            {/* Zoom controls */}
+            {/* Top-left hint for 3D */}
+            {is3DActive && (
+              <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-md border border-border bg-card/85 px-2.5 py-1 text-[11px] text-muted-foreground backdrop-blur-xs">
+                {t("dragToRotate3D")}
+              </div>
+            )}
+
+            {/* Zoom / Reset controls */}
             <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1 backdrop-blur-xs">
               <Button
                 type="button"
@@ -818,6 +1127,8 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                 onClick={() => {
                   setZoom(1);
                   setPan({ x: 0, y: 0 });
+                  setYaw(0.55);
+                  setPitch(0.32);
                 }}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -834,7 +1145,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
               onPointerLeave={handlePointerUp}
               className={cn(
                 "block h-[420px] sm:h-[520px] w-full select-none touch-none",
-                isPanning ? "cursor-grabbing" : "cursor-grab"
+                isDragging ? "cursor-grabbing" : "cursor-grab"
               )}
               role="img"
               aria-label={t("title")}
@@ -863,8 +1174,10 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                 )}
 
                 {/* Song dots */}
-                {points.map((song, idx) => {
-                  const { sx, sy } = toSvg(activeCoords[idx]);
+                {renderIndices.map((idx) => {
+                  const song = points[idx];
+                  const coord = displayCoords[idx];
+                  const { sx, sy } = toSvg(coord);
                   const meta = pointMeta[idx];
                   const isSelected = song.id === selectedSongId;
                   const isHovered = song.id === hoveredSongId;
@@ -872,24 +1185,45 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                     !activeLegendKey || meta.groupKey === activeLegendKey;
                   const matchesSearch = !matchingIds || matchingIds.has(song.id);
                   const dimmed = !matchesLegend || !matchesSearch;
+                  const depthScale = is3DActive ? coord.depth : 1;
                   const baseR =
-                    isSelected ? 7.5 : isHovered ? 6.5 : matchingIds?.has(song.id) ? 6 : 4.5;
+                    (isSelected
+                      ? 7.5
+                      : isHovered
+                        ? 6.5
+                        : matchingIds?.has(song.id)
+                          ? 6
+                          : 4.5) * depthScale;
+
+                  const shouldShowTitle =
+                    !dimmed &&
+                    (showSongTitles ||
+                      isSelected ||
+                      zoom >= 2.6 ||
+                      autoShowTitlesForFiltered);
 
                   return (
                     <g
                       key={song.id}
                       transform={`translate(${sx}, ${sy})`}
                       style={{
-                        transition: isPanning
-                          ? undefined
-                          : "transform 450ms cubic-bezier(0.22, 1, 0.36, 1)",
+                        transition:
+                          isDragging || is3DActive
+                            ? undefined
+                            : "transform 450ms cubic-bezier(0.22, 1, 0.36, 1)",
                       }}
                     >
                       <circle
                         data-song-point="true"
                         r={baseR / Math.sqrt(zoom)}
                         fill={meta.color}
-                        fillOpacity={dimmed ? 0.14 : isSelected || isHovered ? 1 : 0.85}
+                        fillOpacity={
+                          dimmed
+                            ? 0.12
+                            : isSelected || isHovered
+                              ? 1
+                              : Math.min(0.95, 0.72 * depthScale + 0.15)
+                        }
                         stroke={isSelected ? "var(--foreground)" : "var(--card)"}
                         strokeWidth={(isSelected ? 2 : 0.8) / Math.sqrt(zoom)}
                         className="cursor-pointer"
@@ -904,9 +1238,56 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                           setSelectedSongId(song.id);
                         }}
                       />
+                      {shouldShowTitle && (
+                        <text
+                          x={(baseR + 3) / Math.sqrt(zoom)}
+                          y={3 / Math.sqrt(zoom)}
+                          fontSize={10 / Math.sqrt(zoom)}
+                          className="pointer-events-none fill-foreground/85 font-medium"
+                          style={{
+                            paintOrder: "stroke",
+                            stroke: "var(--card)",
+                            strokeWidth: 3 / Math.sqrt(zoom),
+                            strokeLinejoin: "round",
+                          }}
+                        >
+                          {song.title.length > 26
+                            ? `${song.title.slice(0, 25)}…`
+                            : song.title}
+                        </text>
+                      )}
                     </g>
                   );
                 })}
+
+                {/* Group centroid labels */}
+                {showGroupLabels &&
+                  groupCentroids.map((g) => {
+                    const { sx, sy } = toSvg(g);
+                    const fontSize = 11 / Math.sqrt(zoom);
+                    return (
+                      <g
+                        key={g.key}
+                        transform={`translate(${sx}, ${sy})`}
+                        className="pointer-events-none"
+                      >
+                        <text
+                          textAnchor="middle"
+                          fontSize={fontSize}
+                          fontWeight={600}
+                          fill={g.color}
+                          style={{
+                            paintOrder: "stroke",
+                            stroke: "var(--card)",
+                            strokeWidth: 4 / Math.sqrt(zoom),
+                            strokeLinejoin: "round",
+                          }}
+                        >
+                          {g.label}
+                        </text>
+                      </g>
+                    );
+                  })}
               </g>
 
               {/* Axis pole labels pinned to SVG edges */}
@@ -984,6 +1365,90 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
               );
             })}
           </div>
+
+          {/* Filtered songs list below the map */}
+          {(activeLegendKey !== null || matchingIds !== null) && (
+            <section className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <Text variant="heading-sm" as="h3">
+                    {activeLegendLabel
+                      ? t("filteredGroupTitle", {
+                          group: activeLegendLabel,
+                          count: filteredSongsList.length,
+                        })
+                      : t("filteredSearchTitle", {
+                          count: filteredSongsList.length,
+                        })}
+                  </Text>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    setActiveLegendKey(null);
+                    setSearchQuery("");
+                  }}
+                >
+                  <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                  {t("clearFilter")}
+                </Button>
+              </div>
+
+              {filteredSongsList.length === 0 ? (
+                <Text variant="caption" size="xs" as="p">
+                  {t("noFilteredSongs")}
+                </Text>
+              ) : (
+                <ul className="grid gap-1.5 sm:grid-cols-2">
+                  {filteredSongsList.map(({ song, meta }) => {
+                    const isSelected = song.id === selectedSongId;
+                    return (
+                      <li
+                        key={song.id}
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors",
+                          isSelected
+                            ? "border-foreground bg-surface-muted/70"
+                            : "border-border bg-surface-subtle/40 hover:bg-surface-subtle"
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSongId(song.id)}
+                          className="min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: meta.color }}
+                            />
+                            <span className="truncate font-medium text-foreground">
+                              {song.title}
+                            </span>
+                          </div>
+                          {song.artist && (
+                            <p className="truncate pl-3.5 text-[11px] text-muted-foreground">
+                              {song.artist}
+                            </p>
+                          )}
+                        </button>
+                        <Link
+                          href={`/songs/${song.slug}`}
+                          aria-label={t("openSong")}
+                          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-foreground transition-colors"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
 
         {/* Selected Song Detail Panel */}

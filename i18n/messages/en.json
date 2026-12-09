@@ -506,6 +506,20 @@
     "noSimilarSongs": "No similar songs found.",
     "emptyTitle": "No indexed songs yet",
     "emptyDescription": "Index your songs first on the Semantic search screen to generate the map.",
-    "goToEmbeddings": "Go to Semantic search"
+    "goToEmbeddings": "Go to Semantic search",
+    "granularityLabel": "Structure:",
+    "granularityLocal": "More local (islands)",
+    "granularityBalanced": "Balanced",
+    "granularityGlobal": "More global",
+    "toggleGroupLabels": "Group labels",
+    "toggleSongTitles": "Song titles",
+    "labelClustersAI": "Name groups with AI",
+    "aiLabelSuccess": "Groups named with AI!",
+    "aiLabelError": "Could not name groups with AI.",
+    "dragToRotate3D": "Drag to rotate in 3D",
+    "filteredGroupTitle": "{group} · {count, plural, =0 {no songs} =1 {1 song} other {# songs}}",
+    "filteredSearchTitle": "Matching songs · {count}",
+    "clearFilter": "Clear filter",
+    "noFilteredSongs": "No songs match the current filter."
   }
 }

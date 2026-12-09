@@ -1,4 +1,5 @@
 export type Point2D = { x: number; y: number };
+export type Point3D = { x: number; y: number; z: number };
 
 export const CLUSTER_PALETTE = [
   "#2563eb", // blue
@@ -14,6 +15,73 @@ export const CLUSTER_PALETTE = [
   "#0d9488", // teal
   "#c026d3", // fuchsia
 ] as const;
+
+/** Returns a distinct color for any cluster index (supports K up to 30+). */
+export function getClusterColor(index: number): string {
+  if (index >= 0 && index < CLUSTER_PALETTE.length) {
+    return CLUSTER_PALETTE[index];
+  }
+  const hue = Math.round((index * 137.508) % 360);
+  return `hsl(${hue}, 68%, 46%)`;
+}
+
+/** Normalizes 3D points into [-1, 1] independently per axis. */
+export function normalizePoints3D(points: Point3D[]): Point3D[] {
+  if (points.length === 0) return [];
+  if (points.length === 1) return [{ x: 0, y: 0, z: 0 }];
+
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+
+  for (const p of points) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  const spanZ = maxZ - minZ;
+
+  return points.map((p) => ({
+    x: spanX > 1e-9 ? ((p.x - minX) / spanX) * 2 - 1 : 0,
+    y: spanY > 1e-9 ? ((p.y - minY) / spanY) * 2 - 1 : 0,
+    z: spanZ > 1e-9 ? ((p.z - minZ) / spanZ) * 2 - 1 : 0,
+  }));
+}
+
+/** Rotates a 3D point by yaw (Y-axis) and pitch (X-axis) and applies soft perspective projection. */
+export function project3DTo2D(
+  p: Point3D,
+  yaw: number,
+  pitch: number
+): { x: number; y: number; z: number; depth: number } {
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const x1 = p.x * cosY + p.z * sinY;
+  const z1 = -p.x * sinY + p.z * cosY;
+
+  const cosP = Math.cos(pitch);
+  const sinP = Math.sin(pitch);
+  const y2 = p.y * cosP - z1 * sinP;
+  const z2 = p.y * sinP + z1 * cosP;
+
+  const cameraDist = 3.2;
+  const perspective = cameraDist / Math.max(0.8, cameraDist - z2);
+  // depth in [0.4, 1.3] for subtle radius & opacity cues
+  const depth = Math.max(0.4, Math.min(1.3, (z2 + 1.8) / 2.2));
+
+  return {
+    x: x1 * perspective * 0.78,
+    y: y2 * perspective * 0.78,
+    z: z2,
+    depth,
+  };
+}
 
 export function cosineSimilarityPure(
   a: readonly number[],

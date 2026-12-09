@@ -5,22 +5,29 @@ import {
 } from "@/lib/song-embeddings";
 import {
   type Point2D,
+  type Point3D,
   createSeededRandom,
   kMeansCosine,
   normalizePoints2D,
+  normalizePoints3D,
   projectOntoSemanticAxes,
 } from "@/lib/song-map-math";
 import prisma from "@/prisma/client";
 import { createHash } from "crypto";
 import { UMAP } from "umap-js";
 
-export type { Point2D };
+export type { Point2D, Point3D };
+export type UmapGranularity = "local" | "balanced" | "global";
+
 export {
   assignQuadrants2D,
   createSeededRandom,
+  getClusterColor,
   kMeansCosine,
   kMeansEuclidean2D,
   normalizePoints2D,
+  normalizePoints3D,
+  project3DTo2D,
   projectOntoSemanticAxes,
 } from "@/lib/song-map-math";
 
@@ -31,6 +38,7 @@ export type MapSongPoint = {
   artist: string | null;
   umapX: number;
   umapY: number;
+  umapZ: number;
   cluster768: number;
   tagIds: number[];
   usageCount: number;
@@ -54,11 +62,29 @@ export type AdminSongsMapResponse = {
   totalSongs: number;
   indexedSongs: number;
   k: number;
+  dims: 2 | 3;
+  granularity: UmapGranularity;
   configured: boolean;
 };
 
+function umapParamsFor(
+  n: number,
+  granularity: UmapGranularity
+): { nNeighbors: number; minDist: number } {
+  if (granularity === "local") {
+    return { nNeighbors: Math.min(6, Math.max(3, Math.floor(n / 4))), minDist: 0.08 };
+  }
+  if (granularity === "global") {
+    return { nNeighbors: Math.min(35, Math.max(5, Math.floor(n / 2))), minDist: 0.25 };
+  }
+  return { nNeighbors: Math.min(15, Math.max(3, Math.floor(n / 3))), minDist: 0.15 };
+}
+
 /** Computes a deterministic 2D UMAP layout for the given embeddings. */
-export function computeUmap2D(embeddings: readonly (readonly number[])[]): Point2D[] {
+export function computeUmap2D(
+  embeddings: readonly (readonly number[])[],
+  granularity: UmapGranularity = "balanced"
+): Point2D[] {
   const n = embeddings.length;
   if (n === 0) return [];
   if (n === 1) return [{ x: 0, y: 0 }];
@@ -69,11 +95,11 @@ export function computeUmap2D(embeddings: readonly (readonly number[])[]): Point
     });
   }
 
-  const nNeighbors = Math.min(15, Math.max(3, Math.floor(n / 3)));
+  const { nNeighbors, minDist } = umapParamsFor(n, granularity);
   const umap = new UMAP({
     nComponents: 2,
     nNeighbors,
-    minDist: 0.15,
+    minDist,
     random: createSeededRandom(42),
   });
 
@@ -81,15 +107,43 @@ export function computeUmap2D(embeddings: readonly (readonly number[])[]): Point
   return normalizePoints2D(raw.map(([x, y]) => ({ x, y })));
 }
 
-let cachedUmap: {
-  signature: string;
-  coordsBySongId: Map<number, Point2D>;
-} | null = null;
+/** Computes a deterministic 3D UMAP layout for the given embeddings. */
+export function computeUmap3D(
+  embeddings: readonly (readonly number[])[],
+  granularity: UmapGranularity = "balanced"
+): Point3D[] {
+  const n = embeddings.length;
+  if (n === 0) return [];
+  if (n === 1) return [{ x: 0, y: 0, z: 0 }];
+  if (n <= 4) {
+    return embeddings.map((_, i) => {
+      const angle = (2 * Math.PI * i) / n;
+      return { x: Math.cos(angle), y: Math.sin(angle), z: (i - n / 2) / n };
+    });
+  }
+
+  const { nNeighbors, minDist } = umapParamsFor(n, granularity);
+  const umap = new UMAP({
+    nComponents: 3,
+    nNeighbors,
+    minDist,
+    random: createSeededRandom(42),
+  });
+
+  const raw = umap.fit(embeddings.map((e) => Array.from(e)));
+  return normalizePoints3D(raw.map(([x, y, z]) => ({ x, y, z })));
+}
+
+const umapCache = new Map<string, Map<number, Point3D>>();
+const UMAP_CACHE_MAX = 12;
 
 function buildDatasetSignature(
-  rows: Array<{ songId: number; contentHash: string }>
+  rows: Array<{ songId: number; contentHash: string }>,
+  dims: 2 | 3,
+  granularity: UmapGranularity
 ): string {
   const hash = createHash("sha256");
+  hash.update(`dims=${dims};gran=${granularity};`);
   for (const row of rows) {
     hash.update(`${row.songId}:${row.contentHash};`);
   }
@@ -97,13 +151,17 @@ function buildDatasetSignature(
 }
 
 export function clearUmapCache(): void {
-  cachedUmap = null;
+  umapCache.clear();
 }
 
 export async function getAdminSongsMapData(
-  requestedK = 6
+  requestedK = 6,
+  {
+    dims = 2,
+    granularity = "balanced",
+  }: { dims?: 2 | 3; granularity?: UmapGranularity } = {}
 ): Promise<AdminSongsMapResponse> {
-  const k = Math.max(2, Math.min(12, Math.round(requestedK)));
+  const k = Math.max(2, Math.min(30, Math.round(requestedK)));
 
   const [totalSongs, rows, tagGroups, usages] = await Promise.all([
     prisma.song.count({ where: { isDeleted: false } }),
@@ -177,24 +235,37 @@ export async function getAdminSongsMapData(
   }
 
   const embeddings = rows.map((r) => r.embedding);
-  const signature = buildDatasetSignature(rows);
+  const signature = buildDatasetSignature(rows, dims, granularity);
 
-  let coordsBySongId: Map<number, Point2D>;
-  if (cachedUmap && cachedUmap.signature === signature) {
-    coordsBySongId = cachedUmap.coordsBySongId;
-  } else {
-    const umapCoords = computeUmap2D(embeddings);
-    coordsBySongId = new Map<number, Point2D>();
-    for (let i = 0; i < rows.length; i++) {
-      coordsBySongId.set(rows[i].songId, umapCoords[i]);
+  let coordsBySongId = umapCache.get(signature);
+  if (!coordsBySongId) {
+    coordsBySongId = new Map<number, Point3D>();
+    if (dims === 3) {
+      const coords = computeUmap3D(embeddings, granularity);
+      for (let i = 0; i < rows.length; i++) {
+        coordsBySongId.set(rows[i].songId, coords[i]);
+      }
+    } else {
+      const coords = computeUmap2D(embeddings, granularity);
+      for (let i = 0; i < rows.length; i++) {
+        coordsBySongId.set(rows[i].songId, {
+          x: coords[i].x,
+          y: coords[i].y,
+          z: 0,
+        });
+      }
     }
-    cachedUmap = { signature, coordsBySongId };
+    if (umapCache.size >= UMAP_CACHE_MAX) {
+      const oldestKey = umapCache.keys().next().value;
+      if (oldestKey !== undefined) umapCache.delete(oldestKey);
+    }
+    umapCache.set(signature, coordsBySongId);
   }
 
   const clusters = kMeansCosine(embeddings, k);
 
   const points: MapSongPoint[] = rows.map((row, idx) => {
-    const coord = coordsBySongId.get(row.songId) ?? { x: 0, y: 0 };
+    const coord = coordsBySongId.get(row.songId) ?? { x: 0, y: 0, z: 0 };
     const stats = usageMap.get(row.songId);
     return {
       id: row.song.id,
@@ -203,6 +274,7 @@ export async function getAdminSongsMapData(
       artist: row.song.artist,
       umapX: coord.x,
       umapY: coord.y,
+      umapZ: coord.z,
       cluster768: clusters[idx] ?? 0,
       tagIds: row.song.tags.map((t) => t.id),
       usageCount: stats?.count ?? 0,
@@ -216,6 +288,8 @@ export async function getAdminSongsMapData(
     totalSongs,
     indexedSongs: rows.length,
     k,
+    dims,
+    granularity,
     configured: isSemanticSearchConfigured(),
   };
 }

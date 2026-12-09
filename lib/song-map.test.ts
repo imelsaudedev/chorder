@@ -1,8 +1,11 @@
 import {
   assignQuadrants2D,
+  getClusterColor,
   kMeansCosine,
   kMeansEuclidean2D,
   normalizePoints2D,
+  normalizePoints3D,
+  project3DTo2D,
   projectOntoSemanticAxes,
 } from "./song-map-math";
 import { describe, expect, it } from "vitest";
@@ -74,5 +77,23 @@ describe("song-map math helpers", () => {
       { x: 1, y: -1 },
     ]);
     expect(quads).toEqual([0, 1, 2, 3]);
+  });
+
+  it("normalizes 3D points, projects 3D->2D with depth, and generates colors beyond 12 clusters", () => {
+    const norm3 = normalizePoints3D([
+      { x: 0, y: 0, z: 0 },
+      { x: 10, y: 20, z: 30 },
+    ]);
+    expect(norm3[0]).toEqual({ x: -1, y: -1, z: -1 });
+    expect(norm3[1]).toEqual({ x: 1, y: 1, z: 1 });
+
+    const front = project3DTo2D({ x: 0, y: 0, z: 1 }, 0, 0);
+    const back = project3DTo2D({ x: 0, y: 0, z: -1 }, 0, 0);
+    expect(front.depth).toBeGreaterThan(back.depth);
+
+    const c20 = getClusterColor(20);
+    const c21 = getClusterColor(21);
+    expect(c20).toMatch(/^hsl\(/);
+    expect(c20).not.toBe(c21);
   });
 });
