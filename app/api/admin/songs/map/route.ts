@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const k = Number.isNaN(parsedK) ? 6 : Math.max(2, Math.min(30, parsedK));
 
   const rawDims = request.nextUrl.searchParams.get("dims");
-  const dims: 2 | 3 = rawDims === "3" ? 3 : 2;
+  const dims: 2 | 3 = rawDims === "2" ? 2 : 3;
 
   const granularity = parseGranularity(
     request.nextUrl.searchParams.get("granularity")

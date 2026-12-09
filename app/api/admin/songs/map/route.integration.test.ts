@@ -1,3 +1,4 @@
+import { POST as batchTags } from "@/app/api/admin/songs/batch-tags/route";
 import { GET as getMap } from "@/app/api/admin/songs/map/route";
 import { GET as getNeighbors } from "@/app/api/admin/songs/map/neighbors/route";
 import { POST as projectMap } from "@/app/api/admin/songs/map/project/route";
@@ -140,5 +141,83 @@ describe("Admin songs map API integration", () => {
     expect(neighborsRes.status).toBe(200);
     const neighborsData = await neighborsRes.json();
     expect(neighborsData.neighbors[0].id).toBe(songIds[1]);
+  });
+
+  it("batch adds and removes tags for ADMIN users and blocks non-admins", async () => {
+    const group = await prisma.tagGroup.create({
+      data: { name: "Map Test Group", selection: "MULTI" },
+    });
+    const tag = await prisma.tag.create({
+      data: { name: "Map Test Tag", tagGroupId: group.id },
+    });
+
+    try {
+      mockGetLiveUserAuth.mockResolvedValue({
+        authenticated: true,
+        userId: "u-worship",
+        roles: ["WORSHIP"],
+        realRoles: ["WORSHIP"],
+        isPreviewing: false,
+      });
+
+      const forbiddenRes = await batchTags(
+        new NextRequest("http://localhost:3000/api/admin/songs/batch-tags", {
+          method: "POST",
+          body: JSON.stringify({
+            songIds: [songIds[0], songIds[1]],
+            tagId: tag.id,
+            action: "add",
+          }),
+        })
+      );
+      expect(forbiddenRes.status).toBe(403);
+
+      mockGetLiveUserAuth.mockResolvedValue({
+        authenticated: true,
+        userId: "u-admin",
+        roles: ["ADMIN"],
+        realRoles: ["ADMIN"],
+        isPreviewing: false,
+      });
+
+      const addRes = await batchTags(
+        new NextRequest("http://localhost:3000/api/admin/songs/batch-tags", {
+          method: "POST",
+          body: JSON.stringify({
+            songIds: [songIds[0], songIds[1]],
+            tagId: tag.id,
+            action: "add",
+          }),
+        })
+      );
+      expect(addRes.status).toBe(200);
+
+      const s0 = await prisma.song.findUnique({
+        where: { id: songIds[0] },
+        include: { tags: true },
+      });
+      expect(s0?.tags.map((t) => t.id)).toContain(tag.id);
+
+      const removeRes = await batchTags(
+        new NextRequest("http://localhost:3000/api/admin/songs/batch-tags", {
+          method: "POST",
+          body: JSON.stringify({
+            songIds: [songIds[0]],
+            tagId: tag.id,
+            action: "remove",
+          }),
+        })
+      );
+      expect(removeRes.status).toBe(200);
+
+      const s0After = await prisma.song.findUnique({
+        where: { id: songIds[0] },
+        include: { tags: true },
+      });
+      expect(s0After?.tags.map((t) => t.id)).not.toContain(tag.id);
+    } finally {
+      await prisma.tag.deleteMany({ where: { id: tag.id } });
+      await prisma.tagGroup.deleteMany({ where: { id: group.id } });
+    }
   });
 });

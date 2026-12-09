@@ -159,6 +159,16 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   const [neighbors, setNeighbors] = useState<NeighborSong[]>([]);
   const [loadingNeighbors, setLoadingNeighbors] = useState(false);
 
+  // Batch & single tagging state
+  const [checkedSongIds, setCheckedSongIds] = useState<Set<number>>(new Set());
+  const [batchTagId, setBatchTagId] = useState<string>(
+    initialData.tagGroups[0]?.tags[0]?.id
+      ? String(initialData.tagGroups[0].tags[0].id)
+      : ""
+  );
+  const [detailTagId, setDetailTagId] = useState<string>("");
+  const [isApplyingTags, setIsApplyingTags] = useState(false);
+
   // Pan/Zoom (2D) & Orbit Rotation (3D)
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point2D>({ x: 0, y: 0 });
@@ -413,6 +423,62 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     if (!activeLegendKey) return null;
     return legendItems.find((i) => i.key === activeLegendKey)?.label ?? null;
   }, [activeLegendKey, legendItems]);
+
+  // Whenever the filtered list changes, pre-select all songs in it for convenient batch tagging
+  useEffect(() => {
+    setCheckedSongIds(new Set(filteredSongsList.map((item) => item.song.id)));
+  }, [filteredSongsList]);
+
+  const applyTagMutation = async (
+    songIds: number[],
+    tagId: number,
+    action: "add" | "remove"
+  ) => {
+    if (isApplyingTags || songIds.length === 0) return;
+    setIsApplyingTags(true);
+    try {
+      const res = await fetch("/api/admin/songs/batch-tags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ songIds, tagId, action }),
+      });
+      if (!res.ok) {
+        toast.error(t("tagUpdateError"));
+        return;
+      }
+      const data: {
+        songIds: number[];
+        tagId: number;
+        action: "add" | "remove";
+        disconnectedTagIds: number[];
+      } = await res.json();
+
+      const updatedSet = new Set(data.songIds);
+      const removedSet = new Set(data.disconnectedTagIds);
+      setPoints((prev) =>
+        prev.map((p) => {
+          if (!updatedSet.has(p.id)) return p;
+          if (data.action === "add") {
+            const nextTags = p.tagIds.filter((id) => !removedSet.has(id));
+            if (!nextTags.includes(data.tagId)) nextTags.push(data.tagId);
+            return { ...p, tagIds: nextTags };
+          }
+          return { ...p, tagIds: p.tagIds.filter((id) => id !== data.tagId) };
+        })
+      );
+
+      const tagName = tagById.get(tagId)?.name ?? "";
+      toast.success(
+        action === "add"
+          ? t("tagAddedToast", { tag: tagName, count: data.songIds.length })
+          : t("tagRemovedToast", { tag: tagName })
+      );
+    } catch {
+      toast.error(t("tagUpdateError"));
+    } finally {
+      setIsApplyingTags(false);
+    }
+  };
 
   const selectedSong = useMemo(
     () => points.find((p) => p.id === selectedSongId) ?? null,
@@ -1355,50 +1421,188 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                   {t("noFilteredSongs")}
                 </Text>
               ) : (
-                <ul className="grid gap-1.5 sm:grid-cols-2">
-                  {filteredSongsList.map(({ song, meta }) => {
-                    const isSelected = song.id === selectedSongId;
-                    return (
-                      <li
-                        key={song.id}
-                        className={cn(
-                          "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors",
-                          isSelected
-                            ? "border-foreground bg-surface-muted/70"
-                            : "border-border bg-surface-subtle/40 hover:bg-surface-subtle"
-                        )}
-                      >
+                <>
+                  {/* Batch tagging bar */}
+                  {initialData.tagGroups.some((g) => g.tags.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-subtle/60 px-3 py-2">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <button
                           type="button"
-                          onClick={() => setSelectedSongId(song.id)}
-                          className="min-w-0 flex-1 text-left cursor-pointer"
+                          onClick={() =>
+                            setCheckedSongIds(
+                              new Set(filteredSongsList.map((i) => i.song.id))
+                            )
+                          }
+                          className="hover:text-foreground hover:underline cursor-pointer"
                         >
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="h-2 w-2 rounded-full shrink-0"
-                              style={{ backgroundColor: meta.color }}
-                            />
-                            <span className="truncate font-medium text-foreground">
-                              {song.title}
-                            </span>
-                          </div>
-                          {song.artist && (
-                            <p className="truncate pl-3.5 text-[11px] text-muted-foreground">
-                              {song.artist}
-                            </p>
-                          )}
+                          {t("selectAll")}
                         </button>
-                        <Link
-                          href={`/songs/${song.slug}`}
-                          aria-label={t("openSong")}
-                          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-foreground transition-colors"
+                        <span>·</span>
+                        <button
+                          type="button"
+                          onClick={() => setCheckedSongIds(new Set())}
+                          className="hover:text-foreground hover:underline cursor-pointer"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                          {t("selectNone")}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                        <select
+                          value={batchTagId}
+                          onChange={(e) => setBatchTagId(e.target.value)}
+                          disabled={isApplyingTags}
+                          aria-label={t("chooseTagLabel")}
+                          className="h-8 max-w-[220px] rounded-md border border-border bg-card px-2 text-xs text-foreground"
+                        >
+                          {initialData.tagGroups.map((g) =>
+                            g.tags.length > 0 ? (
+                              <optgroup key={g.id} label={g.name}>
+                                {g.tags.map((tag) => (
+                                  <option key={tag.id} value={tag.id}>
+                                    {tag.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ) : null
+                          )}
+                        </select>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={
+                            isApplyingTags ||
+                            checkedSongIds.size === 0 ||
+                            !batchTagId
+                          }
+                          onClick={() =>
+                            void applyTagMutation(
+                              Array.from(checkedSongIds),
+                              parseInt(batchTagId, 10),
+                              "add"
+                            )
+                          }
+                          className="h-8 text-xs"
+                        >
+                          {isApplyingTags ? (
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {t("applyTagToSelected", {
+                            count: checkedSongIds.size,
+                          })}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {filteredSongsList.map(({ song, meta }) => {
+                      const isSelected = song.id === selectedSongId;
+                      const isChecked = checkedSongIds.has(song.id);
+                      return (
+                        <li
+                          key={song.id}
+                          className={cn(
+                            "rounded-lg border px-3 py-2 text-xs transition-colors space-y-1.5",
+                            isSelected
+                              ? "border-foreground bg-surface-muted/70"
+                              : "border-border bg-surface-subtle/40 hover:bg-surface-subtle"
+                          )}
+                        >
+                          <div className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(e) => {
+                                setCheckedSongIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(song.id);
+                                  else next.delete(song.id);
+                                  return next;
+                                });
+                              }}
+                              aria-label={song.title}
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-secondary cursor-pointer"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setSelectedSongId(song.id)}
+                              className="min-w-0 flex-1 text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className="h-2 w-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: meta.color }}
+                                />
+                                <span className="truncate font-medium text-foreground">
+                                  {song.title}
+                                </span>
+                              </div>
+                              {song.artist && (
+                                <p className="truncate pl-3.5 text-[11px] text-muted-foreground">
+                                  {song.artist}
+                                </p>
+                              )}
+                            </button>
+                            <Link
+                              href={`/songs/${song.slug}`}
+                              aria-label={t("openSong")}
+                              className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-card hover:text-foreground transition-colors"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+
+                          {/* Song's current tags */}
+                          <div className="flex flex-wrap items-center gap-1 pl-5">
+                            {song.tagIds.length > 0 ? (
+                              song.tagIds.map((id) => {
+                                const tag = tagById.get(id);
+                                if (!tag) return null;
+                                return (
+                                  <span
+                                    key={id}
+                                    className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] text-foreground"
+                                  >
+                                    <span
+                                      className="h-1.5 w-1.5 rounded-full"
+                                      style={{ backgroundColor: tag.color }}
+                                    />
+                                    <span>{tag.name}</span>
+                                    <button
+                                      type="button"
+                                      disabled={isApplyingTags}
+                                      aria-label={t("removeTagAria", {
+                                        tag: tag.name,
+                                      })}
+                                      onClick={() =>
+                                        void applyTagMutation(
+                                          [song.id],
+                                          id,
+                                          "remove"
+                                        )
+                                      }
+                                      className="ml-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                                    >
+                                      <X className="h-2.5 w-2.5" />
+                                    </button>
+                                  </span>
+                                );
+                              })
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground/70">
+                                {t("untagged")}
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
             </section>
           )}
@@ -1439,27 +1643,81 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {selectedSong.tagIds.map((id) => {
-                  const tag = tagById.get(id);
-                  if (!tag) return null;
-                  return (
-                    <span
-                      key={id}
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] text-foreground"
-                    >
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedSong.tagIds.map((id) => {
+                    const tag = tagById.get(id);
+                    if (!tag) return null;
+                    return (
                       <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
-                      {tag.name}
-                    </span>
-                  );
-                })}
-                {selectedSong.tagIds.length === 0 && (
-                  <Text variant="caption" size="xs" as="span">
-                    {t("untagged")}
-                  </Text>
+                        key={id}
+                        className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] text-foreground"
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                        />
+                        {tag.name}
+                        <button
+                          type="button"
+                          disabled={isApplyingTags}
+                          aria-label={t("removeTagAria", { tag: tag.name })}
+                          onClick={() =>
+                            void applyTagMutation([selectedSong.id], id, "remove")
+                          }
+                          className="ml-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {selectedSong.tagIds.length === 0 && (
+                    <Text variant="caption" size="xs" as="span">
+                      {t("untagged")}
+                    </Text>
+                  )}
+                </div>
+
+                {initialData.tagGroups.some((g) => g.tags.length > 0) && (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={detailTagId}
+                      onChange={(e) => setDetailTagId(e.target.value)}
+                      disabled={isApplyingTags}
+                      aria-label={t("addTagPlaceholder")}
+                      className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+                    >
+                      <option value="">{t("addTagPlaceholder")}</option>
+                      {initialData.tagGroups.map((g) =>
+                        g.tags.length > 0 ? (
+                          <optgroup key={g.id} label={g.name}>
+                            {g.tags.map((tag) => (
+                              <option key={tag.id} value={tag.id}>
+                                {tag.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : null
+                      )}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isApplyingTags || !detailTagId}
+                      onClick={() => {
+                        const id = parseInt(detailTagId, 10);
+                        if (!Number.isNaN(id)) {
+                          void applyTagMutation([selectedSong.id], id, "add");
+                          setDetailTagId("");
+                        }
+                      }}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
                 )}
               </div>
 

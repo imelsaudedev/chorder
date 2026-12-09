@@ -9,7 +9,7 @@ import SongsMapClient from "./SongsMapClient";
 export default async function AdminSongsMapPage() {
   const [t, initialData] = await Promise.all([
     getTranslations("AdminSongsMap"),
-    getAdminSongsMapData(6),
+    getAdminSongsMapData(6, { dims: 3 }),
   ]);
 
   return (

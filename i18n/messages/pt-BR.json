@@ -520,6 +520,15 @@
     "filteredGroupTitle": "{group} · {count, plural, =0 {nenhuma música} =1 {1 música} other {# músicas}}",
     "filteredSearchTitle": "Músicas encontradas · {count}",
     "clearFilter": "Limpar filtro",
-    "noFilteredSongs": "Nenhuma música corresponde ao filtro atual."
+    "noFilteredSongs": "Nenhuma música corresponde ao filtro atual.",
+    "selectAll": "Todas",
+    "selectNone": "Nenhuma",
+    "chooseTagLabel": "Escolher tag para aplicar",
+    "applyTagToSelected": "Aplicar tag ({count})",
+    "addTagPlaceholder": "+ Adicionar tag...",
+    "removeTagAria": "Remover tag {tag}",
+    "tagAddedToast": "Tag \"{tag}\" aplicada em {count, plural, =1 {1 música} other {# músicas}}.",
+    "tagRemovedToast": "Tag \"{tag}\" removida.",
+    "tagUpdateError": "Não foi possível atualizar as tags. Tente novamente."
   }
 }

@@ -519,6 +519,15 @@
     "filteredGroupTitle": "{group} · {count, plural, =0 {no songs} =1 {1 song} other {# songs}}",
     "filteredSearchTitle": "Matching songs · {count}",
     "clearFilter": "Clear filter",
-    "noFilteredSongs": "No songs match the current filter."
+    "noFilteredSongs": "No songs match the current filter.",
+    "selectAll": "All",
+    "selectNone": "None",
+    "chooseTagLabel": "Choose tag to apply",
+    "applyTagToSelected": "Apply tag ({count})",
+    "addTagPlaceholder": "+ Add tag...",
+    "removeTagAria": "Remove tag {tag}",
+    "tagAddedToast": "Tag \"{tag}\" applied to {count, plural, =1 {1 song} other {# songs}}.",
+    "tagRemovedToast": "Tag \"{tag}\" removed.",
+    "tagUpdateError": "Could not update tags. Please try again."
   }
 }
