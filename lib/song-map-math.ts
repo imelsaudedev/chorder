@@ -25,7 +25,7 @@ export function getClusterColor(index: number): string {
   return `hsl(${hue}, 68%, 46%)`;
 }
 
-/** Normalizes 3D points into [-1, 1] independently per axis. */
+/** Isotropically normalizes 3D points into [-1, 1] preserving true aspect ratio across X, Y, Z. */
 export function normalizePoints3D(points: Point3D[]): Point3D[] {
   if (points.length === 0) return [];
   if (points.length === 1) return [{ x: 0, y: 0, z: 0 }];
@@ -43,14 +43,19 @@ export function normalizePoints3D(points: Point3D[]): Point3D[] {
     if (p.z > maxZ) maxZ = p.z;
   }
 
-  const spanX = maxX - minX;
-  const spanY = maxY - minY;
-  const spanZ = maxZ - minZ;
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  const midZ = (minZ + maxZ) / 2;
+  const halfMaxSpan = Math.max(maxX - minX, maxY - minY, maxZ - minZ) / 2;
+
+  if (halfMaxSpan <= 1e-9) {
+    return points.map(() => ({ x: 0, y: 0, z: 0 }));
+  }
 
   return points.map((p) => ({
-    x: spanX > 1e-9 ? ((p.x - minX) / spanX) * 2 - 1 : 0,
-    y: spanY > 1e-9 ? ((p.y - minY) / spanY) * 2 - 1 : 0,
-    z: spanZ > 1e-9 ? ((p.z - minZ) / spanZ) * 2 - 1 : 0,
+    x: (p.x - midX) / halfMaxSpan,
+    y: (p.y - midY) / halfMaxSpan,
+    z: (p.z - midZ) / halfMaxSpan,
   }));
 }
 

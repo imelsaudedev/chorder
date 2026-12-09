@@ -67,20 +67,34 @@ export type AdminSongsMapResponse = {
   configured: boolean;
 };
 
-function umapParamsFor(
-  n: number,
-  granularity: UmapGranularity
-): { nNeighbors: number; minDist: number } {
-  if (granularity === "local") {
-    return { nNeighbors: Math.min(6, Math.max(3, Math.floor(n / 4))), minDist: 0.08 };
-  }
-  if (granularity === "global") {
-    return { nNeighbors: Math.min(35, Math.max(5, Math.floor(n / 2))), minDist: 0.25 };
-  }
-  return { nNeighbors: Math.min(15, Math.max(3, Math.floor(n / 3))), minDist: 0.15 };
+function cosineDistance(a: number[], b: number[]): number {
+  return Math.max(0, 1 - cosineSimilarity(a, b));
 }
 
-/** Computes a deterministic 2D UMAP layout for the given embeddings. */
+function umapParamsFor(
+  n: number,
+  granularity: UmapGranularity,
+  dims: 2 | 3
+): { nNeighbors: number; minDist: number } {
+  if (granularity === "local") {
+    return {
+      nNeighbors: Math.min(6, Math.max(3, Math.floor(n / 4))),
+      minDist: dims === 3 ? 0.02 : 0.06,
+    };
+  }
+  if (granularity === "global") {
+    return {
+      nNeighbors: Math.min(35, Math.max(5, Math.floor(n / 2))),
+      minDist: dims === 3 ? 0.08 : 0.2,
+    };
+  }
+  return {
+    nNeighbors: Math.min(15, Math.max(3, Math.floor(n / 3))),
+    minDist: dims === 3 ? 0.04 : 0.12,
+  };
+}
+
+/** Computes a deterministic 2D UMAP layout using cosine distance. */
 export function computeUmap2D(
   embeddings: readonly (readonly number[])[],
   granularity: UmapGranularity = "balanced"
@@ -95,11 +109,12 @@ export function computeUmap2D(
     });
   }
 
-  const { nNeighbors, minDist } = umapParamsFor(n, granularity);
+  const { nNeighbors, minDist } = umapParamsFor(n, granularity, 2);
   const umap = new UMAP({
     nComponents: 2,
     nNeighbors,
     minDist,
+    distanceFn: cosineDistance,
     random: createSeededRandom(42),
   });
 
@@ -107,7 +122,7 @@ export function computeUmap2D(
   return normalizePoints2D(raw.map(([x, y]) => ({ x, y })));
 }
 
-/** Computes a deterministic 3D UMAP layout for the given embeddings. */
+/** Computes a deterministic 3D UMAP layout using cosine distance and isotropic normalization. */
 export function computeUmap3D(
   embeddings: readonly (readonly number[])[],
   granularity: UmapGranularity = "balanced"
@@ -122,11 +137,12 @@ export function computeUmap3D(
     });
   }
 
-  const { nNeighbors, minDist } = umapParamsFor(n, granularity);
+  const { nNeighbors, minDist } = umapParamsFor(n, granularity, 3);
   const umap = new UMAP({
     nComponents: 3,
     nNeighbors,
     minDist,
+    distanceFn: cosineDistance,
     random: createSeededRandom(42),
   });
 

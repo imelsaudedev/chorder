@@ -79,13 +79,16 @@ describe("song-map math helpers", () => {
     expect(quads).toEqual([0, 1, 2, 3]);
   });
 
-  it("normalizes 3D points, projects 3D->2D with depth, and generates colors beyond 12 clusters", () => {
+  it("isotropically normalizes 3D points, projects 3D->2D with depth, and generates colors beyond 12 clusters", () => {
     const norm3 = normalizePoints3D([
       { x: 0, y: 0, z: 0 },
       { x: 10, y: 20, z: 30 },
     ]);
-    expect(norm3[0]).toEqual({ x: -1, y: -1, z: -1 });
-    expect(norm3[1]).toEqual({ x: 1, y: 1, z: 1 });
+    // Max span is 30 on Z -> halfMaxSpan = 15, preserving 1:2:3 aspect ratio
+    expect(norm3[0].z).toBeCloseTo(-1, 5);
+    expect(norm3[1].z).toBeCloseTo(1, 5);
+    expect(norm3[1].x).toBeCloseTo(1 / 3, 5);
+    expect(norm3[1].y).toBeCloseTo(2 / 3, 5);
 
     const front = project3DTo2D({ x: 0, y: 0, z: 1 }, 0, 0);
     const back = project3DTo2D({ x: 0, y: 0, z: -1 }, 0, 0);
