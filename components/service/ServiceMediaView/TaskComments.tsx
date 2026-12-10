@@ -6,7 +6,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { MediaCommentView } from "@/lib/media-comments";
 import { useConversationsPanel } from "@/components/service/conversations/ConversationsProvider";
 import ResolveButton from "@/components/service/conversations/ResolveButton";
-import { Check, MessageCircle, MessageCirclePlus } from "lucide-react";
+import { Check, MessageCircle, MessageCirclePlus, PanelRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import CommentThread from "./CommentThread";
 
@@ -55,14 +55,30 @@ export default function TaskComments({
   const title = `${fnName} · ${label}`;
 
   function setOpen(next: boolean) {
-    // Com a central aberta ao lado (computador), a conversa abre nela: um lugar só para conversar.
-    if (next && panel.panelOpen && desktop) {
-      panel.openInPanel(taskId);
-      return;
-    }
+    // O balão sempre abre o balão. Se a central estava numa conversa, ela volta para a lista: a mesma conversa não
+    // fica em dois lugares ao mesmo tempo.
     setOpenState(next);
-    if (next) onOpened?.();
+    if (next) {
+      onOpened?.();
+      if (panel.openRef) panel.setOpenRef(null);
+    }
   }
+
+  // Atalho do balão para a central (só no computador, onde ela fica ao lado; no celular as duas são gavetas).
+  const toPanel = panel.enabled && desktop && count > 0 && (
+    <button
+      type="button"
+      aria-label="Abrir na central de conversas"
+      title="Abrir na central"
+      onClick={() => {
+        setOpenState(false);
+        panel.openInPanel(taskId);
+      }}
+      className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <PanelRight className="size-4" aria-hidden="true" />
+    </button>
+  );
 
   // Mensagem nova chegando com a conversa aberta também conta como lida.
   useEffect(() => {
@@ -129,6 +145,7 @@ export default function TaskComments({
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
           {resolveButton}
+          {toPanel}
         </div>
         {thread}
       </PopoverContent>
