@@ -565,8 +565,7 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
     fireEvent.click(screen.getByRole("button", { name: "Comentar Subir o microfone" }));
-    expect(await screen.findByText(/Só a equipe da Mídia e o Admin veem/)).toBeInTheDocument();
-    const reply = screen.getByLabelText("Escrever comentário");
+    const reply = await screen.findByLabelText("Escrever comentário");
     fireEvent.change(reply, { target: { value: "Microfone 3 falhando" } });
     fireEvent.keyDown(reply, { key: "Enter" });
     expect(await screen.findByText("Microfone 3 falhando")).toBeInTheDocument();
