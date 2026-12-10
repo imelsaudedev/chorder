@@ -867,3 +867,8 @@ html.stage-mode-active .sm\:ml-20 {
   .holyrics-flash,
   .holyrics-shake { animation: none; }
 }
+
+/* Central de conversas da liturgia: no Modo Palco a coluna do painel (escondido) não ocupa espaço. */
+.stage-mode-active .conversations-layout {
+  display: block;
+}

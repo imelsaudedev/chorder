@@ -243,6 +243,8 @@ function TaskLine({
   return (
     <li
       ref={ref}
+      // A central de conversas rola até a tarefa e a destaca por aqui.
+      data-media-task={task.id}
       data-sort-item={sortable ? kind : undefined}
       tabIndex={sortable ? 0 : undefined}
       aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}

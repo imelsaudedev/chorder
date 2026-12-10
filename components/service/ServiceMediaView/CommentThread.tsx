@@ -21,8 +21,11 @@ export default function CommentThread({
   onSend,
   onEdit,
   onDelete,
+  fill = false,
 }: {
   comments: MediaCommentView[];
+  /** Ocupa a altura que houver (painel da central) em vez de limitar a lista a ~288px (balão). */
+  fill?: boolean;
   onSend: (body: string) => Promise<boolean>;
   onEdit: (id: number, body: string) => Promise<boolean>;
   onDelete: (id: number) => Promise<boolean>;
@@ -52,8 +55,8 @@ export default function CommentThread({
   }
 
   return (
-    <div className="flex min-h-0 flex-col">
-      <div className="flex max-h-72 min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3">
+    <div className={`flex min-h-0 flex-col ${fill ? "flex-1" : ""}`}>
+      <div className={`flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3 ${fill ? "flex-1" : "max-h-72"}`}>
         {comments.length === 0 && (
           <p className="text-sm text-muted-foreground">Nenhum comentário ainda. Só a equipe da Mídia e o Admin veem.</p>
         )}

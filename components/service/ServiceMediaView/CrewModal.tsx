@@ -6,6 +6,8 @@ import PeopleField from "@/components/service/PeopleField";
 import type { ServiceLeaderEntry } from "@/lib/service-leaders";
 import type { MediaCrewMember, ServiceMediaData } from "@/schemas/service-media";
 import type { MediaFunctionItem } from "./useServiceMedia";
+import { ChevronRight, Settings } from "lucide-react";
+import Link from "next/link";
 
 type Props = {
   open: boolean;
@@ -14,10 +16,12 @@ type Props = {
   crew: ServiceMediaData["crew"];
   canEdit: boolean;
   onChange: (crew: ServiceMediaData["crew"]) => void;
+  /** Funções e cores da Mídia (configurações). Ausente = sem o atalho (quem não edita a Mídia). */
+  settingsHref?: string;
 };
 
 /** Equipe do dia: quem faz cada função neste culto. Quem não é da Mídia só lê. */
-export default function CrewModal({ open, onOpenChange, functions, crew, canEdit, onChange }: Props) {
+export default function CrewModal({ open, onOpenChange, functions, crew, canEdit, onChange, settingsHref }: Props) {
   function setPeople(functionId: number, people: ServiceLeaderEntry[]) {
     const others = crew.filter((m) => m.functionId !== functionId);
     const mine: MediaCrewMember[] = people.map((p) => ({ functionId, userId: p.userId, name: p.name }));
@@ -51,6 +55,19 @@ export default function CrewModal({ open, onOpenChange, functions, crew, canEdit
           );
         })}
       </div>
+      {/* Configurações da Mídia (funções, cores e preferenciais): de uso raro, saiu da barra das abas para cá. */}
+      {settingsHref && (
+        <div className="shrink-0 border-t border-border p-2">
+          <Link
+            href={settingsHref}
+            className="flex h-10 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground"
+          >
+            <Settings className="size-4" aria-hidden="true" />
+            Funções e cores
+            <ChevronRight className="ml-auto size-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
     </ResponsiveModal>
   );
 }

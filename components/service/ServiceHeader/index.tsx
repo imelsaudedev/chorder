@@ -15,6 +15,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState } from "react";
 import { headerActionClass } from "./headerAction";
+import ConversationsButton from "./ConversationsButton";
 import HolyricsSetlistButton from "./HolyricsSetlistButton";
 import Skeleton from "./Skeleton";
 
@@ -45,6 +46,7 @@ function ServiceHeaderContent({ service }: { service: ClientService }) {
         <BackLink href="/services" text={t("Messages.services")} />
         <div className="flex items-center gap-1">
           {showHolyrics && <HolyricsSetlistButton service={service} />}
+          <ConversationsButton />
           {canShare && (
             <Button
               type="button"

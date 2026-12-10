@@ -174,12 +174,14 @@ model Service {
   plan          Json?
   updatedAt     DateTime      @default(now()) @updatedAt
 
-  createdBy User?           @relation("CreatedServices", fields: [createdById], references: [id], onDelete: SetNull)
-  leaders   ServiceLeader[]
-  shares    ServiceShare[]
-  units     ServiceUnit[]
-  media     ServiceMedia?
-  mediaComments MediaComment[]
+  createdBy          User?               @relation("CreatedServices", fields: [createdById], references: [id], onDelete: SetNull)
+  leaders            ServiceLeader[]
+  shares             ServiceShare[]
+  units              ServiceUnit[]
+  media              ServiceMedia?
+  mediaComments      MediaComment[]
+  conversationStates ConversationState[]
+  conversationReads  ConversationRead[]
 
   @@index([createdById])
   @@index([scope])
@@ -274,19 +276,21 @@ enum UserRole {
 }
 
 model User {
-  id              String          @id @default(cuid())
-  name            String?
-  email           String          @unique
-  emailVerified   DateTime?
-  image           String?
-  roles           UserRole[]      @default([])
-  accounts        Account[]
-  sessions        Session[]
-  createdServices Service[]       @relation("CreatedServices")
-  ledServices     ServiceLeader[] @relation("ServiceLeaderUser")
-  mediaComments   MediaComment[]
-  sharedServices  ServiceShare[]
-  notifications   Notification[]
+  id                    String              @id @default(cuid())
+  name                  String?
+  email                 String              @unique
+  emailVerified         DateTime?
+  image                 String?
+  roles                 UserRole[]          @default([])
+  accounts              Account[]
+  sessions              Session[]
+  createdServices       Service[]           @relation("CreatedServices")
+  ledServices           ServiceLeader[]     @relation("ServiceLeaderUser")
+  mediaComments         MediaComment[]
+  conversationsResolved ConversationState[] @relation("ConversationResolvedBy")
+  conversationReads     ConversationRead[]
+  sharedServices        ServiceShare[]
+  notifications         Notification[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
@@ -400,4 +404,37 @@ model MediaComment {
   author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([serviceId, taskId])
+}
+
+/// Estado de uma conversa da liturgia (por ora, só os comentários de uma tarefa da Mídia). `kind` + `ref`
+/// identificam a conversa ("media-task" + id da tarefa): texto, não enum, para novos lugares (Roteiro, Cifras)
+/// não precisarem de migration nem quebrarem o rollback. Sem linha = aberta.
+model ConversationState {
+  serviceId      Int
+  kind           String
+  ref            String
+  resolvedAt     DateTime?
+  resolvedById   String?
+  /// Nome guardado para o caso de a conta ser apagada.
+  resolvedByName String?
+
+  service    Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  resolvedBy User?   @relation("ConversationResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@id([serviceId, kind, ref])
+}
+
+/// Até quando cada pessoa leu cada conversa: o que outras pessoas escreveram depois disso é novidade.
+model ConversationRead {
+  userId    String
+  serviceId Int
+  kind      String
+  ref       String
+  readAt    DateTime
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, serviceId, kind, ref])
+  @@index([serviceId])
 }

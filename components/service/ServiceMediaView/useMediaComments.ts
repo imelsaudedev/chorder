@@ -3,7 +3,8 @@
 import type { MediaCommentView } from "@/lib/media-comments";
 import { useCallback } from "react";
 import { toast } from "sonner";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
+import { conversationsKey } from "@/components/service/conversations/useConversations";
 
 const fetchComments = async (url: string): Promise<MediaCommentView[]> => {
   const res = await fetch(url);
@@ -16,6 +17,7 @@ const fetchComments = async (url: string): Promise<MediaCommentView[]> => {
 export function useMediaComments(slug: string | null, enabled = true) {
   const key = enabled && slug ? `/api/services/${slug}/media/comments` : null;
   const { data, mutate } = useSWR<MediaCommentView[]>(key, fetchComments, { refreshInterval: 20_000 });
+  const { mutate: mutateKey } = useSWRConfig();
 
   const add = useCallback(
     async (taskId: string, body: string): Promise<boolean> => {
@@ -27,9 +29,11 @@ export function useMediaComments(slug: string | null, enabled = true) {
       }
       const created = (await res.json()) as MediaCommentView;
       await mutate((list = []) => [...list, created], { revalidate: false });
+      // Comentar reabre a conversa e muda a última mensagem da central.
+      if (slug) void mutateKey(conversationsKey(slug));
       return true;
     },
-    [key, mutate]
+    [key, mutate, mutateKey, slug]
   );
 
   const edit = useCallback(
