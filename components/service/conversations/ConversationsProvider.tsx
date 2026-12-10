@@ -1,6 +1,6 @@
 "use client";
 
-import { MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
+import { MEDIA_TASK, SONG_BLOCK, type ConversationKind } from "@/lib/conversation-kinds";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 /** Elemento de uma tarefa na aba Mídia (`TaskLine`): a central rola até ele e o destaca. */
@@ -9,17 +9,24 @@ export const taskSelector = (ref: string) => `[data-media-task="${CSS.escape(ref
 /** Uma conversa: tipo + referência dentro do tipo (`lib/conversation-kinds.ts`). */
 export type ConversationId = { kind: ConversationKind; ref: string };
 
+/** Bloco da cifra na aba Cifras (`ColumnViewer`, `unitAnchor`). */
+export const songBlockSelector = (ref: string) => `[data-song-block="${CSS.escape(ref)}"]`;
+
 /** Onde fica, na página, aquilo de que a conversa trata (para rolar até lá e destacar). */
 function selectorOf({ kind, ref }: ConversationId): string | null {
-  return kind === MEDIA_TASK ? taskSelector(ref) : null;
+  if (kind === MEDIA_TASK) return taskSelector(ref);
+  if (kind === SONG_BLOCK) return songBlockSelector(ref);
+  return null;
 }
 
 /** Todos os elementos que a central pode destacar. */
-const HIGHLIGHTABLE = "[data-media-task]";
+const HIGHLIGHTABLE = "[data-media-task], [data-song-block]";
 
 type ConversationsContextValue = {
-  /** A pessoa usa a central (Mídia ou Admin, numa liturgia da igreja). */
+  /** A pessoa usa a central (algum tipo de conversa, numa liturgia da igreja). */
   enabled: boolean;
+  /** Os tipos de conversa que a pessoa usa. */
+  kinds: readonly ConversationKind[];
   slug: string | null;
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
@@ -36,6 +43,7 @@ type ConversationsContextValue = {
 
 const OFF: ConversationsContextValue = {
   enabled: false,
+  kinds: [],
   slug: null,
   panelOpen: false,
   setPanelOpen: () => {},
@@ -76,14 +84,16 @@ function reveal(selector: string) {
  */
 export default function ConversationsProvider({
   enabled,
+  kinds,
   slug,
-  showMediaTab,
+  showTab,
   children,
 }: {
   enabled: boolean;
+  kinds: readonly ConversationKind[];
   slug: string | null;
-  /** Troca para a aba Mídia (a tarefa só existe lá). */
-  showMediaTab: () => void;
+  /** Troca para a aba em que as conversas do tipo ficam (Mídia: tarefas; Cifras: blocos). */
+  showTab: (kind: ConversationKind) => void;
   children: React.ReactNode;
 }) {
   const [panelOpen, setPanelOpenState] = useState(false);
@@ -103,10 +113,10 @@ export default function ConversationsProvider({
     (id: ConversationId) => {
       const selector = selectorOf(id);
       if (!selector) return;
-      if (id.kind === MEDIA_TASK) showMediaTab();
+      showTab(id.kind);
       reveal(selector);
     },
-    [showMediaTab]
+    [showTab]
   );
 
   const highlight = useCallback((id: ConversationId | null) => {
@@ -116,8 +126,8 @@ export default function ConversationsProvider({
   }, []);
 
   const value = useMemo<ConversationsContextValue>(
-    () => (enabled ? { enabled, slug, panelOpen, setPanelOpen, open, setOpen, openInPanel, goTo, highlight } : OFF),
-    [enabled, slug, panelOpen, setPanelOpen, open, openInPanel, goTo, highlight]
+    () => (enabled ? { enabled, kinds, slug, panelOpen, setPanelOpen, open, setOpen, openInPanel, goTo, highlight } : OFF),
+    [enabled, kinds, slug, panelOpen, setPanelOpen, open, openInPanel, goTo, highlight]
   );
 
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;

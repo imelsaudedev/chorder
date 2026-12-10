@@ -34,6 +34,11 @@ type ColumnViewerProps = {
   // sobreviver a remontar o viewer (ex.: trocar de número de colunas).
   collapsedUnits?: ReadonlySet<number>;
   onToggleCollapse?: (index: number) => void;
+  // Comentários no bloco (aba Cifras da liturgia; nunca no Palco): `renderUnitAction` põe algo no cabeçalho do
+  // bloco (o balão), com o nome do bloco ("Verso 2"); `unitAnchor` marca o bloco (`data-song-block`) para a central
+  // de conversas rolar até ele e destacá-lo. Índice = posição entre os blocos, como nas outras props.
+  renderUnitAction?: (index: number, label: string) => ReactNode;
+  unitAnchor?: (index: number) => string | undefined;
 };
 
 export default function ColumnViewer({
@@ -48,6 +53,8 @@ export default function ColumnViewer({
   onUnitRef,
   collapsedUnits,
   onToggleCollapse,
+  renderUnitAction,
+  unitAnchor,
 }: ColumnViewerProps) {
   const t = useTranslations("UnitTypes");
   const tBlocks = useTranslations("Blocks");
@@ -83,6 +90,7 @@ export default function ColumnViewer({
             const isTextUnit = unit.unitType === "TEXT";
             const isCollapsed = !!collapsedUnits?.has(thisIndex);
             const unitClasses = unitColorClasses[unit.unitType];
+            const hasRepeat = (unit.repeatCount ?? 1) > 1;
 
             if (isTextUnit) {
               return (
@@ -111,7 +119,10 @@ export default function ColumnViewer({
               <div
                 key={`unit-${unitIdx}`}
                 ref={onUnitRef ? (el) => onUnitRef(thisIndex, el) : undefined}
+                data-song-block={unitAnchor?.(thisIndex)}
                 className={clsx(
+                  // group/task: o balão de comentar (sem comentários) aparece ao passar o mouse no bloco
+                  renderUnitAction && "group/task",
                   unitClasses.background,
                   unitClasses.border,
                   onUnitRef && "scroll-mt-[var(--song-header-h,0px)]",
@@ -151,6 +162,11 @@ export default function ColumnViewer({
                       {unit.repeatCount}
                     </span>
                   )}
+                  {renderUnitAction && (
+                    <span className={clsx("inline-flex shrink-0 items-center self-center text-foreground", !hasRepeat && "ml-auto")}>
+                      {renderUnitAction(thisIndex, `${t(unit.unitType)} ${unit.unitTypeIndex}`)}
+                    </span>
+                  )}
                   {onToggleCollapse && (
                     <button
                       type="button"
@@ -163,7 +179,7 @@ export default function ColumnViewer({
                       // ícone (padding com margem negativa: não engorda o cabeçalho).
                       className={clsx(
                         "-my-[0.4em] -mr-[0.3em] inline-flex shrink-0 cursor-pointer items-center justify-center self-center rounded p-[0.4em] leading-none opacity-60 hover:opacity-100",
-                        (unit.repeatCount ?? 1) <= 1 && "ml-auto"
+                        !hasRepeat && !renderUnitAction && "ml-auto"
                       )}
                     >
                       {isCollapsed ? <ChevronRight size="0.9em" /> : <ChevronDown size="0.9em" />}

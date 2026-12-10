@@ -2,7 +2,7 @@
 
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { useConversationsPanel } from "@/components/service/conversations/ConversationsProvider";
-import { MEDIA_TASK } from "@/lib/conversation-kinds";
+import { MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
 import ResolveButton from "@/components/service/conversations/ResolveButton";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -13,7 +13,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import CommentThread from "./CommentThread";
 
 type Props = {
+  /** Referência da conversa (na Mídia, o id da tarefa). */
   taskId: string;
+  /** Tipo da conversa (padrão: tarefa da Mídia). */
+  kind?: ConversationKind;
+  /** O elemento a que o balão se prende (a linha da tarefa, o bloco da cifra), procurado a partir do marcador. */
+  anchorSelector?: string;
   /** Cor do balão: preto (normal), azul (resposta nova para quem participa), vazado com ✓ (resolvida). */
   state?: "normal" | "new" | "resolved";
   resolved?: { byName: string; at?: string } | null;
@@ -23,8 +28,11 @@ type Props = {
   onReopen?: () => void;
   /** O que a tarefa diz (texto ou arquivo), para o título e os rótulos. */
   label: string;
+  /** Título do cabeçalho do balão (na Mídia, a função). */
   fnName: string;
-  color: string;
+  /** Cor do ponto do cabeçalho (hex) ou, no lugar, uma classe (`dotClassName`). */
+  color?: string;
+  dotClassName?: string;
   comments: MediaCommentView[];
   onSend: (body: string) => Promise<boolean>;
   onEdit: (id: number, body: string) => Promise<boolean>;
@@ -43,6 +51,9 @@ const HEAD_ICON =
  */
 export default function TaskComments({
   taskId,
+  kind = MEDIA_TASK,
+  anchorSelector = "[data-media-task]",
+  dotClassName,
   state = "normal",
   resolved = null,
   onOpened,
@@ -65,8 +76,8 @@ export default function TaskComments({
   // elemento de verdade: o posicionamento acompanha rolagem e mudança de tamanho.
   const [row, setRow] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    setRow(triggerRef.current?.closest<HTMLElement>("[data-media-task]") ?? null);
-  }, []);
+    setRow(triggerRef.current?.closest<HTMLElement>(anchorSelector) ?? null);
+  }, [anchorSelector]);
   const anchorRef = useMemo(() => ({ current: row }), [row]);
 
   function setOpen(next: boolean) {
@@ -172,7 +183,7 @@ export default function TaskComments({
         }}
       >
         <div className="flex h-11 items-center gap-1 border-b border-border pr-1.5 pl-3">
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", dotClassName)} style={dotClassName ? undefined : { backgroundColor: color }} />
           <span className="ml-1 min-w-0 flex-1 truncate text-sm font-medium">{fnName}</span>
           {canResolve && (
             <button
@@ -198,7 +209,7 @@ export default function TaskComments({
               title="Abrir na central"
               onClick={() => {
                 setOpenState(false);
-                panel.openInPanel({ kind: MEDIA_TASK, ref: taskId });
+                panel.openInPanel({ kind, ref: taskId });
               }}
               className={HEAD_ICON}
             >

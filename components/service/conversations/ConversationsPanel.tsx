@@ -9,14 +9,15 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { SEGMENT_ITEM, SEGMENT_ON, SEGMENT_TRACK } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { conversationKey, MEDIA_TASK } from "@/lib/conversation-kinds";
+import { conversationKey, MEDIA_TASK, SONG_BLOCK, type ConversationKind } from "@/lib/conversation-kinds";
 import type { ConversationSummary } from "@/lib/conversations";
 import { formatCommentTime } from "@/lib/media-comments";
 import { cn } from "@/lib/utils";
 import type { ClientService } from "@/prisma/models";
 import { ArrowLeft, Check, CheckCheck, Crosshair, MessagesSquare, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { conversationTargets, FALLBACK_TITLE, type ConversationTarget } from "./conversationTargets";
+import { conversationTargets, FALLBACK_TITLE, songBlockTargets, type ConversationTarget } from "./conversationTargets";
 import { useConversationsPanel, type ConversationId } from "./ConversationsProvider";
 import ResolveButton from "./ResolveButton";
 import { useConversations } from "./useConversations";
@@ -74,12 +75,21 @@ export default function ConversationsPanel({ service }: { service: ClientService
 function ConversationsContent({ service, wide }: { service: ClientService | null | undefined; wide: boolean }) {
   const ctx = useConversationsPanel();
   const conv = useConversations(ctx.slug, true);
-  const media = useServiceMedia(ctx.slug, true);
+  const usesMedia = ctx.kinds.includes(MEDIA_TASK);
+  const media = useServiceMedia(ctx.slug, usesMedia);
   const unitTypes = useUnitTypes();
-  const targets = useMemo(
-    () => (media.data ? conversationTargets(service?.plan, media.data, media.functions, unitTypes.label) : new Map<string, ConversationTarget>()),
-    [media.data, media.functions, service?.plan, unitTypes.label]
-  );
+  const tBlock = useTranslations("UnitTypes");
+  // De que trata cada conversa, por tipo: tarefas da Mídia e blocos das cifras.
+  const targets = useMemo(() => {
+    const out = new Map<string, ConversationTarget>();
+    if (usesMedia && media.data) {
+      for (const [k, v] of conversationTargets(service?.plan, media.data, media.functions, unitTypes.label)) out.set(k, v);
+    }
+    if (ctx.kinds.includes(SONG_BLOCK)) {
+      for (const [k, v] of songBlockTargets(service, (type) => tBlock(type as Parameters<typeof tBlock>[0]))) out.set(k, v);
+    }
+    return out;
+  }, [usesMedia, media.data, media.functions, service, unitTypes.label, ctx.kinds, tBlock]);
   // Ao voltar da conversa, o foco volta para a linha dela; o filtro escolhido também se mantém.
   const [lastKey, setLastKey] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
@@ -116,8 +126,14 @@ function PanelTop({ wide, children }: { wide: boolean; children: React.ReactNode
   );
 }
 
-function FunctionDot({ color, className }: { color: string | undefined; className?: string }) {
-  return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", className)} style={{ backgroundColor: color ?? NO_COLOR }} />;
+function FunctionDot({ target, className }: { target: ConversationTarget | undefined; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("size-2 shrink-0 rounded-full", target?.dotClassName, className)}
+      style={target?.dotClassName ? undefined : { backgroundColor: target?.color || NO_COLOR }}
+    />
+  );
 }
 
 function ListView({
@@ -222,7 +238,7 @@ function ListView({
           ))
         ) : list.length === 0 ? (
           <li>
-            <EmptyState filter={filter} />
+            <EmptyState filter={filter} kinds={ctx.kinds} />
           </li>
         ) : (
           list.map((c) => (
@@ -293,8 +309,8 @@ function ConversationRow({
         </span>
       </span>
       <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted-foreground">
-        <FunctionDot color={target?.color} />
-        <span className="truncate">{target?.subtitle ?? "Sem função"}</span>
+        <FunctionDot target={target} />
+        <span className="truncate">{target?.subtitle ?? ""}</span>
         {c.resolved && (
           <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 font-medium text-success-text">
             <Check className="size-3" aria-hidden="true" /> Resolvida
@@ -321,10 +337,19 @@ function ConversationRow({
   );
 }
 
-function EmptyState({ filter }: { filter: Filter }) {
+/** Onde se começa uma conversa, conforme os tipos que a pessoa usa. */
+function whereToComment(kinds: readonly ConversationKind[]): string {
+  const places = [
+    kinds.includes(MEDIA_TASK) && "ao lado de uma tarefa na aba Mídia",
+    kinds.includes(SONG_BLOCK) && "no cabeçalho de um bloco na aba Cifras",
+  ].filter(Boolean);
+  return `Para comentar, toque no balão ${places.join(" ou ")}.`;
+}
+
+function EmptyState({ filter, kinds }: { filter: Filter; kinds: readonly ConversationKind[] }) {
   const [title, hint] = {
     you: ["Nada para você por enquanto", "As conversas em que você comentar aparecem aqui, com as respostas novas."],
-    open: ["Nenhuma conversa aberta", "Para comentar, toque no balão ao lado de uma tarefa na aba Mídia."],
+    open: ["Nenhuma conversa aberta", whereToComment(kinds)],
     resolved: ["Nenhuma conversa resolvida", "Ao resolver uma conversa, ela sai de Abertas e vem para cá."],
   }[filter];
   return (
@@ -399,8 +424,8 @@ function ThreadView({
       <div className="shrink-0 border-b border-border px-4 pt-3 pb-4">
         <h2 className="line-clamp-3 font-display text-base leading-6 font-semibold text-primary">{titleOf(id, target)}</h2>
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <FunctionDot color={target?.color} />
-          <span className="truncate">{target?.subtitle ?? "Sem função"}</span>
+          <FunctionDot target={target} />
+          <span className="truncate">{target?.subtitle ?? ""}</span>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {list.length > 0 && (

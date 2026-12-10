@@ -9,6 +9,7 @@ import { songDisplayTitle } from "@/components/service/ServicePlanEditor/unitSum
 import ServiceArrangementHeader from "./ServiceArrangementHeader";
 import ServiceArrangementMeta from "./ServiceArrangementMeta";
 import ServiceSongUnitEditForm, { EditFormHandle } from "./ServiceSongUnitEditForm";
+import type { SongBlockCommentProps } from "./useSongBlockComments";
 
 // useLayoutEffect avisa quando renderiza no servidor (React 18); lá, useEffect (não roda) basta.
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -25,6 +26,8 @@ type ServiceSongUnitViewProps = {
   // salva" (não só "está editando" — abrir e não mexer em nada não
   // precisa de aviso) pro ServiceView poder confirmar antes de trocar.
   onUnsavedEditChange?: (hasUnsavedEdit: boolean) => void;
+  /** Comentários nos blocos (balão no cabeçalho de cada bloco), para quem usa essas conversas. */
+  blockComments?: (arrangement: ClientServiceUnit["arrangement"], songTitle: string) => SongBlockCommentProps;
 };
 
 export default function ServiceSongUnitView({
@@ -32,6 +35,7 @@ export default function ServiceSongUnitView({
   transpose,
   onTransposeChange,
   onUnsavedEditChange,
+  blockComments,
 }: ServiceSongUnitViewProps) {
   const arrangement = unit.arrangement;
   const t = useTranslations("ServiceView");
@@ -195,6 +199,7 @@ export default function ServiceSongUnitView({
               ref={viewRef}
               arrangement={arrangement}
               collapsible
+              {...blockComments?.(arrangement, songDisplayTitle(unit))}
               footer={
                 arrangement.song?.artist ? (
                   <p className="text-sm text-muted-foreground">
