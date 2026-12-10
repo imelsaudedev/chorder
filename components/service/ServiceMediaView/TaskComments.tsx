@@ -2,6 +2,7 @@
 
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { useConversationsPanel } from "@/components/service/conversations/ConversationsProvider";
+import { MEDIA_TASK } from "@/lib/conversation-kinds";
 import ResolveButton from "@/components/service/conversations/ResolveButton";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -74,7 +75,7 @@ export default function TaskComments({
     setOpenState(next);
     if (next) {
       onOpened?.();
-      if (panel.openRef) panel.setOpenRef(null);
+      if (panel.open) panel.setOpen(null);
     }
   }
 
@@ -197,7 +198,7 @@ export default function TaskComments({
               title="Abrir na central"
               onClick={() => {
                 setOpenState(false);
-                panel.openInPanel(taskId);
+                panel.openInPanel({ kind: MEDIA_TASK, ref: taskId });
               }}
               className={HEAD_ICON}
             >

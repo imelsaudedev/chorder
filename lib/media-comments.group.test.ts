@@ -3,6 +3,7 @@ import { continuesPrevious, type MediaCommentView } from "./media-comments";
 
 const c = (id: number, authorId: string | null, name: string, at: string): MediaCommentView => ({
   id,
+  kind: "media-task",
   taskId: "t",
   body: "x",
   createdAt: at,

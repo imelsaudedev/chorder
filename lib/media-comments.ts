@@ -1,12 +1,16 @@
+import { conversationKindSchema, type ConversationKind } from "@/lib/conversation-kinds";
 import { z } from "zod";
 
-// Comentários da equipe da Mídia numa tarefa (conversa, sem "resolvido"). Tabela própria
-// (`MediaComment`): o autor vem do login e comentar não mexe na camada da Mídia.
+// Comentários de uma conversa da liturgia (hoje, as tarefas da Mídia; tipos em `lib/conversation-kinds.ts`). Tabela
+// própria (`MediaComment`): o autor vem do login e comentar não mexe na camada da Mídia. A referência da conversa
+// segue com o nome `taskId` (do banco e da API), para abas abertas antes dos tipos continuarem comentando.
 
 export const COMMENT_MAX = 2000;
 
 export const newCommentSchema = z.object({
-  taskId: z.string().min(1).max(64),
+  kind: conversationKindSchema,
+  /** Referência da conversa dentro do tipo (na Mídia, o id da tarefa). */
+  taskId: z.string().min(1).max(100),
   body: z.string().trim().min(1, "Escreva o comentário").max(COMMENT_MAX),
 });
 
@@ -17,6 +21,7 @@ export const editCommentSchema = z.object({
 /** Como a API devolve um comentário. */
 export type MediaCommentView = {
   id: number;
+  kind: ConversationKind;
   taskId: string;
   body: string;
   createdAt: string;
@@ -30,6 +35,7 @@ export type MediaCommentView = {
 
 type Row = {
   id: number;
+  kind: string;
   taskId: string;
   body: string;
   createdAt: Date;
@@ -44,6 +50,7 @@ export function toCommentView(row: Row, viewer: { userId: string; isAdmin: boole
   const mine = row.authorId !== null && row.authorId === viewer.userId;
   return {
     id: row.id,
+    kind: row.kind as ConversationKind,
     taskId: row.taskId,
     body: row.body,
     createdAt: row.createdAt.toISOString(),

@@ -1,23 +1,28 @@
+import { conversationKey, conversationKindSchema, MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
 import { entryTasks } from "@/lib/media-tasks";
 import type { ServiceMediaData } from "@/schemas/service-media";
 import { z } from "zod";
 
-// Conversas da liturgia: hoje, os comentários de cada tarefa da aba Mídia. Quem comentou numa conversa participa
-// dela e vê como novidade o que outras pessoas escreverem depois da última vez que a abriu. Resolver é separado do
-// ✓ da tarefa; comentário novo reabre. Estado e leituras ficam em `ConversationState`/`ConversationRead`,
-// identificados por `kind` + `ref`, para valer depois também para o Roteiro e as Cifras.
+// Conversas da liturgia (hoje, os comentários de cada tarefa da aba Mídia; tipos em `lib/conversation-kinds.ts`).
+// Quem comentou numa conversa participa dela e vê como novidade o que outras pessoas escreverem depois da última vez
+// que a abriu. Resolver é separado do ✓ da tarefa; comentário novo reabre. Estado e leituras ficam em
+// `ConversationState`/`ConversationRead`, identificados por `kind` + `ref`.
 
-/** Conversa presa a uma tarefa da Mídia (`ref` = id da tarefa). */
-export const MEDIA_TASK = "media-task";
+export { MEDIA_TASK };
 
+/** Referência de conversa (id de tarefa; nos tipos futuros, algo como `<arranjo>:<uid do bloco>`). */
+const refSchema = z.string().min(1).max(100);
+
+// Sem `kind` (aba aberta antes de existir o tipo), vale a Mídia.
 export const conversationPatchSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("read"), refs: z.array(z.string().min(1).max(64)).min(1).max(500) }),
-  z.object({ action: z.literal("resolve"), ref: z.string().min(1).max(64) }),
-  z.object({ action: z.literal("reopen"), ref: z.string().min(1).max(64) }),
+  z.object({ action: z.literal("read"), kind: conversationKindSchema, refs: z.array(refSchema).min(1).max(500) }),
+  z.object({ action: z.literal("resolve"), kind: conversationKindSchema, ref: refSchema }),
+  z.object({ action: z.literal("reopen"), kind: conversationKindSchema, ref: refSchema }),
 ]);
-export type ConversationPatch = z.infer<typeof conversationPatchSchema>;
+export type ConversationPatch = z.input<typeof conversationPatchSchema>;
 
 export type ConversationSummary = {
+  kind: ConversationKind;
   ref: string;
   count: number;
   /** Quando foi o último comentário (ISO). */
@@ -48,6 +53,7 @@ export function activeMediaTaskIds(data: Pick<ServiceMediaData, "entries">): Set
 }
 
 type CommentLike = {
+  kind: string;
   taskId: string;
   body: string;
   createdAt: Date;
@@ -55,12 +61,12 @@ type CommentLike = {
   authorName: string;
   author?: { name: string | null } | null;
 };
-type StateLike = { ref: string; resolvedAt: Date | null; resolvedByName: string | null; resolvedBy?: { name: string | null } | null };
-type ReadLike = { ref: string; readAt: Date };
+type StateLike = { kind: string; ref: string; resolvedAt: Date | null; resolvedByName: string | null; resolvedBy?: { name: string | null } | null };
+type ReadLike = { kind: string; ref: string; readAt: Date };
 
 /**
- * Resumo das conversas de uma liturgia para quem está vendo: só as das tarefas que ainda existem (tarefa removida
- * esconde a conversa, como na tela), da mais recente para a mais antiga.
+ * Resumo das conversas de uma liturgia para quem está vendo: só as dos tipos em `activeRefs` e cujas referências
+ * ainda existem (tarefa removida esconde a conversa, como na tela), da mais recente para a mais antiga.
  */
 export function summarizeConversations({
   comments,
@@ -72,26 +78,30 @@ export function summarizeConversations({
   comments: CommentLike[];
   states: StateLike[];
   reads: ReadLike[];
-  activeRefs: ReadonlySet<string>;
+  /** Por tipo de conversa que a pessoa usa, as referências que ainda existem. */
+  activeRefs: ReadonlyMap<ConversationKind, ReadonlySet<string>>;
   viewerId: string;
 }): ConversationsResponse {
-  const byRef = new Map<string, CommentLike[]>();
+  const byKey = new Map<string, { kind: ConversationKind; ref: string; list: CommentLike[] }>();
   for (const c of comments) {
-    if (!activeRefs.has(c.taskId)) continue;
-    const list = byRef.get(c.taskId) ?? [];
-    list.push(c);
-    byRef.set(c.taskId, list);
+    const kind = c.kind as ConversationKind;
+    if (!activeRefs.get(kind)?.has(c.taskId)) continue;
+    const key = conversationKey(kind, c.taskId);
+    const group = byKey.get(key) ?? { kind, ref: c.taskId, list: [] };
+    group.list.push(c);
+    byKey.set(key, group);
   }
-  const stateOf = new Map(states.map((s) => [s.ref, s]));
-  const readOf = new Map(reads.map((r) => [r.ref, r.readAt.getTime()]));
+  const stateOf = new Map(states.map((s) => [conversationKey(s.kind, s.ref), s]));
+  const readOf = new Map(reads.map((r) => [conversationKey(r.kind, r.ref), r.readAt.getTime()]));
 
   const conversations: ConversationSummary[] = [];
-  for (const [ref, list] of byRef) {
+  for (const [key, { kind, ref, list }] of byKey) {
     list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     const last = list[list.length - 1];
-    const readAt = readOf.get(ref) ?? -Infinity;
-    const state = stateOf.get(ref);
+    const readAt = readOf.get(key) ?? -Infinity;
+    const state = stateOf.get(key);
     conversations.push({
+      kind,
       ref,
       count: list.length,
       lastAt: last.createdAt.toISOString(),

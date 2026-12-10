@@ -134,3 +134,34 @@ describe('central de conversas', () => {
     expect((await patch({ action: 'read', refs: [] })).status).toBe(400);
   });
 });
+
+describe('conversas por tipo', () => {
+  it('sem tipo vale a Mídia (aba aberta antes dos tipos); com o tipo explícito, a mesma conversa', async () => {
+    as('ana');
+    expect((await comment('t1', 'sem tipo')).status).toBe(201);
+    expect((await POST(json({ kind: 'media-task', taskId: 't1', body: 'com tipo' }) as never, ctx('culto'))).status).toBe(201);
+    const s = await summary();
+    expect(s.conversations).toHaveLength(1);
+    expect(s.conversations[0]).toMatchObject({ kind: 'media-task', ref: 't1', count: 2 });
+    expect((await patch({ action: 'resolve', kind: 'media-task', ref: 't1' })).status).toBe(204);
+    expect((await summary()).conversations[0].resolved).toMatchObject({ byName: 'Ana' });
+  });
+
+  it('tipo desconhecido é recusado; comentário de outro tipo no banco não aparece na Mídia nem na central', async () => {
+    as('ana');
+    expect((await POST(json({ kind: 'outro', taskId: 't1', body: 'x' }) as never, ctx('culto'))).status).toBe(400);
+    expect((await GET(new Request('http://localhost/x'), ctx('culto'))).status).toBe(200);
+    expect((await patch({ action: 'read', kind: 'outro', refs: ['t1'] })).status).toBe(400);
+
+    const service = await prisma.service.findUniqueOrThrow({ where: { slug: 'culto' }, select: { id: true } });
+    await prisma.mediaComment.create({ data: { serviceId: service.id, kind: 'outro', taskId: 't1', authorName: 'Bia', authorId: 'bia', body: 'de outro lugar' } });
+    await comment('t1', 'da Mídia');
+    const s = await summary();
+    expect(s.conversations).toHaveLength(1);
+    expect(s.conversations[0]).toMatchObject({ kind: 'media-task', count: 1, unread: 0 });
+
+    const { GET: listComments } = await import('../media/comments/route');
+    const list = await (await listComments(new Request('http://localhost/x'), ctx('culto'))).json();
+    expect(list.map((c: { body: string }) => c.body)).toEqual(['da Mídia']);
+  });
+});

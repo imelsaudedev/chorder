@@ -1,50 +1,56 @@
-import { conversationPatchSchema, MEDIA_TASK, activeMediaTaskIds, summarizeConversations } from "@/lib/conversations";
+import { MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
+import { activeMediaTaskIds, conversationPatchSchema, summarizeConversations } from "@/lib/conversations";
 import { loadCommentContext } from "@/lib/media-comments-server";
 import { getServiceMedia } from "@/lib/service-media";
 import prisma from "@/prisma/client";
 import { NextRequest } from "next/server";
 
-// Central de conversas da liturgia (só Mídia e Admin, como os comentários): resumo para quem está vendo, marcar
-// como lida, resolver e reabrir.
+// Central de conversas da liturgia: resumo das conversas dos tipos que a pessoa usa (`lib/conversation-kinds.ts`),
+// marcar como lida, resolver e reabrir (cada ação com a permissão do tipo da conversa).
+
+/** Referências que ainda existem, por tipo: conversa de algo removido não aparece (o comentário fica no banco). */
+const ACTIVE_REFS: Record<ConversationKind, (serviceId: number) => Promise<Set<string>>> = {
+  [MEDIA_TASK]: async (serviceId) => activeMediaTaskIds((await getServiceMedia(serviceId)).data),
+};
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slugOrId: string }> }) {
   const ctx = await loadCommentContext((await params).slugOrId);
   if (!ctx.ok) return ctx.response;
-  const [comments, states, reads, media] = await Promise.all([
+  const { serviceId, kinds, viewer } = ctx;
+  const [comments, states, reads, active] = await Promise.all([
     prisma.mediaComment.findMany({
-      where: { serviceId: ctx.serviceId },
-      select: { taskId: true, body: true, createdAt: true, authorId: true, authorName: true, author: { select: { name: true } } },
+      where: { serviceId, kind: { in: kinds } },
+      select: { kind: true, taskId: true, body: true, createdAt: true, authorId: true, authorName: true, author: { select: { name: true } } },
     }),
     prisma.conversationState.findMany({
-      where: { serviceId: ctx.serviceId, kind: MEDIA_TASK },
-      select: { ref: true, resolvedAt: true, resolvedByName: true, resolvedBy: { select: { name: true } } },
+      where: { serviceId, kind: { in: kinds } },
+      select: { kind: true, ref: true, resolvedAt: true, resolvedByName: true, resolvedBy: { select: { name: true } } },
     }),
     prisma.conversationRead.findMany({
-      where: { serviceId: ctx.serviceId, kind: MEDIA_TASK, userId: ctx.viewer.userId },
-      select: { ref: true, readAt: true },
+      where: { serviceId, kind: { in: kinds }, userId: viewer.userId },
+      select: { kind: true, ref: true, readAt: true },
     }),
-    getServiceMedia(ctx.serviceId),
+    Promise.all(kinds.map(async (kind) => [kind, await ACTIVE_REFS[kind](serviceId)] as const)),
   ]);
-  return Response.json(
-    summarizeConversations({ comments, states, reads, activeRefs: activeMediaTaskIds(media.data), viewerId: ctx.viewer.userId })
-  );
+  return Response.json(summarizeConversations({ comments, states, reads, activeRefs: new Map(active), viewerId: viewer.userId }));
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ slugOrId: string }> }) {
-  const ctx = await loadCommentContext((await params).slugOrId);
-  if (!ctx.ok) return ctx.response;
   const parsed = conversationPatchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Dados inválidos" }, { status: 400 });
-  const { serviceId, viewer } = ctx;
   const body = parsed.data;
+  const { kind } = body;
+  const ctx = await loadCommentContext((await params).slugOrId, kind);
+  if (!ctx.ok) return ctx.response;
+  const { serviceId, viewer } = ctx;
 
   if (body.action === "read") {
     const readAt = new Date();
     await prisma.$transaction(
       [...new Set(body.refs)].map((ref) =>
         prisma.conversationRead.upsert({
-          where: { userId_serviceId_kind_ref: { userId: viewer.userId, serviceId, kind: MEDIA_TASK, ref } },
-          create: { userId: viewer.userId, serviceId, kind: MEDIA_TASK, ref, readAt },
+          where: { userId_serviceId_kind_ref: { userId: viewer.userId, serviceId, kind, ref } },
+          create: { userId: viewer.userId, serviceId, kind, ref, readAt },
           update: { readAt },
         })
       )
@@ -52,7 +58,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return new Response(null, { status: 204 });
   }
 
-  const key = { serviceId_kind_ref: { serviceId, kind: MEDIA_TASK, ref: body.ref } };
+  const key = { serviceId_kind_ref: { serviceId, kind, ref: body.ref } };
   if (body.action === "resolve") {
     // Quem resolveu vem do login (o nome fica guardado para o caso de a conta ser apagada).
     const me = await prisma.user.findUnique({ where: { id: viewer.userId }, select: { name: true, email: true } });
@@ -63,12 +69,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     };
     await prisma.conversationState.upsert({
       where: key,
-      create: { serviceId, kind: MEDIA_TASK, ref: body.ref, ...resolved },
+      create: { serviceId, kind, ref: body.ref, ...resolved },
       update: resolved,
     });
   } else {
     await prisma.conversationState.updateMany({
-      where: { serviceId, kind: MEDIA_TASK, ref: body.ref },
+      where: { serviceId, kind, ref: body.ref },
       data: { resolvedAt: null, resolvedById: null, resolvedByName: null },
     });
   }

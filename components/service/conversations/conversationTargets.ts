@@ -1,26 +1,34 @@
 import { planLabels } from "@/components/service/ServiceMediaView/planLabels";
 import type { MediaFunctionItem } from "@/components/service/ServiceMediaView/useServiceMedia";
+import { conversationKey, MEDIA_TASK } from "@/lib/conversation-kinds";
 import { mediaOnlyKey, planEntryKeys } from "@/lib/media-keys";
 import { entryTasks, mergeByFunction } from "@/lib/media-tasks";
 import type { ClientService } from "@/prisma/models";
 import type { ServiceMediaData } from "@/schemas/service-media";
 
-/** A que tarefa (e onde) uma conversa pertence, para a central mostrar e ordenar como no culto. */
+/**
+ * De que trata uma conversa, para a central mostrar e ordenar como no culto. Cada tipo de conversa monta o seu
+ * (`conversationKey(tipo, ref)` → alvo); por ora, as tarefas da Mídia.
+ */
 export type ConversationTarget = {
-  taskText: string;
-  fnName: string;
+  /** O que a pessoa reconhece (na Mídia, o texto da tarefa). */
+  title: string;
+  /** De onde é, em uma linha (na Mídia, a função e o item do culto). */
+  subtitle: string;
+  /** Cor do marcador (na Mídia, a da função). */
   color: string;
-  /** Item do culto: título (e o aviso, nos avisos). */
-  where: string;
   /** Posição na ordem do culto (pré-culto, roteiro, pós-culto, removidos do Roteiro). */
   order: number;
 };
 
+/** Título quando a conversa não tem alvo conhecido (a tela ainda carregando, por exemplo). */
+export const FALLBACK_TITLE: Record<string, string> = { [MEDIA_TASK]: "Tarefa" };
+
 const NO_FUNCTION = { name: "Sem função", color: "#6b7280" };
 
 /**
- * Tarefa → onde ela está, na ordem em que a aba Mídia mostra: pré-culto, itens do Roteiro (com os avisos logo
- * depois do item), pós-culto e, por último, o que foi removido do Roteiro.
+ * Conversas das tarefas da Mídia → de que tratam, na ordem em que a aba Mídia mostra: pré-culto, itens do Roteiro
+ * (com os avisos logo depois do item), pós-culto e, por último, o que foi removido do Roteiro.
  */
 export function conversationTargets(
   plan: ClientService["plan"] | null | undefined,
@@ -49,7 +57,12 @@ export function conversationTargets(
     for (const entry of mergeByFunction(data.entries?.[key] ?? [])) {
       const fn = fnById.get(entry.functionId) ?? NO_FUNCTION;
       for (const task of entryTasks(entry)) {
-        out.set(task.id, { taskText: task.text || task.file, fnName: fn.name, color: fn.color, where, order: order++ });
+        out.set(conversationKey(MEDIA_TASK, task.id), {
+          title: task.text || task.file,
+          subtitle: where ? `${fn.name} · ${where}` : fn.name,
+          color: fn.color,
+          order: order++,
+        });
       }
     }
   }

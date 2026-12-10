@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { activeMediaTaskIds, bubbleState, conversationPatchSchema, summarizeConversations } from "./conversations";
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 13, 19, min));
-const c = (taskId: string, authorId: string | null, min: number, body = "oi") => ({
+const c = (taskId: string, authorId: string | null, min: number, body = "oi", kind = "media-task") => ({
+  kind,
   taskId,
   body,
   createdAt: at(min),
@@ -12,18 +13,19 @@ const c = (taskId: string, authorId: string | null, min: number, body = "oi") =>
 });
 
 describe("summarizeConversations", () => {
-  const active = new Set(["t1", "t2", "t3"]);
+  const active = new Map([["media-task" as const, new Set(["t1", "t2", "t3"])]]);
 
   it("participa quem comentou; novidade é só o que outros escreveram depois da leitura", () => {
     const r = summarizeConversations({
       comments: [c("t1", "ana", 1), c("t1", "bia", 2), c("t1", "ana", 3), c("t1", "bia", 4, "última")],
       states: [],
-      reads: [{ ref: "t1", readAt: at(3) }],
+      reads: [{ kind: "media-task", ref: "t1", readAt: at(3) }],
       activeRefs: active,
       viewerId: "ana",
     });
     expect(r.conversations).toEqual([
       {
+        kind: "media-task",
         ref: "t1",
         count: 4,
         lastAt: at(4).toISOString(),
@@ -68,8 +70,8 @@ describe("summarizeConversations", () => {
     const r = summarizeConversations({
       comments: [c("t1", "bia", 1), c("t2", "bia", 2)],
       states: [
-        { ref: "t1", resolvedAt: at(3), resolvedByName: "Bia antiga", resolvedBy: { name: "Bia" } },
-        { ref: "t2", resolvedAt: null, resolvedByName: null },
+        { kind: "media-task", ref: "t1", resolvedAt: at(3), resolvedByName: "Bia antiga", resolvedBy: { name: "Bia" } },
+        { kind: "media-task", ref: "t2", resolvedAt: null, resolvedByName: null },
       ],
       reads: [],
       activeRefs: active,
@@ -78,10 +80,22 @@ describe("summarizeConversations", () => {
     expect(r.conversations.find((x) => x.ref === "t1")!.resolved).toEqual({ byName: "Bia", at: at(3).toISOString() });
     expect(r.conversations.find((x) => x.ref === "t2")!.resolved).toBeNull();
   });
+
+  it("conversa é tipo + referência: mesma referência em outro tipo é outra conversa; tipo que a pessoa não usa fica de fora", () => {
+    const r = summarizeConversations({
+      comments: [c("t1", "bia", 1), c("t1", "bia", 2, "de outro tipo", "outro"), c("t1", "bia", 3, "oi", "media-task")],
+      states: [{ kind: "outro", ref: "t1", resolvedAt: at(4), resolvedByName: "Bia" }],
+      reads: [{ kind: "outro", ref: "t1", readAt: at(9) }],
+      activeRefs: active,
+      viewerId: "ana",
+    });
+    expect(r.conversations).toHaveLength(1);
+    expect(r.conversations[0]).toMatchObject({ kind: "media-task", ref: "t1", count: 2, unread: 2, resolved: null });
+  });
 });
 
 describe("bubbleState", () => {
-  const base = { ref: "t", count: 1, lastAt: "", last: { authorName: "", body: "" }, resolved: null };
+  const base = { kind: "media-task" as const, ref: "t", count: 1, lastAt: "", last: { authorName: "", body: "" }, resolved: null };
   it("azul só com novidade para quem participa; resolvida vence", () => {
     expect(bubbleState(undefined)).toBe("normal");
     expect(bubbleState({ ...base, participating: true, unread: 2 })).toBe("new");
@@ -111,5 +125,11 @@ describe("conversationPatchSchema", () => {
     expect(conversationPatchSchema.safeParse({ action: "reopen", ref: "a" }).success).toBe(true);
     expect(conversationPatchSchema.safeParse({ action: "read", refs: [] }).success).toBe(false);
     expect(conversationPatchSchema.safeParse({ action: "apagar", ref: "a" }).success).toBe(false);
+  });
+
+  it("sem tipo vale a Mídia (aba antiga); tipo desconhecido é recusado", () => {
+    const parsed = conversationPatchSchema.safeParse({ action: "resolve", ref: "a" });
+    expect(parsed.success && parsed.data.kind).toBe("media-task");
+    expect(conversationPatchSchema.safeParse({ action: "resolve", kind: "song-block", ref: "a" }).success).toBe(false);
   });
 });

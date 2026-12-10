@@ -1,9 +1,21 @@
 "use client";
 
+import { MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 /** Elemento de uma tarefa na aba Mídia (`TaskLine`): a central rola até ele e o destaca. */
 export const taskSelector = (ref: string) => `[data-media-task="${CSS.escape(ref)}"]`;
+
+/** Uma conversa: tipo + referência dentro do tipo (`lib/conversation-kinds.ts`). */
+export type ConversationId = { kind: ConversationKind; ref: string };
+
+/** Onde fica, na página, aquilo de que a conversa trata (para rolar até lá e destacar). */
+function selectorOf({ kind, ref }: ConversationId): string | null {
+  return kind === MEDIA_TASK ? taskSelector(ref) : null;
+}
+
+/** Todos os elementos que a central pode destacar. */
+const HIGHLIGHTABLE = "[data-media-task]";
 
 type ConversationsContextValue = {
   /** A pessoa usa a central (Mídia ou Admin, numa liturgia da igreja). */
@@ -12,14 +24,14 @@ type ConversationsContextValue = {
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
   /** Conversa aberta no painel (null = a lista). */
-  openRef: string | null;
-  setOpenRef: (ref: string | null) => void;
-  /** Abre o painel já numa conversa (o balão da tarefa faz isso quando o painel está aberto). */
-  openInPanel: (ref: string) => void;
-  /** Vai até a tarefa na aba Mídia (troca de aba se preciso) e a destaca. */
-  goToTask: (ref: string) => void;
-  /** Destaca a tarefa enquanto o mouse está sobre a conversa na lista (null apaga). */
-  highlightTask: (ref: string | null) => void;
+  open: ConversationId | null;
+  setOpen: (id: ConversationId | null) => void;
+  /** Abre o painel já numa conversa (o atalho "Abrir na central" do balão). */
+  openInPanel: (id: ConversationId) => void;
+  /** Vai até aquilo de que a conversa trata (a tarefa, na aba Mídia, trocando de aba se preciso) e o destaca. */
+  goTo: (id: ConversationId) => void;
+  /** Destaca aquilo de que a conversa trata enquanto o mouse está sobre ela na lista (null apaga). */
+  highlight: (id: ConversationId | null) => void;
 };
 
 const OFF: ConversationsContextValue = {
@@ -27,11 +39,11 @@ const OFF: ConversationsContextValue = {
   slug: null,
   panelOpen: false,
   setPanelOpen: () => {},
-  openRef: null,
-  setOpenRef: () => {},
+  open: null,
+  setOpen: () => {},
   openInPanel: () => {},
-  goToTask: () => {},
-  highlightTask: () => {},
+  goTo: () => {},
+  highlight: () => {},
 };
 
 const ConversationsContext = createContext<ConversationsContextValue>(OFF);
@@ -41,11 +53,11 @@ export const useConversationsPanel = () => useContext(ConversationsContext);
 
 const HIGHLIGHT = ["ring-2", "ring-secondary"];
 
-/** Espera a tarefa aparecer (a aba Mídia pode estar montando ou carregando) e rola até ela, com o destaque. */
-function revealTask(ref: string) {
+/** Espera o elemento aparecer (a aba pode estar montando ou carregando) e rola até ele, com o destaque. */
+function reveal(selector: string) {
   const started = Date.now();
   const tryReveal = () => {
-    const el = document.querySelector<HTMLElement>(taskSelector(ref));
+    const el = document.querySelector<HTMLElement>(selector);
     if (!el) {
       if (Date.now() - started < 4000) setTimeout(tryReveal, 100);
       return;
@@ -75,37 +87,37 @@ export default function ConversationsProvider({
   children: React.ReactNode;
 }) {
   const [panelOpen, setPanelOpenState] = useState(false);
-  const [openRef, setOpenRef] = useState<string | null>(null);
+  const [open, setOpen] = useState<ConversationId | null>(null);
 
-  const setPanelOpen = useCallback((open: boolean) => {
-    setPanelOpenState(open);
-    if (!open) setOpenRef(null);
+  const setPanelOpen = useCallback((value: boolean) => {
+    setPanelOpenState(value);
+    if (!value) setOpen(null);
   }, []);
 
-  const openInPanel = useCallback((ref: string) => {
+  const openInPanel = useCallback((id: ConversationId) => {
     setPanelOpenState(true);
-    setOpenRef(ref);
+    setOpen(id);
   }, []);
 
-  const goToTask = useCallback(
-    (ref: string) => {
-      showMediaTab();
-      revealTask(ref);
+  const goTo = useCallback(
+    (id: ConversationId) => {
+      const selector = selectorOf(id);
+      if (!selector) return;
+      if (id.kind === MEDIA_TASK) showMediaTab();
+      reveal(selector);
     },
     [showMediaTab]
   );
 
-  const highlightTask = useCallback((ref: string | null) => {
-    document.querySelectorAll<HTMLElement>("[data-media-task]").forEach((el) => el.classList.remove(...HIGHLIGHT));
-    if (ref) document.querySelector<HTMLElement>(taskSelector(ref))?.classList.add(...HIGHLIGHT);
+  const highlight = useCallback((id: ConversationId | null) => {
+    document.querySelectorAll<HTMLElement>(HIGHLIGHTABLE).forEach((el) => el.classList.remove(...HIGHLIGHT));
+    const selector = id && selectorOf(id);
+    if (selector) document.querySelector<HTMLElement>(selector)?.classList.add(...HIGHLIGHT);
   }, []);
 
   const value = useMemo<ConversationsContextValue>(
-    () =>
-      enabled
-        ? { enabled, slug, panelOpen, setPanelOpen, openRef, setOpenRef, openInPanel, goToTask, highlightTask }
-        : OFF,
-    [enabled, slug, panelOpen, setPanelOpen, openRef, openInPanel, goToTask, highlightTask]
+    () => (enabled ? { enabled, slug, panelOpen, setPanelOpen, open, setOpen, openInPanel, goTo, highlight } : OFF),
+    [enabled, slug, panelOpen, setPanelOpen, open, openInPanel, goTo, highlight]
   );
 
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;

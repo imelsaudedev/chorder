@@ -389,13 +389,17 @@ model DataBackup {
   @@index([reason, kind])
 }
 
-/// Comentários da equipe da Mídia numa tarefa da aba Mídia (conversa: sem "resolvido" por enquanto). Ficam fora de
+/// Comentários de uma conversa da liturgia (o nome vem de quando só existiam os da Mídia). Ficam fora de
 /// `ServiceMedia`: o autor vem do login (o servidor grava, ninguém comenta em nome de outro) e comentar não esbarra
-/// na trava otimista de quem edita a Mídia. Presos ao id da tarefa (`MediaTask.id`): tarefa removida esconde a
-/// conversa, e o Desfazer, que devolve a tarefa com o mesmo id, a traz de volta.
+/// na trava otimista de quem edita a Mídia. A conversa é `kind` + `taskId` (a referência, como em
+/// `ConversationState.ref`): em "media-task", o id da tarefa (tarefa removida esconde a conversa, e o Desfazer, que
+/// devolve a tarefa com o mesmo id, a traz de volta). Tipos e permissões em `lib/conversation-kinds.ts`.
 model MediaComment {
   id         Int       @id @default(autoincrement())
   serviceId  Int
+  /// Tipo da conversa; texto, não enum (tipo novo não precisa de migration). Sem valor (código anterior) = Mídia.
+  kind       String    @default("media-task")
+  /// Referência da conversa dentro do tipo (nome antigo: só havia tarefas).
   taskId     String
   /// Conta de quem escreveu; apagar a conta mantém o comentário com o nome (`authorName`).
   authorId   String?
