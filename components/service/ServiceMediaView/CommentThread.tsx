@@ -220,7 +220,6 @@ export default function CommentThread({
             <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
           </button>
         </div>
-        {empty && <p className="mt-2 text-xs text-muted-foreground">Só a equipe da Mídia e o Admin veem.</p>}
       </form>
     </div>
   );
