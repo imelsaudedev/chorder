@@ -985,7 +985,7 @@ function timingSafeTokenMatch(expected: string, provided: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-function visibleServicesWhere(
+export function visibleServicesWhere(
   viewerUserId?: string | null,
   scope: ServiceScope = "CHURCH"
 ): Prisma.ServiceWhereInput {

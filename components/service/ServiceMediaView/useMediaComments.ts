@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { conversationsKey } from "@/components/service/conversations/useConversations";
+import { INBOX_KEY } from "@/components/inbox/useInbox";
 
 const fetchComments = async (url: string): Promise<MediaCommentView[]> => {
   const res = await fetch(url);
@@ -36,6 +37,7 @@ export function useMediaComments(slug: string | null, enabled = true, kind: Conv
       await mutate((list = []) => [...list, created], { revalidate: false });
       // Comentar reabre a conversa e muda a última mensagem da central.
       if (slug) void mutateKey(conversationsKey(slug));
+      void mutateKey(INBOX_KEY);
       return true;
     },
     [base, kind, mutate, mutateKey, slug]

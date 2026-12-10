@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ASSIGNABLE_ROLES } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@prisma/client";
-import { Bell, Check, ChevronDown, Eye, Loader2, LogOut, MessageCircleHeart, RotateCcw, User as UserIcon } from "lucide-react";
+import { Check, ChevronDown, Eye, Loader2, LogOut, MessageCircleHeart, RotateCcw, User as UserIcon } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -22,8 +22,6 @@ export type AccountMenuProps = {
   isRealAdmin?: boolean;
   activeRoles?: UserRole[];
   isPreviewing?: boolean;
-  /** Cadastros novos ainda não vistos (só Admin). */
-  unseenCount?: number;
   onSignOut?: () => Promise<void>;
   onApplyRolePreview?: (roles: UserRole[] | null) => Promise<void>;
 };
@@ -43,7 +41,10 @@ function sameRoles(a: readonly UserRole[], b: readonly UserRole[]): boolean {
   return a.every((r) => setB.has(r));
 }
 
-/** "Conta": identidade, perfil, notificações (Admin), feedback, tema, simulação de perfis (Admin real) e Sair. */
+/**
+ * "Conta": identidade, perfil, feedback, tema, simulação de perfis (Admin real) e Sair. As notificações (inclusive
+ * as do Admin) ficam no item próprio da barra, "Notificações" (`/notifications`).
+ */
 export default function AccountMenu({
   variant,
   user,
@@ -51,7 +52,6 @@ export default function AccountMenu({
   isRealAdmin = false,
   activeRoles = [],
   isPreviewing = false,
-  unseenCount = 0,
   onSignOut,
   onApplyRolePreview,
 }: AccountMenuProps) {
@@ -109,7 +109,6 @@ export default function AccountMenu({
 
   const hasSelectionChanged = !sameRoles(selectedRoles, activeRoles);
   const initials = getInitials(user.name, user.email);
-  const showDot = isAdmin && unseenCount > 0;
 
   return (
     <MenuShell
@@ -126,12 +125,6 @@ export default function AccountMenu({
                 {initials}
               </AvatarFallback>
             </Avatar>
-            {showDot && (
-              <span
-                data-testid="account-unseen-dot"
-                className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border border-background bg-danger-text"
-              />
-            )}
           </span>
           <span className="text-xs">{m("account")}</span>
         </>
@@ -160,17 +153,6 @@ export default function AccountMenu({
             <UserIcon size={20} aria-hidden className="text-muted-foreground" />
             {t("myProfile")}
           </Link>
-          {isAdmin && (
-            <Link href="/admin/users?filter=unseen" onClick={close} className={MENU_ROW_CLASS}>
-              <Bell size={20} aria-hidden className="text-muted-foreground" />
-              <span className="flex-1">{m("notifications")}</span>
-              {unseenCount > 0 && (
-                <span className="rounded-full bg-danger-subtle px-2 py-0.5 text-xs font-semibold text-danger-text">
-                  {m("newCount", { count: unseenCount })}
-                </span>
-              )}
-            </Link>
-          )}
           <Link href="/feedback" onClick={close} className={MENU_ROW_CLASS}>
             <MessageCircleHeart size={20} aria-hidden className="text-muted-foreground" />
             {m("sendFeedback")}

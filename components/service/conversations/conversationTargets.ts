@@ -4,6 +4,7 @@ import { songDisplayTitle } from "@/components/service/ServicePlanEditor/unitSum
 import { unitColorClasses } from "@/components/song/unit-colors";
 import { computeUnitTypeNumbers } from "@/components/song/unit-numbering";
 import { conversationKey, MEDIA_TASK, SONG_BLOCK, songBlockRef } from "@/lib/conversation-kinds";
+import { firstLyricLine } from "@/lib/first-lyric-line";
 import { mediaOnlyKey, planEntryKeys } from "@/lib/media-keys";
 import { entryTasks, mergeByFunction } from "@/lib/media-tasks";
 import type { ClientService } from "@/prisma/models";
@@ -31,18 +32,7 @@ export const FALLBACK_TITLE: Record<string, string> = { [MEDIA_TASK]: "Tarefa", 
 /** Blocos vêm depois das tarefas na ordem de "Abertas" e "Resolvidas" (cada grupo na ordem do culto). */
 const SONG_BLOCK_ORDER_BASE = 1_000_000;
 
-/** Primeira linha de letra do bloco (sem acordes nem diretivas), para reconhecer o bloco na central. */
-export function firstLyricLine(content: string): string {
-  for (const raw of content.split("\n")) {
-    const line = raw
-      .replace(/\{[^}]*\}/g, "")
-      .replace(/\[[^\]]*\]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (line) return line;
-  }
-  return "";
-}
+export { firstLyricLine };
 
 /**
  * Conversas dos blocos das cifras → de que tratam: título = o bloco e a primeira linha ("Verso 2: Ao sentar, ao

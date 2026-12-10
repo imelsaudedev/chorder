@@ -19,7 +19,7 @@ import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
 import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MEDIA_TASK, usableKinds } from "@/lib/conversation-kinds";
+import { isConversationKind, MEDIA_TASK, usableKinds } from "@/lib/conversation-kinds";
 import LeaderAvatars from "@/components/service/LeaderAvatars";
 import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
 import { toast } from "sonner";
@@ -117,6 +117,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
       slug={service?.slug ?? null}
       showTab={(kind) => handleViewChange(kind === MEDIA_TASK ? "midia" : "cifras")}
     >
+    <OpenConversationFromLink ready={!!service} />
     <ConversationsLayout panel={<ConversationsPanel service={service} />}>
     <ServiceConfigProvider>
       <div className="stage-mode-hidden">
@@ -220,6 +221,33 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
     </ConversationsLayout>
     </ConversationsProvider>
   );
+}
+
+/**
+ * Chegando pela central única de notificações (`/services/<slug>?conversa=<tipo>|<ref>`): abre a central já nessa
+ * conversa e leva até aquilo de que ela trata (troca de aba se preciso). Depois tira o parâmetro do endereço, para
+ * recarregar ou voltar não reabrir. Conversa de um tipo que a pessoa não usa é ignorada.
+ */
+function OpenConversationFromLink({ ready }: { ready: boolean }) {
+  const ctx = useConversationsPanel();
+  const done = useRef(false);
+  const { enabled, kinds, openInPanel, goTo } = ctx;
+  useEffect(() => {
+    if (done.current || !ready || !enabled) return;
+    const url = new URL(window.location.href);
+    const raw = url.searchParams.get("conversa");
+    if (!raw) return;
+    done.current = true;
+    url.searchParams.delete("conversa");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    const cut = raw.indexOf("|");
+    const kind = raw.slice(0, cut);
+    const ref = raw.slice(cut + 1);
+    if (cut < 1 || !ref || !isConversationKind(kind) || !kinds.includes(kind)) return;
+    openInPanel({ kind, ref });
+    goTo({ kind, ref });
+  }, [ready, enabled, kinds, openInPanel, goTo]);
+  return null;
 }
 
 /**

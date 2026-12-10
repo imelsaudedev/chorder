@@ -3,7 +3,9 @@
 import clsx from "clsx";
 import { useBottomNavVisible } from "@/hooks/useBottomNavVisible";
 import { isAdminArea, isEditPage } from "@/lib/nav-routes";
+import { useInbox } from "@/components/inbox/useInbox";
 import {
+  Bell,
   ListMusic,
   LogIn,
   Music,
@@ -19,6 +21,8 @@ type NavBarProps = {
   accountBottom?: React.ReactNode;
   isAuthenticated?: boolean;
   isAdmin?: boolean;
+  /** Item "Notificações" (central única): para quem conversa nas liturgias ou é Admin. */
+  showNotifications?: boolean;
 };
 
 export default function NavBar({
@@ -26,6 +30,7 @@ export default function NavBar({
   accountBottom,
   isAuthenticated = true,
   isAdmin = false,
+  showNotifications = false,
 }: NavBarProps) {
   const t = useTranslations("Messages");
   const pathname = usePathname();
@@ -52,6 +57,7 @@ export default function NavBar({
         label={t("songs")}
         active={currentPage === "songs"}
       />
+      {showNotifications && <NotificationsNavItem label={t("notifications")} active={currentPage === "notifications"} />}
       {isAdmin && (
         <NavItem
           href="/admin"
@@ -109,17 +115,36 @@ type NavItemProps = {
   icon: JSX.Element;
   label: string;
   active: boolean;
+  /** Número de novidades sobre o ícone (0 some). */
+  badge?: number;
 };
 
-function NavItem({ href, icon, label, active }: NavItemProps) {
+/** "Notificações": número de conversas com resposta nova e de notificações do Admin não lidas. */
+function NotificationsNavItem({ label, active }: { label: string; active: boolean }) {
+  const { unreadCount } = useInbox();
+  return <NavItem href="/notifications" icon={<Bell size={24} />} label={label} active={active} badge={unreadCount} />;
+}
+
+function NavItem({ href, icon, label, active, badge = 0 }: NavItemProps) {
   return (
     <Link
       href={href}
+      aria-label={badge > 0 ? `${label}, ${badge} ${badge === 1 ? "nova" : "novas"}` : undefined}
       className={`flex flex-col items-center text-sm ${
         active ? "text-secondary font-semibold" : "text-muted-foreground"
       }`}
     >
-      {icon}
+      <span className="relative">
+        {icon}
+        {badge > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-background bg-secondary px-1 text-[10px] leading-none font-semibold text-secondary-foreground"
+          >
+            {badge > 99 ? "99+" : badge}
+          </span>
+        )}
+      </span>
       <span className="text-xs">{label}</span>
     </Link>
   );
