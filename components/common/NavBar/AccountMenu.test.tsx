@@ -36,20 +36,11 @@ describe("AccountMenu (celular)", () => {
     expect(screen.queryByText("rolePreviewTitle")).not.toBeInTheDocument();
   });
 
-  it("Admin: Notificações leva aos novos cadastros e o ponto aparece na barra", async () => {
-    render(<AccountMenu variant="bottom" user={user} isAdmin isRealAdmin unseenCount={2} />);
-    expect(screen.getByTestId("account-unseen-dot")).toBeInTheDocument();
+  it("Admin: as notificações saíram da Conta (são um item da barra); a simulação de perfis continua", async () => {
+    render(<AccountMenu variant="bottom" user={user} isAdmin isRealAdmin />);
     await open();
-    expect(screen.getByRole("link", { name: /notifications/ })).toHaveAttribute(
-      "href",
-      "/admin/users?filter=unseen"
-    );
+    expect(screen.queryByText("notifications")).not.toBeInTheDocument();
     expect(screen.getByText("rolePreviewTitle")).toBeInTheDocument();
-  });
-
-  it("Admin sem novos: sem ponto vermelho", () => {
-    render(<AccountMenu variant="bottom" user={user} isAdmin isRealAdmin unseenCount={0} />);
-    expect(screen.queryByTestId("account-unseen-dot")).not.toBeInTheDocument();
   });
 
   it("Admin simulando outro perfil (não Admin): sem Notificações, mas a simulação continua", async () => {

@@ -2,7 +2,6 @@ import { auth } from "@/auth";
 import AccountMenu from "@/components/common/NavBar/AccountMenu";
 import GuestMenu from "@/components/common/NavBar/GuestMenu";
 import { getLiveUserAuth } from "@/lib/auth-guard";
-import { getUnseenNewUserIdsForAdmin } from "@/lib/notifications";
 import { canAccessAdmin } from "@/lib/permissions";
 import prisma from "@/prisma/client";
 
@@ -17,13 +16,10 @@ export async function getAccountNavs(): Promise<{ sidebar: React.ReactNode; bott
   }
 
   const isAdmin = canAccessAdmin(live.roles);
-  const [dbUser, unseen] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: live.userId },
-      select: { name: true, email: true, image: true },
-    }),
-    isAdmin ? getUnseenNewUserIdsForAdmin(live.userId).catch(() => []) : Promise.resolve([]),
-  ]);
+  const dbUser = await prisma.user.findUnique({
+    where: { id: live.userId },
+    select: { name: true, email: true, image: true },
+  });
 
   const props = {
     user: {
@@ -35,7 +31,6 @@ export async function getAccountNavs(): Promise<{ sidebar: React.ReactNode; bott
     isRealAdmin: canAccessAdmin(live.realRoles),
     activeRoles: live.roles,
     isPreviewing: live.isPreviewing,
-    unseenCount: unseen.length,
   };
   return {
     sidebar: <AccountMenu key="sidebar" variant="sidebar" {...props} />,

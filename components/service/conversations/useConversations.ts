@@ -5,7 +5,8 @@ import { conversationKey, type ConversationKind } from "@/lib/conversation-kinds
 import { withTotals, type ConversationPatch, type ConversationSummary, type ConversationsResponse } from "@/lib/conversations";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
+import { INBOX_KEY } from "@/components/inbox/useInbox";
 
 export const conversationsKey = (slug: string) => `/api/services/${slug}/conversations`;
 
@@ -23,6 +24,8 @@ const fetchConversations = async (url: string): Promise<ConversationsResponse | 
 export function useConversations(slug: string | null, enabled = true) {
   const key = enabled && slug ? conversationsKey(slug) : null;
   const { data, mutate, isLoading } = useSWR<ConversationsResponse | undefined>(key, fetchConversations);
+  // Ler, resolver e reabrir também mudam a central única (o número do item Notificações da barra).
+  const { mutate: mutateKey } = useSWRConfig();
   useAutoRevalidate((k) => k === key, { enabled: !!key });
 
   const byKey = useMemo(() => new Map((data?.conversations ?? []).map((c) => [conversationKey(c.kind, c.ref), c])), [data]);
@@ -38,6 +41,7 @@ export function useConversations(slug: string | null, enabled = true) {
         async (current) => {
           const res = await fetch(key, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
           if (!res.ok) throw new Error(errorText);
+          void mutateKey(INBOX_KEY);
           return current;
         },
         {
@@ -48,7 +52,7 @@ export function useConversations(slug: string | null, enabled = true) {
         }
       ).catch(() => toast.error(errorText));
     },
-    [key, mutate]
+    [key, mutate, mutateKey]
   );
 
   const markRead = useCallback(

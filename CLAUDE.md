@@ -103,7 +103,7 @@ Consulta (`ServiceHeader`) e edição (`ServicePlanHeader`) compartilham `Servic
 
 ### Admin
 
-`/admin` é a tela inicial do Admin (`app/(main)/admin/page.tsx` + `components/admin/AdminHub.tsx`); as seções ficam em `components/admin/adminSections.ts` (seção nova = uma entrada ali) e o acesso é checado em `app/(main)/admin/layout.tsx`. Estatísticas moram em `/admin/stats` (`/stats` redireciona) e o Design system ficam fora do menu por enquanto, a coluna de seções do desktop é `AdminShell`/`AdminSubNav` (também em volta de `/admin/holyrics` quando quem acessa é Admin), Modelos de liturgia só aparecem no Admin, e `/admin/holyrics` continua fora do bloqueio de Admin porque a Mídia a usa. O critério de "lista, edição ou área do Admin" para a barra de navegação está em `lib/nav-routes.ts`. Páginas internas do Admin usam `PageTitleBlock` + `BackLink` "Admin". O último item da barra de navegação é **Conta** (`NavBar/AccountMenu`: perfil, notificações do Admin, feedback, tema, simular perfis, sair) ou, para o visitante, **Entrar + Mais** (`GuestMenu`); `getAccountNavs` (`components/common/UserNav`) monta os dois e `MenuShell` troca gaveta (celular) por balão (lateral). Detalhes em `docs/design-system.md` §6.5.
+`/admin` é a tela inicial do Admin (`app/(main)/admin/page.tsx` + `components/admin/AdminHub.tsx`); as seções ficam em `components/admin/adminSections.ts` (seção nova = uma entrada ali) e o acesso é checado em `app/(main)/admin/layout.tsx`. Estatísticas moram em `/admin/stats` (`/stats` redireciona) e o Design system ficam fora do menu por enquanto, a coluna de seções do desktop é `AdminShell`/`AdminSubNav` (também em volta de `/admin/holyrics` quando quem acessa é Admin), Modelos de liturgia só aparecem no Admin, e `/admin/holyrics` continua fora do bloqueio de Admin porque a Mídia a usa. O critério de "lista, edição ou área do Admin" para a barra de navegação está em `lib/nav-routes.ts`. Páginas internas do Admin usam `PageTitleBlock` + `BackLink` "Admin". Antes de Admin fica **Notificações** (central única, ver "Central única de notificações"). O último item da barra de navegação é **Conta** (`NavBar/AccountMenu`: perfil, feedback, tema, simular perfis, sair) ou, para o visitante, **Entrar + Mais** (`GuestMenu`); `getAccountNavs` (`components/common/UserNav`) monta os dois e `MenuShell` troca gaveta (celular) por balão (lateral). Detalhes em `docs/design-system.md` §6.5.
 
 ### Camada de Mídia da liturgia
 
@@ -128,6 +128,10 @@ Componentes que precisam aparecer sobre Drawers e headers com `backdrop-filter` 
   <MeuWidgetGlobal />
 </MeuProvider>
 ```
+
+### Central única de notificações
+
+Item **Notificações** da barra (`/notifications`, `components/inbox/`), para quem usa algum tipo de conversa ou é Admin (`hasInbox`). Lista as **conversas de que a pessoa participa** (comentou) em todas as liturgias da igreja que ela enxerga (mesma regra das listas, `visibleServicesWhere`), de até `INBOX_PAST_DAYS` (45) dias atrás em diante, com resposta nova primeiro; embaixo, separadas, as **notificações do Admin** (novos cadastros, `lib/notifications.ts`). O número do item = conversas com resposta nova + notificações do Admin não lidas. Tudo vem de `GET /api/inbox` (`lib/inbox-server.ts`), que reaproveita as regras da central da liturgia (`summarizeConversations`) e `lib/conversation-refs-server.ts` (o que ainda existe e de que trata cada conversa, também usado pela rota de conversas da liturgia). A barra consulta a cada minuto com a aba visível e para após 30 min sem uso (`useInbox`); ler, resolver e comentar numa liturgia atualizam o número na hora. Tocar numa conversa abre `/services/<slug>?conversa=<tipo>|<ref>`: a liturgia abre a central nela, leva até a tarefa ou o bloco e tira o parâmetro do endereço (`OpenConversationFromLink`).
 
 ## Arquitetura: Modo Palco
 

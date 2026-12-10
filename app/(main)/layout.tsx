@@ -5,6 +5,7 @@ import { getAccountNavs } from "@/components/common/UserNav";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import { canAccessAdmin } from "@/lib/permissions";
+import { hasInbox } from "@/lib/inbox-server";
 import ContentWrapper from "./ContentWrapper";
 import { UnitTypesProvider } from "@/components/service/ServicePlanEditor/UnitTypesProvider";
 import { itemTypeColorCss } from "@/lib/item-type-settings";
@@ -35,6 +36,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
               accountBottom={account.bottom}
               isAuthenticated={isAuthenticated}
               isAdmin={isAdmin}
+              showNotifications={isAuthenticated && hasInbox(live.roles)}
             />
           </div>
           <ContentWrapper>{children}</ContentWrapper>
