@@ -40,9 +40,9 @@ const PageHeader = ({
   }
 
   return (
-    <div className={`flex flex-col px-page py-4 sm:py-5 bg-surface-subtle${noBorder ? "" : " border-b border-border"}`}>
+    <div className={`flex flex-col px-page py-5 bg-surface-subtle${noBorder ? "" : " border-b border-border"}`}>
       {(backLinkHref || actions) && (
-        <div className="flex items-center justify-between mb-1.5 sm:mb-2 sm:h-9">
+        <div className="flex items-center justify-between mb-5 sm:mb-8 sm:h-9">
           <div>
             {backLinkHref && backLinkText && (
               <BackLink href={backLinkHref} text={backLinkText} />

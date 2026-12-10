@@ -67,11 +67,11 @@ export default function ServicePlanHeader({ service, onEdit, compact = false }: 
       className={cn(
         "flex w-full shrink-0 flex-col justify-center bg-muted/30 px-page transition-[padding]",
         MOTION,
-        compact ? "min-h-14 py-2" : "pt-4 pb-4 sm:pt-5 sm:pb-6"
+        compact ? "min-h-14 py-2" : "pt-5 pb-4 sm:pb-6"
       )}
     >
       <Fold open={!compact}>
-        <div className="mb-1.5 flex h-9 items-center justify-between gap-2 sm:mb-2">
+        <div className="mb-5 flex h-9 items-center justify-between gap-2 sm:mb-8">
           <Text variant="label" className="text-muted-foreground">
             {t("editingPlan")}
           </Text>

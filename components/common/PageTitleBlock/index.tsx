@@ -17,11 +17,11 @@ type PageTitleBlockProps = {
  *
  * Desktop (sm+): a linha de cima (só o voltar) tem altura fixa de 36px, tenha
  * conteúdo ou não, então o h1 fica sempre na mesma posição, igual ao
- * `PageHeader` das telas de detalhe (20 + 36 + 8 = 64px do topo).
- * Mobile: sem voltar o título sobe (24px do topo).
+ * `PageHeader` das telas de detalhe (20 + 36 + 32 = 88px do topo).
+ * Mobile: sem voltar o título sobe (32px do topo).
  * As ações ficam na linha do título, à direita (botões de até 36px, que não
  * empurram o h1).
- * Abaixo do título: (4/8 → subtítulo) → 16/24 → conteúdo.
+ * Abaixo do título: (4/8 → subtítulo) → 24 → conteúdo.
  */
 export default function PageTitleBlock({
   title,
@@ -35,15 +35,15 @@ export default function PageTitleBlock({
     <div
       className={cn(
         "px-page pb-[var(--space-title-bottom)] max-w-full",
-        hasTopRow ? "pt-4" : "pt-6",
+        hasTopRow ? "pt-5" : "pt-8",
         "sm:pt-5",
         className,
       )}
     >
       <div
         className={cn(
-          "items-center justify-between gap-2 sm:mb-2 sm:flex sm:h-9",
-          hasTopRow ? "mb-1.5 flex h-9" : "hidden",
+          "items-center justify-between gap-2 sm:mb-8 sm:flex sm:h-9",
+          hasTopRow ? "mb-5 flex h-9" : "hidden",
         )}
       >
         <div>{backLink}</div>

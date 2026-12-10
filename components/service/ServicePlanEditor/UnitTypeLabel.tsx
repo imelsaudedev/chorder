@@ -15,7 +15,9 @@ import { useUnitTypes } from "./UnitTypesProvider";
  * largura, então os títulos começam na mesma linha vertical. Sem `type` vira só o espaço
  * (ex.: "Término previsto").
  */
-export const TYPE_LABEL_COLUMN = "hidden shrink-0 text-sm font-semibold leading-[22px] lg:block";
+// Mesma fonte, tamanho e linha do título do item (`TITLE_FONT` em UnitRowContent): o nome e o título
+// ficam na mesma linha de base.
+export const TYPE_LABEL_COLUMN = "hidden shrink-0 font-display text-base font-semibold leading-[22px] tracking-tight lg:block";
 
 /**
  * Aproxima o nome do ícone: metade do vão que a coluna do ícone deixaria. A linha toda
