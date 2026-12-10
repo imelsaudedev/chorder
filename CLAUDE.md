@@ -148,7 +148,7 @@ Substituiu o fullscreen na página do culto (spec original e histórica em `docs
 - Atalhos de teclado e pedal (`useStageKeyboard`): ↑ ← PageUp música anterior e ↓ → PageDown próxima (pedal de dois botões manda um desses pares; na visão geral trocam de tela); + e − velocidade da rolagem automática; Espaço ou Enter ligam e pausam. Tecla repetida (pedal segurado) não pula várias músicas. Ignorados em campos, janelas e com Ctrl/Cmd/Alt; Espaço e Enter ficam com o botão que estiver em foco.
 - Botão voltar: entrar no modo empilha uma entrada no histórico (`useStageModeHistory`); voltar fecha o modo antes de sair da página.
 - Rolagem automática: `requestAnimationFrame` com acúmulo de fração de pixel (`computeScrollStep`); para no divisor da próxima música (aparece "Toque para continuar") e retoma sozinha depois de rolagem manual. **Tocar na cifra** liga e pausa **na hora** (não há gesto de dois toques: a espera por um segundo toque atrasava a pausa; a velocidade muda por − +, teclado ou pedal). Enquanto rola há uma moldura azul, e a velocidade aparece no meio da tela ao mudar (botões, como minimizar bloco, e o toque que fecha as Configurações não contam). Velocidades 0.15x–1x, base em `useAutoScroll.ts`.
-- Blocos podem ser minimizados (chevron no cabeçalho do bloco), também no Palco; estado em `collapsed-units:<arrangementId>` por **posição** do bloco (`hooks/useCollapsedUnits.ts`) — reorganizar a cifra pode deslocar quais aparecem minimizados.
+- Blocos podem ser minimizados (chevron no cabeçalho do bloco), também no Palco; estado no aparelho em `collapsed-units:v2:<arrangementId>` pelo **uid do bloco** (`hooks/useCollapsedUnits.ts`): reorganizar ou editar a cifra não troca o bloco minimizado. A lista antiga por posição (`collapsed-units:<arrangementId>`) é convertida na primeira leitura e fica guardada para o caso de rollback.
 
 ## Tipos de item do roteiro
 
@@ -183,6 +183,15 @@ originalArrangement: { select: { campoNovo: true } }
 // ...
 campoNovo: unit.arrangement.campoNovo ?? unit.arrangement.originalArrangement?.campoNovo ?? null
 ```
+
+## Id estável dos blocos da cifra (`SongUnit.uid`)
+
+Salvar a cifra apaga e recria as linhas de `SongUnit` (`deleteMany` + `createMany`), então o `id` do banco muda a cada salvamento. O **`uid`** (texto, UUID) vai junto com o bloco e o identifica entre salvamentos: é a âncora dos blocos minimizados e dos futuros comentários no bloco. Regras (`lib/song-unit-uid.ts`):
+- O banco tem valor padrão (`gen_random_uuid()`): quem grava sem uid (seeds, e2e, código anterior num rollback) continua funcionando. **Sem índice único**: o código garante que não se repete no arranjo (`withUnitUids`).
+- `songUnitSchema` exige o uid; as rotas de arranjo preenchem o que faltar **antes** de validar (`normalizeBodyUnitUids`), para abas abertas antes de um deploy e rascunhos de liturgia continuarem salvando. No plano da liturgia o uid é opcional (`embeddedArrangementSchema`) e `syncPlanArrangements` preenche.
+- Bloco novo e **bloco duplicado** ganham uid novo (`unitListOperations.ts`); o formulário já começa com uid em todos (`defaultArrangementValues`, `ServiceSongUnitEditForm`), para não nascer "alterado".
+- A **cópia da liturgia herda os uids do original** (cópias criadas antes do uid existir têm uids próprios). **Duplicar o arranjo** gera uids novos.
+- No cliente o tipo é opcional (`ClientSongUnit.uid?`): dados guardados no aparelho podem não ter.
 
 ## O que NÃO incluir no tsconfig
 

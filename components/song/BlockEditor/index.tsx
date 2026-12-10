@@ -8,7 +8,7 @@ import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element
 import { PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import BlockShell from "./BlockShell";
+import BlockShell, { type BlockViewState } from "./BlockShell";
 import { distributeUnitsIntoColumns } from "./distributeUnits";
 import { isSongUnitDragData } from "./dragData";
 import {
@@ -66,6 +66,10 @@ export default function BlockEditor({
 
   const canDelete = units.length > 1;
 
+  // Modo texto e notas abertas de cada bloco, pelo uid: sobrevivem a mover o bloco para outra coluna
+  // (lá ele é recriado, porque o pai muda). Só da tela; nada disso é salvo.
+  const viewStates = useRef(new Map<string, BlockViewState>());
+
   // Arrastar e soltar (Trello-like, D4 revisto): Subir/Descer continuam
   // existindo, isto é só um segundo jeito de mover. autoScrollWindowForElements
   // rola a PÁGINA (não um container próprio) perto da borda durante o
@@ -114,7 +118,9 @@ export default function BlockEditor({
             <ColumnDropZone key={`column-${columnIdx}`} columnEndIndex={columnEndIndex} onMoveUnit={handleMoveUnit}>
               {column.map(({ unit, index }) => (
                 <BlockShell
-                  key={`${index}-${unit.type}`}
+                  // O bloco segue o uid (o estado dele, como notas abertas e modo texto, vai junto ao reordenar);
+                  // trocar o tipo ainda remonta. Sem uid (dado antigo), a posição.
+                  key={`${unit.uid ?? index}-${unit.type}`}
                   unit={unit}
                   index={index}
                   number={numbers[index]}
@@ -135,6 +141,11 @@ export default function BlockEditor({
                   onChangeNotes={(notes) => onChangeUnits(setUnitNotes(units, index, notes))}
                   onChangeContent={(content) => onChangeUnits(setUnitContent(units, index, content))}
                   onMoveUnit={handleMoveUnit}
+                  savedView={unit.uid ? viewStates.current.get(unit.uid) : undefined}
+                  onViewChange={(patch) => {
+                    if (!unit.uid) return;
+                    viewStates.current.set(unit.uid, { ...viewStates.current.get(unit.uid), ...patch });
+                  }}
                 />
               ))}
             </ColumnDropZone>

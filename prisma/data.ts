@@ -1,3 +1,4 @@
+import { withUnitUids } from "@/lib/song-unit-uid";
 import { joinLeaderNames, normalizeLeaders, type ServiceLeaderEntry } from "@/lib/service-leaders";
 import { buildSeedMediaData } from "@/lib/service-media";
 import { Prisma, ServiceScope, UserRole } from "@prisma/client";
@@ -888,7 +889,8 @@ export async function duplicateArrangement(
       units: {
         createMany: {
           data:
-            arrangement.units?.map(({ arrangementId, id, ...unit }) => unit) ??
+            // Outro arranjo, independente: blocos com uid novo (o banco gera), não os do arranjo de origem.
+            arrangement.units?.map(({ arrangementId, id, uid, ...unit }) => unit) ??
             [],
         },
       },
@@ -1554,7 +1556,8 @@ async function syncPlanArrangements(
             ...(originalArrangementId != null && {
               originalArrangement: { connect: { id: originalArrangementId } },
             }),
-            ...(unitsToCopy?.length ? { units: { createMany: { data: unitsToCopy } } } : {}),
+            // A cópia da liturgia mantém o uid de cada bloco do original (o que faltar, de rascunho antigo, ganha um).
+            ...(unitsToCopy?.length ? { units: { createMany: { data: withUnitUids(unitsToCopy) } } } : {}),
           },
         });
         arrangementId = created.id;

@@ -86,6 +86,23 @@ describe("duplicateUnit", () => {
     // original não é alterado (mutação apenas na cópia nova)
     expect(units).toHaveLength(2);
   });
+
+  it("a cópia é outro bloco: uid novo e sem o id do banco", () => {
+    const units = [{ ...makeUnits(["INTRO"])[0], id: 10, uid: "orig" }];
+    const [original, copy] = duplicateUnit(units, 0);
+    expect(original.uid).toBe("orig");
+    expect(copy.uid).toBeTruthy();
+    expect(copy.uid).not.toBe("orig");
+    expect(copy.id).toBeUndefined();
+  });
+});
+
+describe("blocos novos", () => {
+  it("nascem com uid próprio", () => {
+    const result = appendUnit(insertUnitAfter([], 0));
+    expect(result.every((u) => !!u.uid)).toBe(true);
+    expect(new Set(result.map((u) => u.uid)).size).toBe(result.length);
+  });
 });
 
 describe("insertUnitBefore/insertUnitAfter", () => {

@@ -8,6 +8,7 @@ import {
 } from "@/prisma/data";
 import prisma from "@/prisma/client";
 import { arrangementSchema } from "@/schemas/arrangement";
+import { normalizeBodyUnitUids } from "@/lib/song-unit-uid";
 import { NextRequest } from "next/server";
 
 export async function GET(
@@ -111,14 +112,14 @@ export async function POST(
     const copyId = parseInt(arrangementId);
     const preserveMedia = request.nextUrl.searchParams.get("preserveMedia") === "true";
     if (!preserveMedia || !(await canEditServiceArrangementCopy(copyId, live))) return guard.response;
-    const body = arrangementSchema.parse(await request.json());
+    const body = arrangementSchema.parse(normalizeBodyUnitUids(await request.json()));
     if (body.id !== copyId || !body.units) {
       return new Response("Invalid arrangement data", { status: 400 });
     }
     return Response.json(await updateServiceArrangementUnits(copyId, body.units));
   }
 
-  const arrangement = arrangementSchema.parse(await request.json());
+  const arrangement = arrangementSchema.parse(normalizeBodyUnitUids(await request.json()));
   if (arrangement.id !== parseInt(arrangementId)) {
     return new Response("Arrangement ID mismatch", { status: 400 });
   }

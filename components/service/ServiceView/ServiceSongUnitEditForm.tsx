@@ -1,5 +1,6 @@
 "use client";
 
+import { withUnitUids } from "@/lib/song-unit-uid";
 import { useCreateOrUpdateArrangement } from "#api-client";
 import { defaultArrangementValues } from "@/components/song/ArrangementForm/useArrangementForm";
 import BlockEditorFormBridge from "@/components/song/ArrangementForm/BlockEditorFormBridge";
@@ -46,7 +47,8 @@ export default function ServiceSongUnitEditForm({
     resolver: zodResolver(arrangementSchema),
     defaultValues: {
       ...defaultArrangementValues(arrangement),
-      units: arrangement.units ?? [],
+      // Com uid em cada bloco desde o início (o formulário não nasce "alterado").
+      units: withUnitUids(arrangement.units ?? []),
     },
   });
 

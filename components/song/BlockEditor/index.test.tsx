@@ -77,6 +77,27 @@ describe("BlockEditor", () => {
     expect(result.map((u) => u.order)).toEqual([1, 2, 3]);
   });
 
+  it("o modo texto acompanha o bloco quando ele muda de coluna (é recriado no outro pai)", async () => {
+    const user = userEvent.setup();
+    const units = makeUnits(["INTRO", "VERSE"]).map((u, i) => ({ ...u, uid: `u${i}` }));
+    let current: ClientSongUnit[] = units;
+    const onChangeUnits = vi.fn((next: ClientSongUnit[]) => {
+      current = next;
+    });
+    const { rerender } = render(<BlockEditor units={current} columns={2} baseKey="D" onChangeUnits={onChangeUnits} />);
+    await user.click(within(getBlocks()[0]).getByRole("button", { name: "Editar como texto" }));
+    expect(within(getBlocks()[0]).getByRole("button", { name: "Editar visual" })).toBeDefined();
+
+    await openBlockMenu(user, getBlocks()[0]);
+    await user.click(screen.getByRole("menuitem", { name: /Descer/ }));
+    rerender(<BlockEditor units={current} columns={2} baseKey="D" onChangeUnits={onChangeUnits} />);
+
+    const [verse, intro] = getBlocks();
+    expect(within(intro).getByRole("button", { name: "UnitTypes.INTRO 1" })).toBeDefined();
+    expect(within(intro).getByRole("button", { name: "Editar visual" })).toBeDefined();
+    expect(within(verse).getByRole("button", { name: "Editar como texto" })).toBeDefined();
+  });
+
   it("Duplicar insere a cópia logo depois", async () => {
     const user = userEvent.setup();
     const units = makeUnits(["INTRO", "VERSE"]);

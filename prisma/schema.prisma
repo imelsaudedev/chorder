@@ -127,6 +127,10 @@ model SongUnit {
   order         Int
   notes         String?
   repeatCount   Int          @default(1)
+  /// Id estável do bloco: salvar a cifra recria as linhas (o `id` muda), o `uid` vai junto com o bloco.
+  /// Âncora dos comentários no bloco e dos blocos minimizados. Padrão no banco: quem não o manda (código
+  /// anterior, seeds) continua gravando. Sem índice único (repetido derrubaria o salvamento): o código garante.
+  uid           String       @default(dbgenerated("(gen_random_uuid())::text"))
 
   arrangement SongArrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
 }

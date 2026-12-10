@@ -83,8 +83,14 @@ type BlockShellProps = {
   // conta). "Colunas" não são dado — mover pra outra coluna e mover dentro
   // da mesma são a MESMA chamada, só muda o destino calculado.
   onMoveUnit: (fromIndex: number, toIndex: number) => void;
+  // Estado de tela do bloco guardado fora dele (no editor, pelo uid): mover o bloco para outra coluna
+  // o recria (o pai muda), e sem isto ele voltaria ao modo visual e fecharia as notas.
+  savedView?: BlockViewState;
+  onViewChange?: (patch: BlockViewState) => void;
   className?: string;
 };
+
+export type BlockViewState = { textMode?: boolean; notesExpanded?: boolean };
 
 // Casca do bloco (Etapa 2) + corpo visual tocável (Etapa 3 do PLANO.md).
 // "Editar como texto" (menu do bloco) troca pro textarea+preview antigos —
@@ -108,12 +114,18 @@ export default function BlockShell({
   onChangeNotes,
   onChangeContent,
   onMoveUnit,
+  savedView,
+  onViewChange,
   className,
 }: BlockShellProps) {
   const t = useTranslations();
   const colorClasses = unitColorClasses[unit.type];
   const contentId = useId();
-  const [notesExpanded, setNotesExpanded] = useState(!!unit.notes);
+  const [notesExpanded, setNotesExpandedState] = useState(() => savedView?.notesExpanded ?? !!unit.notes);
+  const setNotesExpanded = (value: boolean) => {
+    setNotesExpandedState(value);
+    onViewChange?.({ notesExpanded: value });
+  };
   const rootRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -177,9 +189,13 @@ export default function BlockShell({
   // que é o padrão da edição normal; erro de parse (8.5) também cai pro
   // texto, já que não há nada tocável num conteúdo inválido. Só no mount —
   // depois disso é o toggle do cabeçalho que decide, não isto de novo.
-  const [textMode, setTextMode] = useState(
-    () => !isTextUnit && (unit.content.trim() === "" || hasParseError(unit.content))
+  const [textMode, setTextModeState] = useState(
+    () => savedView?.textMode ?? (!isTextUnit && (unit.content.trim() === "" || hasParseError(unit.content)))
   );
+  const setTextMode = (value: boolean) => {
+    setTextModeState(value);
+    onViewChange?.({ textMode: value });
+  };
 
   const hasError = useMemo(
     () => !isTextUnit && hasParseError(unit.content),
@@ -198,8 +214,9 @@ export default function BlockShell({
 
   const handleClearNotes = useCallback(() => {
     onChangeNotes(null);
-    setNotesExpanded(false);
-  }, [onChangeNotes]);
+    setNotesExpandedState(false);
+    onViewChange?.({ notesExpanded: false });
+  }, [onChangeNotes, onViewChange]);
 
   return (
     <div
@@ -284,7 +301,7 @@ export default function BlockShell({
         {!isTextUnit && (
           <button
             type="button"
-            onClick={() => setTextMode((v) => !v)}
+            onClick={() => setTextMode(!textMode)}
             aria-label={textMode ? "Editar visual" : "Editar como texto"}
             title={textMode ? "Editar visual" : "Editar como texto"}
             className="p-1 text-faint-foreground hover:text-muted-foreground rounded transition-colors shrink-0 cursor-pointer"
@@ -327,7 +344,7 @@ export default function BlockShell({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => setNotesExpanded((v) => !v)}
+              onClick={() => setNotesExpanded(!notesExpanded)}
               className="text-xs cursor-pointer"
             >
               <MessageSquareIcon size={13} className="mr-1.5" />

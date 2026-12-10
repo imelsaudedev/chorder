@@ -1,3 +1,4 @@
+import { withUnitUids } from "@/lib/song-unit-uid";
 import { ClientArrangement } from "@/prisma/models";
 import { ArrangementSchema, arrangementSchema } from "@/schemas/arrangement";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -35,6 +36,7 @@ export function defaultArrangementValues(
       artist: arrangement?.song?.artist ?? "",
       isDeleted: false,
     },
-    units: arrangement?.units,
+    // Já com uid em cada bloco (e nenhum repetido) desde o início: assim o formulário não nasce "alterado".
+    units: withUnitUids(arrangement?.units),
   } satisfies ClientArrangement;
 }
