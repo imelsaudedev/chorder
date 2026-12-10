@@ -27,6 +27,8 @@ import MediaEntryCard from "./MediaEntryCard";
 import MediaEntryForm from "./MediaEntryForm";
 import TaskComments from "./TaskComments";
 import { useMediaComments } from "./useMediaComments";
+import { useConversations } from "@/components/service/conversations/useConversations";
+import { bubbleState } from "@/lib/conversations";
 import MediaExtraDrawer from "./MediaExtraDrawer";
 import { useServiceMedia } from "./useServiceMedia";
 
@@ -50,6 +52,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   const { data, functions, people, isLoading, save } = useServiceMedia(service?.slug ?? null, !!service);
   // Comentários das tarefas (só Mídia e Admin, que são quem vê a aba e pode editar).
   const commentsApi = useMediaComments(service?.slug ?? null, !!service && canEdit);
+  // Estado das conversas (novidade, resolvida) para a cor do balão de cada tarefa.
+  const conversations = useConversations(service?.slug ?? null, !!service && canEdit);
   // Sempre o dado e a gravação mais recentes: o "Desfazer" roda segundos depois, quando a tela já pode ter mudado.
   const latest = useRef({ data, save });
   latest.current = { data, save };
@@ -195,6 +199,12 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                 const fn = fnById.get(entry.functionId);
                 return (
                   <TaskComments
+                    taskId={task.id}
+                    state={bubbleState(conversations.byRef.get(task.id))}
+                    resolved={conversations.byRef.get(task.id)?.resolved ?? null}
+                    onOpened={() => conversations.markRead([task.id])}
+                    onResolve={() => conversations.resolve(task.id)}
+                    onReopen={() => conversations.reopen(task.id)}
                     label={task.text || task.file}
                     fnName={fn?.name ?? "Sem função"}
                     color={fn?.color ?? "#6b7280"}
@@ -613,6 +623,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
         crew={data.crew}
         canEdit={canEdit}
         onChange={(crew) => void save({ ...data, crew })}
+        settingsHref={canEdit ? `/midia/configuracoes?from=${encodeURIComponent(`/services/${service.slug}`)}` : undefined}
       />
 
       {extraEdit && (() => {

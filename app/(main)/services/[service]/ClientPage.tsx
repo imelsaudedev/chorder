@@ -16,13 +16,15 @@ import { pushStageModeEntry } from "@/components/service/StageMode/useStageModeH
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
-import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Settings, Users } from "lucide-react";
+import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import LeaderAvatars from "@/components/service/LeaderAvatars";
 import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
 import { toast } from "sonner";
+import ConversationsProvider, { useConversationsPanel } from "@/components/service/conversations/ConversationsProvider";
+import ConversationsPanel from "@/components/service/conversations/ConversationsPanel";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSWRConfig } from "swr";
 
 type ServiceViewTab = "liturgia" | "midia" | "cifras";
@@ -106,6 +108,12 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   }
 
   return (
+    <ConversationsProvider
+      enabled={!!service && showMediaTab}
+      slug={service?.slug ?? null}
+      showMediaTab={() => handleViewChange("midia")}
+    >
+    <ConversationsLayout panel={<ConversationsPanel service={service} />}>
     <ServiceConfigProvider>
       <div className="stage-mode-hidden">
         <ServiceHeader service={service} />
@@ -172,13 +180,6 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
                 {crewPeople.length > 0 ? <LeaderAvatars people={crewPeople} /> : <Users aria-hidden="true" />}
                 <span className="max-sm:sr-only">Equipe</span>
               </Button>
-              {viewer.canEditServiceMedia && (
-                <Button asChild variant="soft" size="icon">
-                  <Link href={`/midia/configuracoes?from=${encodeURIComponent(`/services/${serviceSlug}`)}`} aria-label="Configurações da mídia">
-                    <Settings aria-hidden="true" />
-                  </Link>
-                </Button>
-              )}
             </div>
           )}
         </div>
@@ -212,5 +213,24 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
         </TabsContent>
       </Tabs>
     </ServiceConfigProvider>
+    </ConversationsLayout>
+    </ConversationsProvider>
+  );
+}
+
+/**
+ * A partir de 1024px, com a central de conversas aberta, a página ganha uma coluna à direita para ela: o painel
+ * empurra o conteúdo em vez de cobri-lo (nada fica escondido embaixo dele). No Modo Palco a coluna some
+ * (`app/globals.css`). Abaixo de 1024px a central é uma gaveta e a página não muda.
+ */
+function ConversationsLayout({ panel, children }: { panel: React.ReactNode; children: React.ReactNode }) {
+  const { panelOpen } = useConversationsPanel();
+  const wide = useMediaQuery("(min-width: 1024px)");
+  // A mesma árvore aberta ou fechada (só muda a grade): abrir o painel não remonta a página nem perde o estado dela.
+  return (
+    <div className={panelOpen && wide ? "conversations-layout grid grid-cols-[minmax(0,1fr)_22.5rem] items-start" : undefined}>
+      <div className="min-w-0">{children}</div>
+      {panel}
+    </div>
   );
 }

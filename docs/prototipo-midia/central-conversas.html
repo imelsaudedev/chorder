@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conversas da liturgia (protótipo)</title>
+<style>
+@font-face{font-family:Plex;src:url(../../app/fonts/ibm-plex-sans-latin-variable.woff2);font-weight:100 700}
+@font-face{font-family:Grotesk;src:url(../../app/fonts/space-grotesk-latin-600.woff2);font-weight:600}
+:root{
+  --background:#fff;--foreground:hsl(224 84% 4.9%);
+  --secondary:hsl(221 83% 53%);--muted:hsl(215 16% 72%);--muted-foreground:hsl(215 14% 48%);
+  --border:hsl(0 0% 89.8%);--surface-subtle:#fafafa;--surface-muted:#f4f4f5;--surface-strong:#e4e4e7;--border-strong:#d4d4d8;
+  --success:#059669;--success-subtle:#ecfdf5;--success-text:#047857;--info-subtle:#eff6ff;--info-text:#1e40af;
+  --unit-song:oklch(59.6% .145 163.225);--unit-avisos:oklch(70.5% .213 47.604);--unit-sermao:oklch(54.1% .281 293.009);
+  --pal-1:oklch(62% .126 222);--pal-3:oklch(60% .22 17);--pal-5:oklch(56% .2 272);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/20px Plex,system-ui,sans-serif;background:var(--surface-strong);color:var(--foreground);padding:16px 16px 64px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.doc{max-width:1180px;margin:0 auto 12px}
+.doc h1{font:600 24px/1.2 Grotesk,sans-serif;margin-bottom:4px}
+.doc p{color:#52525b;max-width:80ch}
+.ctl{position:sticky;top:0;z-index:60;max-width:1180px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13px;background:var(--surface-strong);padding:8px 0}
+.ctl .g{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ctl b{font-weight:600}
+.ctl .o{background:var(--background);border:1px solid var(--border);border-radius:6px;padding:3px 10px}
+.ctl .o[aria-pressed=true]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+
+/* Moldura: página + painel lateral (computador) */
+.frame{background:var(--background);margin:0 auto;border-radius:12px;box-shadow:0 1px 3px #0003;display:grid;grid-template-columns:1fr;position:relative;width:1180px;max-width:100%;transition:width .2s}
+.frame.with-panel{grid-template-columns:1fr 360px}
+body[data-w=celular] .frame{width:390px;grid-template-columns:1fr;overflow:hidden;min-height:760px}
+.page{padding:16px 40px 80px;min-width:0}
+body[data-w=celular] .page{padding:16px 20px 80px}
+.top{display:flex;align-items:center;justify-content:space-between;height:36px;margin-bottom:6px;color:var(--muted-foreground);font-weight:500}
+.top .acts{display:flex;gap:2px;margin-right:-8px;color:var(--foreground)}
+.tabs button{display:inline-flex;align-items:center;padding:0 14px;border-radius:6px;font-weight:500;color:var(--muted-foreground)}
+.tabs button[aria-pressed=true]{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px #0000000d}
+body[data-w=celular] .tabs button{padding:0 10px}
+.ph-tab{margin-top:24px;color:var(--muted-foreground)}.ph-tab div{display:grid;grid-template-columns:52px 1fr;padding:12px 0;border-bottom:1px solid var(--surface-muted);font:600 16px/22px Grotesk;color:var(--foreground)}.ph-tab time{color:var(--muted-foreground)}
+.crew{position:absolute;z-index:41;background:var(--background);display:flex;flex-direction:column;top:0;right:0;bottom:0;width:360px;border-left:1px solid var(--border);border-radius:0 12px 12px 0;animation:slide .22s cubic-bezier(.2,0,0,1)}
+@keyframes slide{from{transform:translateX(30%);opacity:.4}}
+body[data-w=celular] .crew{top:auto;left:0;width:auto;height:70%;border-radius:14px 14px 0 0;border-left:0;animation:up .25s cubic-bezier(.2,0,0,1)}
+.crew .body{flex:1;overflow-y:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:14px}
+.crew .fn b{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:6px}.crew .fn b i{width:8px;height:8px;border-radius:9px}
+.crew .pp{display:flex;flex-wrap:wrap;gap:6px}.crew .pp span{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 4px;border:1px solid var(--border);border-radius:99px}
+.crew .pp span i{width:24px;height:24px;border-radius:99px;background:#dbe6fd;color:#2563eb;font:600 10px/24px Plex;font-style:normal;text-align:center}
+.crew .foot{border-top:1px solid var(--border);padding:8px}
+.crew .foot button{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 8px;border-radius:6px;color:var(--muted-foreground);font-weight:500}
+.crew .foot button:hover{background:var(--surface-muted);color:var(--foreground)}.crew .foot button svg:last-child{margin-left:auto}
+h1.t{font:600 36px/1.15 Grotesk,sans-serif;letter-spacing:-.04em}
+body[data-w=celular] h1.t{font-size:28px}
+.meta{margin-top:8px;color:var(--muted-foreground)}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:color-mix(in srgb,var(--muted) 50%,transparent);height:44px}
+.tabs span{display:inline-flex;align-items:center;padding:0 14px;border-radius:6px;font-weight:500;color:var(--muted-foreground)}
+.tabs span.on{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px #0000000d}
+body[data-w=celular] .tabs span{padding:0 10px}
+.tools{display:flex;align-items:center;gap:2px}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;min-width:36px;padding:0 8px;border-radius:6px;font-weight:500}
+.tb:hover,.tb[aria-pressed=true]{background:var(--surface-muted)}
+.tb .lb{display:inline}body[data-w=celular] .tb .lb{display:none}
+.cnt{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--secondary);color:#fff;font:600 10px/16px Plex;text-align:center;border:2px solid var(--background);box-sizing:content-box}
+.cnt.dot{min-width:0;width:8px;height:8px;padding:0;top:6px;right:6px;background:var(--muted-foreground)}
+/* Com rótulo (computador) o número vem depois do texto; só ícone (celular), no canto. */
+body[data-w=computador] .cnt{position:static;border:0;margin-left:2px}
+body[data-w=computador] .cnt.dot{margin-left:0}
+.bump{animation:bump .5s cubic-bezier(.34,1.6,.64,1)}@keyframes bump{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.avs{display:inline-flex}.avs i{font:500 9px/20px Plex;font-style:normal;width:20px;height:20px;border-radius:99px;text-align:center;background:#dbe6fd;color:#2563eb;border:1.5px solid #fff}.avs i+i{margin-left:-6px}
+
+/* Roteiro da Mídia */
+.sec{display:flex;align-items:center;gap:8px;margin:28px 0 8px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
+.sec::after{content:"";flex:1;height:1px;background:var(--border)}
+.item{padding:12px 0;border-bottom:1px solid var(--surface-muted)}
+.ih{display:grid;grid-template-columns:52px 1fr;align-items:baseline}
+.ih time{color:var(--muted-foreground);font:600 16px/22px Grotesk}
+.ih .ty{font-size:12px;font-weight:600;letter-spacing:.04em}
+.ih h3{font:600 17px/22px Grotesk}
+.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0 52px}
+body[data-w=celular] .cards{margin-left:0}
+.card{flex:1 1 240px;max-width:340px;border:1px solid var(--border);border-radius:10px;padding:8px 8px 6px;background:var(--background)}
+body[data-w=celular] .card{max-width:none}
+.ch{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:0 4px 4px}
+.ch i{width:8px;height:8px;border-radius:9px;display:inline-block}
+.task{position:relative;display:flex;align-items:flex-start;gap:8px;padding:4px;border-radius:6px;transition:box-shadow .2s,background .2s}
+.task:hover{background:#0000000a}
+.task .ck{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border-strong);margin-top:2px;flex:none}
+.task .ck.on{background:var(--c);border-color:var(--c)}
+.task .tx{flex:1;min-width:0}
+.task.done .tx{color:var(--muted-foreground);text-decoration:line-through}
+.task.hl{box-shadow:0 0 0 2px var(--secondary)}
+.task.flash{animation:flash 1.4s ease-out}@keyframes flash{0%{box-shadow:0 0 0 4px var(--secondary);background:var(--info-subtle)}100%{box-shadow:0 0 0 0 transparent}}
+.cm{position:relative;display:inline-flex;align-items:center;gap:2px;height:20px;padding:0 6px;border-radius:99px;background:var(--foreground);color:var(--background);font:600 11px/1 Plex;flex:none}
+.cm svg{width:12px;height:12px}
+.cm.res{background:none;color:var(--muted-foreground);box-shadow:inset 0 0 0 1.5px var(--border-strong)}
+/* Cor do balão = estado: preto (normal), azul (novidade para você), vazado com ✓ (resolvida). */
+.cm.new{background:var(--secondary);color:#fff}
+.cm.add{background:none;color:var(--muted-foreground);opacity:0;padding:0 2px}.task:hover .cm.add{opacity:1}
+body[data-w=celular] .cm.add{opacity:1}
+
+/* Conversa (comum ao balão, à gaveta e ao painel) */
+.thr{display:flex;flex-direction:column;min-height:0;flex:1}
+.th{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.th .ti{flex:1;min-width:0}
+.th .ti b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .ti small{color:var(--muted-foreground);font-size:12px}
+.rb{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font-size:13px;font-weight:500;border:1px solid var(--border);white-space:nowrap}
+.rb:hover{background:var(--surface-muted)}
+.rb.on{color:var(--success-text);border-color:color-mix(in srgb,var(--success) 40%,transparent);background:var(--success-subtle)}
+.msgs{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:10px}
+.msg{display:flex;gap:8px}
+.msg .av{width:24px;height:24px;border-radius:99px;background:#dbe6fd;color:#2563eb;font:600 10px/24px Plex;text-align:center;flex:none}
+.msg.me .av{background:var(--foreground);color:var(--background)}
+.msg .bd b{font-weight:600;font-size:13px}.msg .bd time{color:var(--muted-foreground);font-size:12px;margin-left:4px}
+.msg .bd p{margin-top:1px}
+.msg.new .bd{position:relative}.msg.new .bd b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:9px;background:var(--secondary);margin-left:6px;vertical-align:1px}
+.sys{display:flex;align-items:center;gap:6px;color:var(--muted-foreground);font-size:12px}
+.sys::before,.sys::after{content:"";flex:1;height:1px;background:var(--border)}
+.cmp{display:flex;gap:6px;align-items:flex-end;padding:8px 12px 12px;border-top:1px solid var(--border)}
+.cmp textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:8px;padding:7px 10px;font:14px/20px Plex;height:36px;max-height:120px}
+.cmp textarea:focus{outline:2px solid color-mix(in srgb,var(--secondary) 40%,transparent);border-color:var(--secondary)}
+.send{width:36px;height:36px;border-radius:8px;background:var(--foreground);color:var(--background);display:inline-flex;align-items:center;justify-content:center}
+.send:disabled{opacity:.3;cursor:default}
+
+/* Balão preso à tarefa (computador, painel fechado) */
+.popv{position:absolute;top:calc(100% + 6px);right:0;width:352px;max-height:420px;z-index:30;background:var(--background);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px #0002;display:flex;flex-direction:column;cursor:default;text-decoration:none;color:var(--foreground)}
+
+/* Painel lateral (computador) */
+.panel{border-left:1px solid var(--border);position:sticky;top:52px;height:calc(100vh - 68px);display:flex;flex-direction:column;background:var(--background);border-radius:0 12px 12px 0}
+.ph{display:flex;align-items:center;gap:8px;padding:12px 8px 8px 16px}
+.ph h2{font:600 16px/1.3 Grotesk;flex:1}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:6px;color:var(--muted-foreground)}
+.ib:hover{background:var(--surface-muted);color:var(--foreground)}
+.lk{font-size:12px;color:var(--muted-foreground);text-decoration:underline;padding:0 6px}
+.lk:disabled{opacity:.4;text-decoration:none;cursor:default}
+.ftabs{display:flex;gap:2px;margin:0 12px 8px;padding:3px;border-radius:8px;background:color-mix(in srgb,var(--muted) 40%,transparent)}
+.ftabs button{flex:1;height:30px;border-radius:6px;font-size:13px;font-weight:500;color:var(--muted-foreground);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.ftabs button[aria-pressed=true]{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px #0000001a}
+.ftabs em{font-style:normal;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--secondary);color:#fff;font:600 10px/16px Plex}
+.list{flex:1;overflow-y:auto;border-top:1px solid var(--border)}
+.row{display:block;width:100%;text-align:left;padding:10px 16px 10px 12px;border-bottom:1px solid var(--surface-muted);display:grid;grid-template-columns:12px 1fr auto;gap:2px 8px}
+.row:hover{background:var(--surface-subtle)}
+.row .u{width:8px;height:8px;border-radius:9px;background:var(--secondary);margin-top:6px}
+.row .t1{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.row .t1 i{width:8px;height:8px;border-radius:9px;flex:none}
+.row .t1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row time{color:var(--muted-foreground);font-size:12px;white-space:nowrap}
+.row .t2{grid-column:2/4;color:var(--muted-foreground);font-size:12px}
+.row .t3{grid-column:2/4;display:flex;gap:6px;color:#3f4757;font-size:13px}
+.row .t3 span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t3 small{color:var(--muted-foreground)}
+.row.read .t1{font-weight:500}.row.read .t3{color:var(--muted-foreground)}
+.row .ok{color:var(--success-text);font-size:12px}
+.empty{padding:32px 16px;text-align:center;color:var(--muted-foreground)}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--muted-foreground);font-weight:500;height:32px;padding:0 6px;border-radius:6px}
+.back:hover{background:var(--surface-muted);color:var(--foreground)}
+.goto{display:flex;justify-content:center;padding:6px 12px 0}
+
+/* Gaveta de baixo (celular) */
+.scrim{position:absolute;inset:0;background:#0006;z-index:40;animation:fade .2s}@keyframes fade{from{opacity:0}}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:86%;z-index:41;background:var(--background);border-radius:14px 14px 0 0;display:flex;flex-direction:column;animation:up .25s cubic-bezier(.2,0,0,1)}
+@keyframes up{from{transform:translateY(40%);opacity:.4}}
+.sheet .grab{width:80px;height:5px;border-radius:9px;background:var(--surface-strong);margin:8px auto 0;flex:none}
+.notes{max-width:1180px;margin:28px auto 0;color:#3f4757}
+.notes h2{font:600 18px/1.3 Grotesk,sans-serif;margin-bottom:8px}
+.notes li{margin:4px 0 4px 18px;max-width:90ch}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body data-w="computador">
+<div class="doc">
+ <h1>Conversas da liturgia</h1>
+ <p>Protótipo navegável da central de conversas da aba Mídia. Você é <b>“Você”</b>. Use os botões de <b>Simular</b> para fazer alguém responder e ver o ícone, os marcadores e a gaveta reagirem.</p>
+</div>
+<div class="ctl">
+ <div class="g"><b>Largura</b><button class="o" data-w="computador" aria-pressed="true">Computador</button><button class="o" data-w="celular" aria-pressed="false">Celular</button></div>
+ <div class="g"><b>Simular</b>
+  <button class="o" data-sim="t7">Ana responde em “Microfone do pregador”</button>
+  <button class="o" data-sim="t5">Bruno comenta em “Retorno do violão”</button>
+  <button class="o" data-sim="t1">Bruno comenta na resolvida</button></div>
+ <button class="o" id="reset">Recomeçar</button>
+</div>
+
+<div class="frame" id="frame"></div>
+
+<div class="notes">
+ <h2>Decisões (10/12/2026)</h2>
+ <ul>
+  <li>Central <b>da liturgia</b>, aberta pelo ícone Conversas na aba Mídia. A central geral (menu Conta) fica para depois.</li>
+  <li>Quem recebe novidade: só quem <b>comentou</b> na tarefa. A equipe do dia não.</li>
+  <li><b>Resolver</b> é separado do ✓ da tarefa; comentário novo numa conversa resolvida a <b>reabre</b>.</li>
+  <li>Número no ícone: só conversas <b>para você</b>.</li>
+  <li>No computador o painel fica ao lado e <b>empurra</b> a página; no celular, gaveta de baixo.</li>
+  <li>O <b>balão da tarefa continua</b> como hoje (painel fechado); com o painel aberto, a conversa abre no painel.</li>
+  <li>Estado pela <b>cor do balão</b>, sem bolinha extra.</li>
+  <li>Conversas no <b>cabeçalho</b>, ao lado de Holyrics, Compartilhar e Editar, visível em todas as abas: é o lugar de futuros comentários no Roteiro e nas Cifras também.</li>
+  <li>A <b>engrenagem</b> sai da barra e vai para o rodapé da gaveta <b>Equipe do dia</b> (“Funções e cores”). A barra fica com as abas e a Equipe.</li>
+  <li>Etapa 2: “@” e e-mail.</li>
+ </ul>
+ <h2 style="margin-top:20px">Como funciona</h2>
+ <ul>
+  <li><b>Ícone de conversas</b> (no <b>cabeçalho</b>, em todas as abas, para Mídia e Admin): número = conversas em que você comentou e que têm resposta não lida. Novidade só em conversas dos outros: ponto cinza, sem número.</li>
+  <li><b>Na tarefa</b>, a cor do balão diz o estado: preto (normal), <span style="color:var(--secondary);font-weight:600">azul</span> (resposta nova para você), vazado com ✓ (resolvida).</li>
+  <li><b>Painel fechado</b>: o balão da tarefa abre a conversa presa a ela (no celular, gaveta de baixo), como hoje.</li>
+  <li><b>Painel aberto (computador)</b>: fica ao lado e <b>empurra</b> a página (ela estreita), então nada fica escondido embaixo dele; sem bloquear a página. Passar o mouse numa conversa destaca a tarefa; tocar abre a conversa no painel e leva a tela até a tarefa. Tocar no balão de uma tarefa também abre no painel.</li>
+  <li><b>Celular</b>: a central é uma gaveta de baixo; dentro da conversa, <i>Ver na liturgia</i> fecha a gaveta e leva até a tarefa.</li>
+  <li><b>Para você</b>: conversas de que você participa, da mais recente para a mais antiga. <b>Abertas</b> e <b>Resolvidas</b>: todas, na ordem do culto.</li>
+  <li><b>Resolver</b> é separado do ✓ da tarefa. Comentário novo numa conversa resolvida a reabre.</li>
+  <li>Abrir a conversa marca como lida. <i>Marcar tudo como lido</i> vale para a liturgia.</li>
+ </ul>
+</div>
+
+<script>
+const I = {
+  msg:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  msgs:'<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  plus:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h8M12 8v8"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  checkc:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  left:'<path d="m15 18-6-6 6-6"/>',
+  send:'<path d="m5 12 7-7 7 7M12 19V5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  radio:'<path d="M5 19a10 10 0 0 1 0-14M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="12" r="2"/>',
+  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  pen:'<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  right:'<path d="m9 18 6-6-6-6"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MIN = 60000;
+const FN = { proj:{ name:'Projeção', c:'var(--pal-1)' }, som:{ name:'Som', c:'var(--pal-3)' }, live:{ name:'Transmissão', c:'var(--pal-5)' } };
+const ITEMS = [
+  { sec:'Pré-culto · só para a Mídia', time:'18:30', type:'Mídia', tc:'var(--foreground)', title:'Passagem de som', cards:[{ fn:'som', tasks:[{ id:'t1', text:'Testar microfones sem fio', done:true }, { id:'t2', text:'Pilhas novas no headset' }] }] },
+  { sec:'Culto', time:'19:05', type:'Música', tc:'var(--unit-song)', title:'Louvor de entrada', cards:[{ fn:'proj', tasks:[{ id:'t3', text:'Vídeo de abertura' }, { id:'t4', text:'Letras no Holyrics', done:true }] }, { fn:'som', tasks:[{ id:'t5', text:'Retorno do violão mais alto' }] }] },
+  { time:'19:25', type:'Avisos', tc:'var(--unit-avisos)', title:'Avisos', cards:[{ fn:'proj', tasks:[{ id:'t6', text:'Slide da escola dominical' }] }] },
+  { time:'19:40', type:'Sermão', tc:'var(--unit-sermao)', title:'A graça que alcança', cards:[{ fn:'som', tasks:[{ id:'t7', text:'Microfone do pregador' }] }, { fn:'live', tasks:[{ id:'t8', text:'Câmera 2 no púlpito' }] }] },
+  { sec:'Pós-culto · só para a Mídia', time:'20:30', type:'Mídia', tc:'var(--foreground)', title:'Encerramento', cards:[{ fn:'live', tasks:[{ id:'t9', text:'Encerrar a transmissão' }] }] },
+];
+const TASKS = {}; ITEMS.forEach((it, ii) => it.cards.forEach((c) => c.tasks.forEach((t, ti) => { TASKS[t.id] = { ...t, fn:c.fn, item:it, order: ii * 100 + ti }; })));
+
+let S;
+function initial() {
+  const ago = (m) => Date.now() - m * MIN;
+  const th = (list, extra = {}) => ({ msgs: list.map(([a, b, m]) => ({ a, b, at: ago(m) })), read: list.length, resolved: null, ...extra });
+  return {
+    tab: 'midia',        // aba da liturgia
+    crew: false,         // gaveta da equipe
+    open: null,          // conversa aberta: { id, where:'pop'|'panel'|'sheet' }
+    panel: false,        // central aberta
+    filter: null,        // 'you' | 'open' | 'res' (null = escolhe sozinho)
+    hover: null,
+    drafts: {},
+    bumpAt: 0,
+    threads: {
+      t1: th([['Bruno','Microfone 2 chiando de novo.',1500],['Você','Troquei o cabo. Resolvido.',1440]], { resolved:{ by:'Bruno', at:ago(1430) } }),
+      t3: th([['Você','Ana, consegue a versão sem a logo antiga?',180],['Ana','Subi a versão nova no Drive.',12],['Ana','Já está no Holyrics também.',5]], { read:1 }),
+      t5: th([['Bruno','O violonista pediu mais retorno.',60],['Carla','Ajusto na passagem.',30]], { read:0 }),
+      t6: th([['Você','Falta a data no slide.',300]]),
+      t7: th([['Ana','Headset ou de mão?',900],['Você','De mão, ele prefere.',880]]),
+      t9: th([['Carla','Quem encerra hoje?',2000],['Ana','Eu encerro.',1990]], { resolved:{ by:'Ana', at:ago(1980) } }),
+    },
+  };
+}
+
+// ---- Regras ---------------------------------------------------------------
+const real = (t) => t.msgs.filter((m) => !m.sys);
+const mine = (id) => real(S.threads[id]).some((m) => m.a === 'Você');
+const unread = (id) => { const t = S.threads[id]; return t && real(t).length > t.read; };
+const lastAt = (id) => Math.max(...S.threads[id].msgs.map((m) => m.at));
+const forYou = () => Object.keys(S.threads).filter(mine);
+const youUnread = () => forYou().filter(unread);
+const othersUnread = () => Object.keys(S.threads).filter((id) => !mine(id) && unread(id));
+function when(at) {
+  const m = Math.round((Date.now() - at) / MIN);
+  if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60); if (h < 24) return `há ${h} h`;
+  return h < 48 ? 'ontem' : `há ${Math.round(h / 24)} dias`;
+}
+const initials = (n) => n === 'Você' ? 'VC' : n.slice(0, 2).toUpperCase();
+const isWide = () => document.body.dataset.w === 'computador';
+
+function markRead(id) { const t = S.threads[id]; if (t) t.read = real(t).length; }
+function openThread(id, from) {
+  if (isWide()) {
+    S.open = { id, where: S.panel ? 'panel' : 'pop' };
+  } else {
+    S.open = { id, where:'sheet' };
+  }
+  markRead(id);
+  if (from === 'list') { S.tab = 'midia'; reveal(id); }
+  render();
+}
+function reveal(id) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`[data-task="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  });
+}
+function send(id) {
+  const body = (S.drafts[id] ?? '').trim(); if (!body) return;
+  const t = S.threads[id] ?? (S.threads[id] = { msgs:[], read:0, resolved:null });
+  if (t.resolved) { t.msgs.push({ sys:true, b:'Reaberta', at:Date.now() }); t.resolved = null; }
+  t.msgs.push({ a:'Você', b:body, at:Date.now() });
+  markRead(id); S.drafts[id] = ''; render();
+}
+function resolve(id) {
+  const t = S.threads[id];
+  if (t.resolved) { t.resolved = null; t.msgs.push({ sys:true, b:'Você reabriu', at:Date.now() }); }
+  else { t.resolved = { by:'Você', at:Date.now() }; t.msgs.push({ sys:true, b:'Você resolveu', at:Date.now() }); }
+  markRead(id); render();
+}
+const SIM = {
+  t7: ['Ana', 'Combinado, deixo o de mão com pilha nova.'],
+  t5: ['Bruno', 'Ele chega às 18h para a passagem.'],
+  t1: ['Bruno', 'Chiou de novo no ensaio. Vale trocar o receptor.'],
+};
+function simulate(id) {
+  const t = S.threads[id]; const [a, b] = SIM[id];
+  if (t.resolved) { t.msgs.push({ sys:true, b:'Reaberta', at:Date.now() }); t.resolved = null; }
+  t.msgs.push({ a, b, at:Date.now() });
+  // Quem está com a conversa aberta já a lê
+  if (S.open?.id === id) markRead(id);
+  S.bumpAt = Date.now();
+  render();
+}
+
+// ---- Render ---------------------------------------------------------------
+function badge(id) {
+  const t = S.threads[id];
+  if (!t || !real(t).length) return `<button class="cm add" title="Comentar" aria-label="Comentar" data-a="thread" data-id="${id}">${svg('plus')}</button>`;
+  const n = real(t).length, nd = mine(id) && unread(id);
+  return `<button class="cm ${t.resolved ? 'res' : nd ? 'new' : ''}" aria-label="${n} comentários${t.resolved ? ', resolvida' : ''}${nd ? ', com novidade' : ''}" data-a="thread" data-id="${id}">${svg(t.resolved ? 'check' : 'msg')}${n}</button>`;
+}
+function threadHTML(id, ctx) {
+  const tk = TASKS[id], fn = FN[tk.fn], t = S.threads[id] ?? { msgs:[], read:0 };
+  const firstNew = t.firstNew ?? -1;
+  let n = 0;
+  const msgs = t.msgs.map((m) => {
+    if (m.sys) return `<div class="sys">${esc(m.b)} · ${when(m.at)}</div>`;
+    const isNew = n++ >= firstNew && firstNew >= 0;
+    return `<div class="msg ${m.a === 'Você' ? 'me' : ''} ${isNew ? 'new' : ''}"><span class="av">${initials(m.a)}</span><div class="bd"><b>${esc(m.a)}</b><time>${when(m.at)}</time><p>${esc(m.b)}</p></div></div>`;
+  }).join('') || '<p class="empty" style="padding:16px 0">Sem comentários ainda.</p>';
+  const head = ctx === 'panel' || ctx === 'sheet'
+    ? `<div style="display:flex;align-items:center;padding:8px 8px 0"><button class="back" data-a="tolist">${svg('left')} Conversas</button>${ctx === 'sheet' ? `<button class="ib" style="margin-left:auto" aria-label="Fechar" data-a="close">${svg('x')}</button>` : ''}</div>` : '';
+  const res = t.msgs.length ? `<button class="rb ${t.resolved ? 'on' : ''}" data-a="resolve" data-id="${id}">${svg('check')} ${t.resolved ? 'Resolvida' : 'Resolver'}</button>` : '';
+  const gotoBtn = ctx === 'sheet' ? `<div class="goto"><button class="rb" data-a="goto" data-id="${id}">${svg('target')} Ver na liturgia</button></div>` : '';
+  return `<div class="thr">${head}
+    <div class="th"><i style="width:10px;height:10px;border-radius:9px;background:${fn.c};margin-top:5px;flex:none"></i><div class="ti"><b>${fn.name} · ${esc(tk.text)}</b><small>${esc(tk.item.title)} · ${tk.item.time}</small></div>${res}</div>
+    ${gotoBtn}
+    <div class="msgs" data-keep="msgs-${id}">${msgs}</div>
+    <div class="cmp"><textarea rows="1" placeholder="Comentar" data-draft="${id}" aria-label="Comentário">${esc(S.drafts[id] ?? '')}</textarea><button class="send" data-a="send" data-id="${id}" aria-label="Enviar" ${(S.drafts[id] ?? '').trim() ? '' : 'disabled'}>${svg('send')}</button></div>
+  </div>`;
+}
+function listHTML(ctx) {
+  const yu = youUnread().length;
+  const f = S.filter ?? (forYou().length ? 'you' : 'open');
+  let ids;
+  if (f === 'you') ids = forYou().sort((a, b) => lastAt(b) - lastAt(a));
+  else ids = Object.keys(S.threads).filter((id) => real(S.threads[id]).length && (f === 'res' ? S.threads[id].resolved : !S.threads[id].resolved)).sort((a, b) => TASKS[a].order - TASKS[b].order);
+  const anyUnread = Object.keys(S.threads).some(unread);
+  const rows = ids.map((id) => {
+    const tk = TASKS[id], fn = FN[tk.fn], t = S.threads[id], last = real(t).at(-1), extra = real(t).length - t.read;
+    const u = unread(id) && (mine(id) || f !== 'you');
+    return `<button class="row ${u ? '' : 'read'}" data-a="row" data-id="${id}" data-hover="${id}">
+      <span>${u ? '<span class="u" style="display:block' + (mine(id) ? '' : ';background:var(--muted-foreground)') + '"></span>' : ''}</span>
+      <span class="t1"><i style="background:${fn.c}"></i><span>${fn.name} · ${esc(tk.text)}</span></span><time>${when(lastAt(id))}</time>
+      <span class="t2">${esc(tk.item.title)} · ${tk.item.time}${t.resolved ? ` · <span class="ok">✓ resolvida por ${esc(t.resolved.by)}</span>` : ''}</span>
+      <span class="t3"><span>${esc(last.a)}: ${esc(last.b)}</span>${extra > 1 ? `<small>+${extra - 1}</small>` : ''}</span>
+    </button>`;
+  }).join('');
+  const empty = f === 'you' ? 'Você ainda não comentou nesta liturgia.' : f === 'res' ? 'Nenhuma conversa resolvida.' : 'Nenhuma conversa aberta.';
+  return `<div class="ph"><h2>Conversas</h2><button class="lk" data-a="readall" ${anyUnread ? '' : 'disabled'}>Marcar tudo como lido</button><button class="ib" aria-label="Fechar" data-a="close">${svg('x')}</button></div>
+    <div class="ftabs" role="group" aria-label="Filtro">
+      <button aria-pressed="${f === 'you'}" data-a="filter" data-f="you">Para você${yu ? `<em>${yu}</em>` : ''}</button>
+      <button aria-pressed="${f === 'open'}" data-a="filter" data-f="open">Abertas</button>
+      <button aria-pressed="${f === 'res'}" data-a="filter" data-f="res">Resolvidas</button>
+    </div>
+    <div class="list" data-keep="list">${rows || `<p class="empty">${empty}</p>`}</div>`;
+}
+function pageHTML() {
+  const yu = youUnread().length, ou = othersUnread().length;
+  let sec = '';
+  const items = ITEMS.map((it) => {
+    const s = it.sec && it.sec !== sec ? (sec = it.sec, `<div class="sec">${it.sec}</div>`) : '';
+    const cards = it.cards.map((c) => `<div class="card"><div class="ch"><i style="background:${FN[c.fn].c}"></i>${FN[c.fn].name}</div>
+      ${c.tasks.map((t) => `<div class="task ${t.done ? 'done' : ''} ${S.hover === t.id ? 'hl' : ''}" data-task="${t.id}" style="--c:${FN[c.fn].c}"><span class="ck ${t.done ? 'on' : ''}"></span><span class="tx">${esc(t.text)}</span>${badge(t.id)}${S.open?.where === 'pop' && S.open.id === t.id ? `<div class="popv" role="dialog">${threadHTML(t.id, 'pop')}</div>` : ''}</div>`).join('')}</div>`).join('');
+    return `${s}<div class="item"><div class="ih"><time>${it.time}</time><div><div class="ty" style="color:${it.tc}">${it.type}</div><h3>${esc(it.title)}</h3></div></div><div class="cards">${cards}</div></div>`;
+  }).join('');
+  const conv = `<button class="tb" data-a="panel" aria-pressed="${S.panel}" aria-label="Conversas${yu ? `: ${yu} com novidade para você` : ''}" title="Conversas">${svg('msgs')}${yu ? `<span class="cnt ${Date.now() - (S.bumpAt ?? 0) < 500 ? 'bump' : ''}">${yu}</span>` : ou ? '<span class="cnt dot"></span>' : ''}</button>`;
+  const tab = (k, l) => `<button data-a="tab" data-t="${k}" aria-pressed="${S.tab === k}">${l}</button>`;
+  const body = S.tab === 'midia' ? items
+    : `<div class="ph-tab">${ITEMS.map((it) => `<div><time>${it.time}</time><span>${esc(it.title)}</span></div>`).join('')}<p style="margin-top:16px">Aba ${S.tab === 'roteiro' ? 'Roteiro' : 'Cifras'} (simplificada). O ícone de conversas continua no topo; abrir uma conversa da Mídia volta para a aba Mídia.</p></div>`;
+  return `<div class="page">
+    <div class="top"><span>‹ Liturgias</span><div class="acts">
+      <button class="tb" aria-label="Holyrics" title="Holyrics">${svg('radio')}</button>
+      ${conv}
+      <button class="tb" aria-label="Compartilhar" title="Compartilhar">${svg('share')}<span class="lb">Compartilhar</span></button>
+      <button class="tb" aria-label="Editar" title="Editar">${svg('pen')}<span class="lb">Editar</span></button>
+    </div></div>
+    <h1 class="t">Culto de Celebração</h1>
+    <div class="meta">Domingo, 13/12/2026 · Dirigido por <b style="font-weight:500;color:var(--foreground)">Ana Exemplo</b></div>
+    <div class="hrow"><div class="tabs">${tab('roteiro', 'Roteiro')}${tab('cifras', 'Cifras')}${tab('midia', 'Mídia')}</div>
+      ${S.tab === 'midia' ? `<div class="tools">
+        <button class="tb" data-a="crew" aria-label="Equipe do dia" style="background:color-mix(in srgb,var(--muted) 22%,transparent)"><span class="avs"><i>AE</i><i>BR</i><i>CA</i></span><span class="lb">Equipe</span></button>
+      </div>` : ''}</div>
+    ${body}
+  </div>`;
+}
+function crewHTML() {
+  const team = [['proj', ['Ana Exemplo', 'Carla']], ['som', ['Bruno']], ['live', ['Ana Exemplo']]];
+  return `<div class="scrim" data-a="crewclose"></div><div class="crew" role="dialog" aria-label="Equipe do dia">
+    ${isWide() ? '' : '<div class="grab"></div>'}
+    <div class="ph"><h2>Equipe do dia</h2><button class="ib" aria-label="Fechar" data-a="crewclose">${svg('x')}</button></div>
+    <div class="body">${team.map(([f, ps]) => `<div class="fn"><b><i style="background:${FN[f].c}"></i>${FN[f].name}</b><div class="pp">${ps.map((p) => `<span><i>${initials(p)}</i>${esc(p)}</span>`).join('')}</div></div>`).join('')}</div>
+    <div class="foot"><button title="Abre /midia/configuracoes">${svg('gear')} Funções e cores ${svg('right')}</button></div>
+  </div>`;
+}
+function render() {
+  const a = document.activeElement, draftKey = a?.dataset?.draft, pos = a?.selectionStart;
+  const keep = {}; document.querySelectorAll('[data-keep]').forEach((el) => { keep[el.dataset.keep] = el.scrollTop; });
+  const wide = isWide(), f = document.getElementById('frame');
+  let side = '';
+  if (wide && S.panel) side = `<aside class="panel" aria-label="Conversas">${S.open?.where === 'panel' ? threadHTML(S.open.id, 'panel') : listHTML('panel')}</aside>`;
+  let sheet = '';
+  if (!wide && (S.panel || S.open)) sheet = `<div class="scrim" data-a="close"></div><div class="sheet" role="dialog"><div class="grab"></div>${S.open ? threadHTML(S.open.id, 'sheet') : listHTML('sheet')}</div>`;
+  f.className = 'frame' + (wide && S.panel ? ' with-panel' : '');
+  f.innerHTML = pageHTML() + side + sheet + (S.crew ? crewHTML() : '');
+  document.querySelectorAll('[data-keep]').forEach((el) => {
+    if (el.dataset.keep in keep) el.scrollTop = keep[el.dataset.keep];
+    else if (el.dataset.keep.startsWith('msgs')) el.scrollTop = el.scrollHeight;
+  });
+  if (draftKey) { const el = document.querySelector(`[data-draft="${draftKey}"]`); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }
+}
+
+// ---- Eventos --------------------------------------------------------------
+document.addEventListener('input', (e) => {
+  const id = e.target.dataset?.draft; if (!id) return;
+  S.drafts[id] = e.target.value;
+  const btn = e.target.parentElement.querySelector('.send'); btn.disabled = !e.target.value.trim();
+});
+document.addEventListener('keydown', (e) => {
+  const id = e.target.dataset?.draft;
+  if (id && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(id); }
+  if (e.key === 'Escape') { if (S.crew) S.crew = false; else if (S.open) S.open = null; else S.panel = false; render(); }
+});
+document.addEventListener('mouseover', (e) => {
+  const r = e.target.closest('[data-hover]'); const id = r?.dataset.hover ?? null;
+  if (id === S.hover) return;
+  document.querySelectorAll('.task.hl').forEach((el) => el.classList.remove('hl'));
+  S.hover = id; if (id) document.querySelector(`[data-task="${id}"]`)?.classList.add('hl');
+});
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el) {
+    // clique fora do balão fecha o balão
+    if (S.open?.where === 'pop' && !e.target.closest('.popv') && e.target.closest('#frame')) { S.open = null; render(); }
+    return;
+  }
+  const id = el.dataset.id;
+  switch (el.dataset.a) {
+    case 'panel':
+      S.panel = !S.panel; S.filter = null;
+      if (!S.panel && S.open?.where === 'panel') S.open = null;
+      if (S.open?.where === 'pop') S.open = null;
+      render(); break;
+    case 'thread':
+      e.stopPropagation();
+      if (S.open?.id === id && S.open.where === 'pop') { S.open = null; render(); break; }
+      S.threads[id] && (S.threads[id].firstNew = unread(id) ? S.threads[id].read : -1);
+      openThread(id, 'task'); break;
+    case 'row':
+      S.threads[id].firstNew = unread(id) ? S.threads[id].read : -1;
+      S.hover = null; openThread(id, 'list'); break;
+    case 'tolist': S.open = null; render(); break;
+    case 'tab': S.tab = el.dataset.t; if (S.open?.where === 'pop') S.open = null; render(); break;
+    case 'crew': S.crew = true; render(); break;
+    case 'crewclose': S.crew = false; render(); break;
+    case 'close': S.open = null; S.panel = false; render(); break;
+    case 'filter': S.filter = el.dataset.f; render(); break;
+    case 'readall': Object.keys(S.threads).forEach(markRead); render(); break;
+    case 'send': send(id); break;
+    case 'resolve': resolve(id); break;
+    case 'goto': S.open = null; S.panel = false; S.tab = 'midia'; render(); reveal(id); break;
+  }
+});
+document.querySelectorAll('.ctl [data-w]').forEach((b) => b.addEventListener('click', () => {
+  document.body.dataset.w = b.dataset.w;
+  document.querySelectorAll('.ctl [data-w]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  if (S.open) S.open = { ...S.open, where: isWide() ? (S.panel ? 'panel' : 'pop') : 'sheet' };
+  render();
+}));
+document.querySelectorAll('[data-sim]').forEach((b) => b.addEventListener('click', () => simulate(b.dataset.sim)));
+document.getElementById('reset').addEventListener('click', () => { S = initial(); render(); });
+setInterval(() => { if (!document.activeElement?.dataset?.draft) render(); }, 30000); // "há N min" anda
+S = initial(); render();
+</script>
+</body></html>

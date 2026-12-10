@@ -56,6 +56,8 @@ async function newService(slug: string) {
 }
 
 beforeEach(async () => {
+  await prisma.conversationRead.deleteMany();
+  await prisma.conversationState.deleteMany();
   await prisma.mediaComment.deleteMany();
   await prisma.user.deleteMany();
   for (const u of USERS) await prisma.user.create({ data: { id: u.id, email: `${u.id}@test.com`, name: u.name, roles: [...u.roles] } });
