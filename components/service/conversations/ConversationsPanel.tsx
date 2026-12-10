@@ -1,33 +1,41 @@
 "use client";
 
-import ResponsiveModal from "@/components/common/ResponsiveModal";
 import CommentThread from "@/components/service/ServiceMediaView/CommentThread";
 import { useMediaComments } from "@/components/service/ServiceMediaView/useMediaComments";
 import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
 import { useUnitTypes } from "@/components/service/ServicePlanEditor/UnitTypesProvider";
 import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { SEGMENT_ITEM, SEGMENT_ON, SEGMENT_TRACK } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ConversationSummary } from "@/lib/conversations";
 import { formatCommentTime } from "@/lib/media-comments";
 import { cn } from "@/lib/utils";
 import type { ClientService } from "@/prisma/models";
-import { ChevronLeft, Crosshair, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Check, CheckCheck, Crosshair, MessagesSquare, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { conversationTargets, type ConversationTarget } from "./conversationTargets";
 import { useConversationsPanel } from "./ConversationsProvider";
 import ResolveButton from "./ResolveButton";
 import { useConversations } from "./useConversations";
 
 type Filter = "you" | "open" | "resolved";
+type Conv = ReturnType<typeof useConversations>;
+
+const NO_COLOR = "#6b7280";
+/** Botão de ícone do cabeçalho do painel: 36px, realce neutro como as ações do cabeçalho da liturgia. */
+const ICON_BUTTON = "size-9 text-muted-foreground hover:bg-muted/30 hover:text-foreground";
 
 /**
  * Central de conversas da liturgia. A partir de 1024px fica ao lado da página e a empurra (o `ClientPage` abre a
- * coluna), sem bloquear: dá para rolar e editar as tarefas com ela aberta. Abaixo disso é uma gaveta
- * (`ResponsiveModal`: à direita no tablet, de baixo no celular).
+ * coluna), sem bloquear: dá para rolar e editar as tarefas com ela aberta. Abaixo disso é uma gaveta (à direita
+ * no tablet, de baixo no celular) com o mesmo conteúdo e o mesmo cabeçalho.
  */
 export default function ConversationsPanel({ service }: { service: ClientService | null | undefined }) {
   const ctx = useConversationsPanel();
   const wide = useMediaQuery("(min-width: 1024px)");
+  const tablet = useMediaQuery("(min-width: 640px)");
   if (!ctx.enabled) return null;
   if (wide) {
     if (!ctx.panelOpen) return null;
@@ -35,17 +43,27 @@ export default function ConversationsPanel({ service }: { service: ClientService
       <aside
         aria-label="Conversas"
         className="stage-mode-hidden sticky top-0 flex h-dvh min-h-0 flex-col border-l border-border bg-background"
+        onKeyDown={(e) => {
+          // Esc volta da conversa para a lista e, na lista, fecha (com algo escrito no campo, o Esc fica com ele).
+          if (e.key !== "Escape" || e.defaultPrevented) return;
+          const t = e.target;
+          if (t instanceof HTMLTextAreaElement && t.value) return;
+          e.preventDefault();
+          if (ctx.openRef) ctx.setOpenRef(null);
+          else ctx.setPanelOpen(false);
+        }}
       >
         <ConversationsContent service={service} wide />
       </aside>
     );
   }
   return (
-    <ResponsiveModal open={ctx.panelOpen} onOpenChange={ctx.setPanelOpen} title="Conversas">
-      <div className="flex h-[75dvh] min-h-0 flex-col sm:h-auto sm:flex-1">
+    <Drawer open={ctx.panelOpen} onOpenChange={ctx.setPanelOpen} direction={tablet ? "right" : "bottom"} shouldScaleBackground={false}>
+      <DrawerContent className="data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=right]:sm:max-w-sm">
+        <DrawerTitle className="sr-only">Conversas</DrawerTitle>
         <ConversationsContent service={service} wide={false} />
-      </div>
-    </ResponsiveModal>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
@@ -58,151 +76,297 @@ function ConversationsContent({ service, wide }: { service: ClientService | null
     () => (media.data ? conversationTargets(service?.plan, media.data, media.functions, unitTypes.label) : new Map<string, ConversationTarget>()),
     [media.data, media.functions, service?.plan, unitTypes.label]
   );
+  // Ao voltar da conversa, o foco volta para a linha dela; o filtro escolhido também se mantém.
+  const [lastRef, setLastRef] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter | null>(null);
 
   if (ctx.openRef) {
-    return <ThreadView ref_={ctx.openRef} target={targets.get(ctx.openRef)} conv={conv} wide={wide} />;
+    return (
+      <ThreadView
+        key={ctx.openRef}
+        taskRef={ctx.openRef}
+        target={targets.get(ctx.openRef)}
+        conv={conv}
+        wide={wide}
+        onBack={(ref) => {
+          setLastRef(ref);
+          ctx.setOpenRef(null);
+        }}
+      />
+    );
   }
-  return <ListView conv={conv} targets={targets} wide={wide} />;
+  return <ListView conv={conv} targets={targets} wide={wide} focusRef={lastRef} filter={filter} onFilter={setFilter} />;
+}
+
+/** Linha de cima do painel: mesma altura (36px) e mesma distância do topo da linha de ações da página. */
+function PanelTop({ wide, children }: { wide: boolean; children: React.ReactNode }) {
+  const ctx = useConversationsPanel();
+  return (
+    <div className={cn("flex h-9 shrink-0 items-center gap-1 pr-2 pl-4", wide ? "mt-4 sm:mt-5" : "mt-3")}>
+      {children}
+      <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label="Fechar conversas" title="Fechar" onClick={() => ctx.setPanelOpen(false)}>
+        <X />
+      </Button>
+    </div>
+  );
+}
+
+function FunctionDot({ color, className }: { color: string | undefined; className?: string }) {
+  return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", className)} style={{ backgroundColor: color ?? NO_COLOR }} />;
 }
 
 function ListView({
   conv,
   targets,
   wide,
+  focusRef,
+  filter: chosen,
+  onFilter,
 }: {
-  conv: ReturnType<typeof useConversations>;
+  conv: Conv;
   targets: Map<string, ConversationTarget>;
   wide: boolean;
+  focusRef: string | null;
+  filter: Filter | null;
+  onFilter: (f: Filter) => void;
 }) {
   const ctx = useConversationsPanel();
+  const listRef = useRef<HTMLUListElement>(null);
   const mine = conv.conversations.filter((c) => c.participating);
-  const [chosen, setChosen] = useState<Filter | null>(null);
-  const filter: Filter = chosen ?? (mine.length > 0 ? "you" : "open");
+  // Sem conversas suas, começa em Abertas (a aba vazia não serve de entrada).
+  const filter: Filter = chosen ?? (mine.length > 0 || conv.loading ? "you" : "open");
   const order = (c: ConversationSummary) => targets.get(c.ref)?.order ?? Number.MAX_SAFE_INTEGER;
+  const open = conv.conversations.filter((c) => !c.resolved);
+  const resolved = conv.conversations.filter((c) => !!c.resolved);
 
   // Para você: da mais recente para a mais antiga (já vem assim). Abertas e Resolvidas: na ordem do culto.
-  const list =
-    filter === "you"
-      ? mine
-      : conv.conversations.filter((c) => (filter === "resolved" ? !!c.resolved : !c.resolved)).sort((a, b) => order(a) - order(b));
+  const list = filter === "you" ? mine : (filter === "resolved" ? resolved : open).sort((a, b) => order(a) - order(b));
   const anyUnread = conv.conversations.some((c) => c.unread > 0);
 
   // Sair da lista apaga o destaque da tarefa.
-  useEffect(() => () => ctx.highlightTask(null), [ctx]);
+  const { highlightTask } = ctx;
+  useEffect(() => () => highlightTask(null), [highlightTask]);
 
-  function open(ref: string) {
-    ctx.highlightTask(null);
+  // Voltando de uma conversa, o foco fica na linha dela (quem navega por teclado não recomeça do topo).
+  useEffect(() => {
+    if (focusRef) listRef.current?.querySelector<HTMLElement>(`[data-ref="${CSS.escape(focusRef)}"]`)?.focus({ preventScroll: false });
+  }, [focusRef]);
+
+  function openConversation(ref: string) {
+    highlightTask(null);
     ctx.setOpenRef(ref);
-    // No painel ao lado, a tela já vai até a tarefa; na gaveta, isso fica no "Ver na liturgia".
+    // No painel ao lado, a página já vai até a tarefa; na gaveta, isso fica no "Ver na liturgia".
     if (wide) ctx.goToTask(ref);
   }
 
-  const tab = (value: Filter, label: string, count?: number) => (
+  const segment = (value: Filter, label: string, count?: number) => (
     <button
+      key={value}
       type="button"
-      aria-pressed={filter === value}
-      onClick={() => setChosen(value)}
-      className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground transition-colors aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+      role="radio"
+      aria-checked={filter === value}
+      onClick={() => onFilter(value)}
+      className={cn(
+        SEGMENT_ITEM,
+        "inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 px-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        filter === value ? SEGMENT_ON : "text-muted-foreground"
+      )}
     >
       {label}
       {!!count && (
-        <span className="min-w-4 rounded-full bg-secondary px-1 text-[10px] leading-4 font-semibold text-secondary-foreground">{count}</span>
+        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[11px] leading-none font-semibold text-secondary-foreground">
+          {count}
+        </span>
       )}
     </button>
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 px-4 pt-3 pb-2">
-        {wide && <h2 className="flex-1 font-display text-base font-semibold text-primary">Conversas</h2>}
-        <button
-          type="button"
-          disabled={!anyUnread}
-          onClick={() => conv.markRead(conv.conversations.map((c) => c.ref))}
-          className={cn(
-            "cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:cursor-default disabled:no-underline disabled:opacity-50",
-            !wide && "ml-auto"
-          )}
-        >
-          Marcar tudo como lido
-        </button>
-        {wide && (
-          <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Fechar conversas" onClick={() => ctx.setPanelOpen(false)}>
-            <X />
+      <PanelTop wide={wide}>
+        <h2 className="flex-1 font-display text-base font-semibold text-primary">Conversas</h2>
+        {anyUnread && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={ICON_BUTTON}
+            aria-label="Marcar tudo como lido"
+            title="Marcar tudo como lido"
+            onClick={() => conv.markRead(conv.conversations.filter((c) => c.unread > 0).map((c) => c.ref))}
+          >
+            <CheckCheck />
           </Button>
         )}
+      </PanelTop>
+
+      <div role="radiogroup" aria-label="Mostrar" className={cn(SEGMENT_TRACK, "mx-4 mt-3 flex shrink-0")}>
+        {segment("you", "Para você", conv.forYouUnread)}
+        {segment("open", "Abertas")}
+        {segment("resolved", "Resolvidas")}
       </div>
-      <div role="group" aria-label="Filtro" className="mx-4 mb-2 flex gap-0.5 rounded-lg bg-muted/40 p-0.5">
-        {tab("you", "Para você", conv.forYouUnread)}
-        {tab("open", "Abertas")}
-        {tab("resolved", "Resolvidas")}
-      </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto border-t border-border">
-        {list.length === 0 && (
-          <li className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {filter === "you" ? "Você ainda não comentou nesta liturgia." : filter === "resolved" ? "Nenhuma conversa resolvida." : "Nenhuma conversa aberta."}
-          </li>
-        )}
-        {list.map((c) => {
-          const t = targets.get(c.ref);
-          // Na aba "Para você" o ponto é só do que é seu; nas outras, qualquer novidade.
-          const unread = c.unread > 0 && (c.participating || filter !== "you");
-          return (
-            <li key={c.ref} className="border-b border-border/60">
-              <button
-                type="button"
-                onClick={() => open(c.ref)}
-                onMouseEnter={wide ? () => ctx.highlightTask(c.ref) : undefined}
-                onMouseLeave={wide ? () => ctx.highlightTask(null) : undefined}
-                className="grid w-full cursor-pointer grid-cols-[0.75rem_minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 px-3 py-2.5 text-left hover:bg-surface-subtle"
-              >
-                <span className="pt-1.5">
-                  {unread && (
-                    <span
-                      aria-label="Não lida"
-                      className={cn("block size-2 rounded-full", c.participating ? "bg-secondary" : "bg-muted-foreground")}
-                    />
-                  )}
-                </span>
-                <span className={cn("flex min-w-0 items-center gap-1.5 text-sm", unread ? "font-semibold" : "font-medium")}>
-                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: t?.color ?? "#6b7280" }} />
-                  <span className="truncate">{t ? `${t.fnName} · ${t.taskText}` : "Tarefa"}</span>
-                </span>
-                <span className="text-xs whitespace-nowrap text-muted-foreground">{formatCommentTime(c.lastAt)}</span>
-                <span className="col-start-2 col-end-4 truncate text-xs text-muted-foreground">
-                  {t?.where}
-                  {c.resolved && <span className="text-success-text">{t?.where ? " · " : ""}✓ resolvida por {c.resolved.byName}</span>}
-                </span>
-                <span className={cn("col-start-2 col-end-4 flex gap-1.5 text-sm", unread ? "text-foreground" : "text-muted-foreground")}>
-                  <span className="min-w-0 flex-1 truncate">
-                    {c.last.authorName}: {c.last.body}
-                  </span>
-                  {c.unread > 1 && <span className="text-xs text-muted-foreground">+{c.unread - 1}</span>}
-                </span>
-              </button>
+
+      <ul ref={listRef} className="mt-3 min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain border-t border-border">
+        {conv.loading ? (
+          [0, 1, 2].map((i) => (
+            <li key={i} aria-hidden="true" className="flex flex-col gap-2 px-4 py-3">
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-3 w-2/5" />
+              <Skeleton className="h-4 w-3/5" />
             </li>
-          );
-        })}
+          ))
+        ) : list.length === 0 ? (
+          <li>
+            <EmptyState filter={filter} />
+          </li>
+        ) : (
+          list.map((c) => (
+            <li key={c.ref}>
+              <ConversationRow
+                c={c}
+                target={targets.get(c.ref)}
+                onOpen={() => openConversation(c.ref)}
+                onHover={wide ? (on) => highlightTask(on ? c.ref : null) : undefined}
+              />
+            </li>
+          ))
+        )}
       </ul>
     </div>
   );
 }
 
+/**
+ * Uma conversa na lista. A tarefa é o título (é o que a pessoa reconhece); embaixo, de onde ela é (função e item
+ * do culto) e a última mensagem. Não lidas: título em negrito e o número delas à direita, azul nas conversas de
+ * que a pessoa participa e cinza nas dos outros.
+ */
+function ConversationRow({
+  c,
+  target,
+  onOpen,
+  onHover,
+}: {
+  c: ConversationSummary;
+  target: ConversationTarget | undefined;
+  onOpen: () => void;
+  onHover?: (on: boolean) => void;
+}) {
+  const unread = c.unread > 0;
+  const label = [
+    target ? `${target.fnName}: ${target.taskText}` : "Tarefa",
+    unread ? `${c.unread} ${c.unread === 1 ? "não lida" : "não lidas"}` : null,
+    c.resolved ? "resolvida" : null,
+    `última de ${c.last.authorName}: ${c.last.body}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <button
+      type="button"
+      data-ref={c.ref}
+      aria-label={label}
+      onClick={onOpen}
+      onMouseEnter={onHover && (() => onHover(true))}
+      onMouseLeave={onHover && (() => onHover(false))}
+      onFocus={onHover && (() => onHover(true))}
+      onBlur={onHover && (() => onHover(false))}
+      className="flex w-full cursor-pointer flex-col gap-1 px-4 py-3 text-left outline-none transition-colors duration-(--motion-swap) hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+    >
+      <span className="flex items-start gap-3">
+        <span
+          className={cn(
+            "line-clamp-2 min-w-0 flex-1 text-sm leading-5",
+            unread ? "font-semibold text-foreground" : "font-medium",
+            c.resolved && !unread && "text-muted-foreground"
+          )}
+        >
+          {target?.taskText || "Tarefa"}
+        </span>
+        <span className={cn("shrink-0 text-xs leading-5", unread && c.participating ? "font-medium text-secondary" : "text-muted-foreground")}>
+          {formatCommentTime(c.lastAt)}
+        </span>
+      </span>
+      <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted-foreground">
+        <FunctionDot color={target?.color} />
+        <span className="truncate">
+          {target ? target.fnName : "Sem função"}
+          {target?.where && ` · ${target.where}`}
+        </span>
+        {c.resolved && (
+          <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 font-medium text-success-text">
+            <Check className="size-3" aria-hidden="true" /> Resolvida
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 items-center gap-3">
+        <span className={cn("min-w-0 flex-1 truncate text-sm leading-5", unread ? "text-foreground" : "text-muted-foreground")}>
+          <span className="font-medium">{c.last.authorName}:</span> {c.last.body}
+        </span>
+        {unread && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold",
+              c.participating ? "bg-secondary text-secondary-foreground" : "bg-muted/50 text-foreground"
+            )}
+          >
+            {c.unread}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function EmptyState({ filter }: { filter: Filter }) {
+  const [title, hint] = {
+    you: ["Nada para você por enquanto", "As conversas em que você comentar aparecem aqui, com as respostas novas."],
+    open: ["Nenhuma conversa aberta", "Para comentar, toque no balão ao lado de uma tarefa na aba Mídia."],
+    resolved: ["Nenhuma conversa resolvida", "Ao resolver uma conversa, ela sai de Abertas e vem para cá."],
+  }[filter];
+  return (
+    <div className="flex flex-col items-center gap-1 px-8 py-12 text-center">
+      <span className="mb-2 flex size-10 items-center justify-center rounded-full bg-muted/30 text-muted-foreground">
+        <MessagesSquare className="size-5" aria-hidden="true" />
+      </span>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="text-sm text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
 function ThreadView({
-  ref_: ref,
+  taskRef: ref,
   target,
   conv,
   wide,
+  onBack,
 }: {
-  ref_: string;
+  taskRef: string;
   target: ConversationTarget | undefined;
-  conv: ReturnType<typeof useConversations>;
+  conv: Conv;
   wide: boolean;
+  onBack: (ref: string) => void;
 }) {
   const ctx = useConversationsPanel();
   const comments = useMediaComments(ctx.slug, true);
   const summary = conv.byRef.get(ref);
   const list = comments.comments.filter((c) => c.taskId === ref);
+  const backRef = useRef<HTMLButtonElement>(null);
+
+  // Ao abrir, o foco vai para o "voltar" (quem usa teclado sabe onde está e sai com Enter ou Esc).
+  useEffect(() => {
+    if (wide) backRef.current?.focus({ preventScroll: true });
+  }, [wide]);
+
+  // No painel ao lado, a tarefa da conversa aberta fica marcada na página (liga o que se lê ao que se vê).
+  const { highlightTask } = ctx;
+  useEffect(() => {
+    if (!wide) return;
+    highlightTask(ref);
+    return () => highlightTask(null);
+  }, [wide, ref, highlightTask]);
 
   // Aberta = lida, inclusive o que chegar enquanto ela estiver na tela.
   const unread = summary?.unread ?? 0;
@@ -211,50 +375,58 @@ function ThreadView({
     if (unread > 0) markRead([ref]);
   }, [ref, unread, markRead]);
 
+  const resolved = summary?.resolved ?? null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-1 px-2 pt-2">
-        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => ctx.setOpenRef(null)}>
-          <ChevronLeft /> Conversas
-        </Button>
-        {wide && (
-          <Button type="button" variant="ghost" size="icon" className="ml-auto size-8" aria-label="Fechar conversas" onClick={() => ctx.setPanelOpen(false)}>
-            <X />
-          </Button>
-        )}
-      </div>
-      <div className="flex items-start gap-2 border-b border-border px-4 pt-1 pb-3">
-        <span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: target?.color ?? "#6b7280" }} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{target ? `${target.fnName} · ${target.taskText}` : "Tarefa"}</p>
-          {target?.where && <p className="truncate text-xs text-muted-foreground">{target.where}</p>}
+      <PanelTop wide={wide}>
+        <div className="flex-1">
+          <button
+            ref={backRef}
+            type="button"
+            onClick={() => onBack(ref)}
+            className="-mx-1 inline-flex h-9 cursor-pointer items-center gap-1 rounded-md px-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <ArrowLeft size={14} strokeWidth={2.5} aria-hidden="true" />
+            Conversas
+          </button>
         </div>
-        {list.length > 0 && (
-          <ResolveButton resolved={summary?.resolved ?? null} onResolve={() => conv.resolve(ref)} onReopen={() => conv.reopen(ref)} />
-        )}
-      </div>
-      {!wide && (
-        <div className="flex justify-center px-4 pt-2">
+      </PanelTop>
+
+      <div className="shrink-0 border-b border-border px-4 pt-3 pb-4">
+        <h2 className="line-clamp-3 font-display text-base leading-6 font-semibold text-primary">{target?.taskText || "Tarefa"}</h2>
+        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+          <FunctionDot color={target?.color} />
+          <span className="truncate">
+            {target ? target.fnName : "Sem função"}
+            {target?.where && ` · ${target.where}`}
+          </span>
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {list.length > 0 && (
+            <ResolveButton className="h-8 px-2.5 text-sm" resolved={resolved} onResolve={() => conv.resolve(ref)} onReopen={() => conv.reopen(ref)} />
+          )}
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
+            className="text-muted-foreground hover:bg-muted/30 hover:text-foreground"
             onClick={() => {
-              ctx.setPanelOpen(false);
+              if (!wide) ctx.setPanelOpen(false);
               ctx.goToTask(ref);
             }}
           >
             <Crosshair /> Ver na liturgia
           </Button>
         </div>
-      )}
-      <CommentThread
-        fill
-        comments={list}
-        onSend={(body) => comments.add(ref, body)}
-        onEdit={comments.edit}
-        onDelete={comments.remove}
-      />
+        {resolved && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Resolvida por {resolved.byName}, {formatCommentTime(resolved.at)}. Comentar reabre.
+          </p>
+        )}
+      </div>
+
+      <CommentThread fill comments={list} onSend={(body) => comments.add(ref, body)} onEdit={comments.edit} onDelete={comments.remove} />
     </div>
   );
 }

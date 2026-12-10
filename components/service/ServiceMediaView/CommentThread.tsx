@@ -34,11 +34,13 @@ export default function CommentThread({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: number; body: string } | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pad = fill ? "px-4" : "px-3";
 
-  // Mensagem nova: rola até o fim da conversa.
+  // Mensagem nova: rola a lista (só ela, nunca a página) até o fim da conversa.
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "nearest" });
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [comments.length]);
 
   async function send() {
@@ -56,7 +58,7 @@ export default function CommentThread({
 
   return (
     <div className={`flex min-h-0 flex-col ${fill ? "flex-1" : ""}`}>
-      <div className={`flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3 ${fill ? "flex-1" : "max-h-72"}`}>
+      <div ref={listRef} className={`flex min-h-0 min-w-0 flex-col overflow-y-auto overflow-x-hidden ${pad} ${fill ? "flex-1 gap-4 py-4" : "max-h-72 gap-3 py-3"}`}>
         {comments.length === 0 && (
           <p className="text-sm text-muted-foreground">Nenhum comentário ainda. Só a equipe da Mídia e o Admin veem.</p>
         )}
@@ -129,10 +131,9 @@ export default function CommentThread({
             </div>
           </div>
         ))}
-        <div ref={endRef} />
       </div>
       <form
-        className="flex items-end gap-1.5 border-t border-border px-3 py-2.5"
+        className={`flex items-end gap-2 border-t border-border py-3 ${pad}`}
         onSubmit={(e) => {
           e.preventDefault();
           void send();

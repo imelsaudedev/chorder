@@ -21,7 +21,7 @@ const fetchConversations = async (url: string): Promise<ConversationsResponse | 
  */
 export function useConversations(slug: string | null, enabled = true) {
   const key = enabled && slug ? conversationsKey(slug) : null;
-  const { data, mutate } = useSWR<ConversationsResponse | undefined>(key, fetchConversations);
+  const { data, mutate, isLoading } = useSWR<ConversationsResponse | undefined>(key, fetchConversations);
   useAutoRevalidate((k) => k === key, { enabled: !!key });
 
   const byRef = useMemo(() => new Map((data?.conversations ?? []).map((c) => [c.ref, c])), [data]);
@@ -69,6 +69,8 @@ export function useConversations(slug: string | null, enabled = true) {
 
   return {
     conversations: data?.conversations ?? [],
+    /** Ainda sem a primeira resposta (para o esqueleto da lista). */
+    loading: isLoading,
     byRef,
     forYouUnread: data?.forYouUnread ?? 0,
     othersUnread: data?.othersUnread ?? 0,
