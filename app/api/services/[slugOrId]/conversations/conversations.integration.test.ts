@@ -12,6 +12,7 @@ const USERS = [
   { id: 'bia', name: 'Bia', roles: ['MEDIA'] },
   { id: 'adm', name: 'Adm', roles: ['ADMIN'] },
   { id: 'leo', name: 'Leo', roles: ['WORSHIP'] },
+  { id: 'gui', name: 'Gui', roles: [] },
 ] as const;
 
 function as(id: (typeof USERS)[number]['id']) {
@@ -77,10 +78,12 @@ const summary = async () => (await GET(new Request('http://localhost/x'), ctx('c
 const patch = (body: unknown) => PATCH(json(body, 'PATCH') as never, ctx('culto'));
 
 describe('central de conversas', () => {
-  it('só Mídia e Admin', async () => {
+  it('tarefas da Mídia só para Mídia e Admin; a central, para quem usa algum tipo (o Louvor usa os blocos)', async () => {
     as('leo');
-    expect((await GET(new Request('http://localhost/x'), ctx('culto'))).status).toBe(403);
+    expect((await GET(new Request('http://localhost/x'), ctx('culto'))).status).toBe(200);
     expect((await patch({ action: 'read', refs: ['t1'] })).status).toBe(403);
+    as('gui');
+    expect((await GET(new Request('http://localhost/x'), ctx('culto'))).status).toBe(403);
   });
 
   it('resposta de outra pessoa é novidade para quem participa; ler zera', async () => {
@@ -163,5 +166,57 @@ describe('conversas por tipo', () => {
     const { GET: listComments } = await import('../media/comments/route');
     const list = await (await listComments(new Request('http://localhost/x'), ctx('culto'))).json();
     expect(list.map((c: { body: string }) => c.body)).toEqual(['da Mídia']);
+  });
+});
+
+describe('conversas nos blocos da cifra', () => {
+  /** Uma música no plano do culto, com dois blocos; devolve o arranjo (cópia da liturgia) e os uids. */
+  async function songInPlan() {
+    const service = await prisma.service.findUniqueOrThrow({ where: { slug: 'culto' }, select: { id: true, plan: true } });
+    const song = await prisma.song.create({ data: { title: 'Música', slug: 'musica-blocos', lyrics: '' } });
+    const arrangement = await prisma.songArrangement.create({
+      data: {
+        songId: song.id,
+        key: 'G',
+        isServiceArrangement: true,
+        units: { create: [{ type: 'VERSE', content: 'A', order: 1 }, { type: 'CHORUS', content: 'B', order: 2 }] },
+      },
+      include: { units: { orderBy: { order: 'asc' } } },
+    });
+    const plan = service.plan as { sections: { units: unknown[] }[] };
+    plan.sections[0].units.push({ clientId: 'u2', type: 'SONG', order: 2, semitoneTranspose: 0, arrangementId: arrangement.id });
+    await prisma.service.update({ where: { id: service.id }, data: { plan: plan as never } });
+    return { arrangementId: arrangement.id, uids: arrangement.units.map((u) => u.uid) };
+  }
+  const blockComment = (ref: string, body = 'oi') => POST(json({ kind: 'song-block', taskId: ref, body }) as never, ctx('culto'));
+
+  it('o Louvor comenta nos blocos e vê só essas conversas; não comenta nas tarefas da Mídia', async () => {
+    const { arrangementId, uids } = await songInPlan();
+    const ref = `${arrangementId}:${uids[0]}`;
+    as('ana');
+    await comment('t1', 'da Mídia');
+    as('leo');
+    expect((await blockComment(ref, 'Entrada só no violão')).status).toBe(201);
+    expect((await comment('t1', 'x')).status).toBe(403);
+    const s = await summary();
+    expect(s.conversations).toHaveLength(1);
+    expect(s.conversations[0]).toMatchObject({ kind: 'song-block', ref, participating: true });
+    expect((await patch({ action: 'resolve', kind: 'song-block', ref })).status).toBe(204);
+    expect((await patch({ action: 'resolve', kind: 'media-task', ref: 't1' })).status).toBe(403);
+
+    // A Mídia vê as duas.
+    as('bia');
+    expect((await summary()).conversations.map((c: { kind: string }) => c.kind).sort()).toEqual(['media-task', 'song-block']);
+  });
+
+  it('bloco removido ou música fora do plano esconde a conversa', async () => {
+    const { arrangementId, uids } = await songInPlan();
+    as('leo');
+    await blockComment(`${arrangementId}:${uids[0]}`, 'fica');
+    await blockComment(`${arrangementId}:${uids[1]}`, 'bloco apagado');
+    await blockComment(`999999:${uids[0]}`, 'música fora do plano');
+    await prisma.songUnit.deleteMany({ where: { arrangementId, uid: uids[1] } });
+    const s = await summary();
+    expect(s.conversations.map((c: { ref: string }) => c.ref)).toEqual([`${arrangementId}:${uids[0]}`]);
   });
 });

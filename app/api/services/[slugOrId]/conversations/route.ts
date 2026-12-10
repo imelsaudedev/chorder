@@ -1,4 +1,4 @@
-import { MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
+import { MEDIA_TASK, SONG_BLOCK, songBlockRef, type ConversationKind } from "@/lib/conversation-kinds";
 import { activeMediaTaskIds, conversationPatchSchema, summarizeConversations } from "@/lib/conversations";
 import { loadCommentContext } from "@/lib/media-comments-server";
 import { getServiceMedia } from "@/lib/service-media";
@@ -11,7 +11,27 @@ import { NextRequest } from "next/server";
 /** Referências que ainda existem, por tipo: conversa de algo removido não aparece (o comentário fica no banco). */
 const ACTIVE_REFS: Record<ConversationKind, (serviceId: number) => Promise<Set<string>>> = {
   [MEDIA_TASK]: async (serviceId) => activeMediaTaskIds((await getServiceMedia(serviceId)).data),
+  // Blocos das cifras das músicas que estão no plano (música ou bloco removido esconde a conversa).
+  [SONG_BLOCK]: async (serviceId) => {
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { plan: true } });
+    const ids = planArrangementIds(service?.plan);
+    if (ids.length === 0) return new Set();
+    const units = await prisma.songUnit.findMany({ where: { arrangementId: { in: ids } }, select: { arrangementId: true, uid: true } });
+    return new Set(units.map((u) => songBlockRef(u.arrangementId, u.uid)));
+  },
 };
+
+/** Arranjos (cópias da liturgia) das músicas do plano. */
+function planArrangementIds(plan: unknown): number[] {
+  const sections = (plan as { sections?: { units?: { arrangementId?: unknown }[] }[] } | null)?.sections;
+  const ids = new Set<number>();
+  for (const section of Array.isArray(sections) ? sections : []) {
+    for (const unit of Array.isArray(section?.units) ? section.units : []) {
+      if (typeof unit?.arrangementId === "number") ids.add(unit.arrangementId);
+    }
+  }
+  return [...ids];
+}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slugOrId: string }> }) {
   const ctx = await loadCommentContext((await params).slugOrId);

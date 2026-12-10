@@ -18,7 +18,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStorage, writeStorage } from "@/hooks/useLocalStorageState";
 import { ListOrdered, Loader2, Lock, MonitorPlay, Music, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MEDIA_TASK, usableKinds } from "@/lib/conversation-kinds";
 import LeaderAvatars from "@/components/service/LeaderAvatars";
 import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
 import { toast } from "sonner";
@@ -43,6 +44,8 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   const viewer = useViewer();
   const [crewOpen, setCrewOpen] = useState(false);
   const showMediaTab = viewer.canEditServiceMedia && service?.scope !== "PERSONAL";
+  // Central de conversas (liturgia da igreja): tarefas da Mídia para Mídia e Admin, blocos da cifra também para o Louvor.
+  const conversationKinds = useMemo(() => usableKinds(viewer.roles), [viewer.roles]);
   // A equipe do dia aparece no botão (fotos): é o mesmo dado da aba Mídia (o SWR divide a consulta).
   const media = useServiceMedia(service?.slug ?? null, showMediaTab && view === "midia");
   const crewPeople = [...new Map(media.data?.crew.map((m) => [m.userId ?? `nome:${m.name}`, m]) ?? []).values()].map((m) => ({
@@ -109,9 +112,10 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
 
   return (
     <ConversationsProvider
-      enabled={!!service && showMediaTab}
+      enabled={!!service && service.scope !== "PERSONAL" && conversationKinds.length > 0}
+      kinds={conversationKinds}
       slug={service?.slug ?? null}
-      showMediaTab={() => handleViewChange("midia")}
+      showTab={(kind) => handleViewChange(kind === MEDIA_TASK ? "midia" : "cifras")}
     >
     <ConversationsLayout panel={<ConversationsPanel service={service} />}>
     <ServiceConfigProvider>

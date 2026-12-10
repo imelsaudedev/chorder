@@ -130,6 +130,17 @@ describe("conversationPatchSchema", () => {
   it("sem tipo vale a Mídia (aba antiga); tipo desconhecido é recusado", () => {
     const parsed = conversationPatchSchema.safeParse({ action: "resolve", ref: "a" });
     expect(parsed.success && parsed.data.kind).toBe("media-task");
-    expect(conversationPatchSchema.safeParse({ action: "resolve", kind: "song-block", ref: "a" }).success).toBe(false);
+    expect(conversationPatchSchema.safeParse({ action: "resolve", kind: "outro", ref: "a" }).success).toBe(false);
+  });
+});
+
+describe("tipos de conversa", () => {
+  it("blocos da cifra: Louvor, Mídia e Admin; tarefas da Mídia: só Mídia e Admin", async () => {
+    const { usableKinds, songBlockRef } = await import("./conversation-kinds");
+    expect(usableKinds(["WORSHIP"])).toEqual(["song-block"]);
+    expect(usableKinds(["MEDIA"])).toEqual(["media-task", "song-block"]);
+    expect(usableKinds(["ADMIN"])).toEqual(["media-task", "song-block"]);
+    expect(usableKinds([])).toEqual([]);
+    expect(songBlockRef(12, "abc")).toBe("12:abc");
   });
 });

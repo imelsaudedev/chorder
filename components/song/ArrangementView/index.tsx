@@ -13,6 +13,9 @@ type ArrangementViewProps = {
   footer?: ReactNode;
   /** Mostra o botão de minimizar em cada bloco (tela normal e Modo Palco). Fora disso (pré-visualizações) fica desligado. */
   collapsible?: boolean;
+  /** Repassados pra ColumnViewer: comentários no bloco (só a aba Cifras da liturgia). */
+  renderUnitAction?: (index: number, label: string) => ReactNode;
+  unitAnchor?: (index: number) => string | undefined;
 };
 
 /** Ações expostas via ref — o mapa da música vive FORA daqui (pode haver mais de uma cópia, ex.: inline + cabeçalho fixo) e aciona a mesma rolagem. */
@@ -24,7 +27,7 @@ export type ArrangementViewHandle = {
 };
 
 const ArrangementView = forwardRef<ArrangementViewHandle, ArrangementViewProps>(function ArrangementView(
-  { arrangement, footer, collapsible = false },
+  { arrangement, footer, collapsible = false, renderUnitAction, unitAnchor },
   ref,
 ) {
   const { density, fontSize, columns, transpose, mode, enharmonicPreference } = useSongConfig();
@@ -86,6 +89,8 @@ const ArrangementView = forwardRef<ArrangementViewHandle, ArrangementViewProps>(
         onUnitRef={(index, el) => { unitRefs.current[index] = el; }}
         collapsedUnits={collapsible ? collapsedUnits : undefined}
         onToggleCollapse={collapsible ? toggleCollapse : undefined}
+        renderUnitAction={renderUnitAction}
+        unitAnchor={unitAnchor}
       />
     </div>
   );

@@ -26,6 +26,7 @@ import { useEffect, useRef, useState } from "react";
 import { isServiceKey } from "./isServiceKey";
 import { ServiceEditAccessProvider } from "./ServiceEditAccess";
 import ServiceSongUnitView from "./ServiceSongUnitView";
+import { useSongBlockComments } from "./useSongBlockComments";
 import { useServiceTransposes } from "./useServiceTransposes";
 
 type ServiceViewProps = {
@@ -55,6 +56,8 @@ export default function ServiceView({ service, openStageAsRoteiro = false, onRot
   const { isOpen: isAudioOpen, close: closeAudio } = useAudioPlayer();
   const { close: closeYoutube } = useYoutubePlayer();
   const isMediaOpen = useMediaBarOpen();
+  // Balão de comentários em cada bloco da cifra (só aqui, na tela normal; o Modo Palco não tem).
+  const blockComments = useSongBlockComments();
   const [isStageMode, setIsStageMode] = useState(false);
   // Música em que o Modo Palco abre e, ao sair, onde a tela normal volta.
   const [stageIndex, setStageIndex] = useState(0);
@@ -266,6 +269,7 @@ export default function ServiceView({ service, openStageAsRoteiro = false, onRot
                     unit={entry.unit}
                     transpose={transposes[entry.songIndex] ?? 0}
                     onTransposeChange={(value) => setTranspose(entry.songIndex, value)}
+                    blockComments={blockComments.forArrangement}
                     onUnsavedEditChange={(hasUnsavedEdit) =>
                       setUnsavedEdits((prev) =>
                         prev.map((v, i) => (i === entry.songIndex ? hasUnsavedEdit : v))
