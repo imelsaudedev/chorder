@@ -1,20 +1,21 @@
 "use client";
 
 import ResponsiveModal from "@/components/common/ResponsiveModal";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import type { MediaCommentView } from "@/lib/media-comments";
 import { useConversationsPanel } from "@/components/service/conversations/ConversationsProvider";
 import ResolveButton from "@/components/service/conversations/ResolveButton";
-import { Check, MessageCircle, MessageCirclePlus, PanelRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { formatCommentTime, type MediaCommentView } from "@/lib/media-comments";
+import { cn } from "@/lib/utils";
+import { Check, CircleCheck, MessageCircle, MessageCirclePlus, PanelRight, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CommentThread from "./CommentThread";
 
 type Props = {
   taskId: string;
   /** Cor do balão: preto (normal), azul (resposta nova para quem participa), vazado com ✓ (resolvida). */
   state?: "normal" | "new" | "resolved";
-  resolved?: { byName: string } | null;
+  resolved?: { byName: string; at?: string } | null;
   /** A conversa foi aberta (marca como lida). */
   onOpened?: () => void;
   onResolve?: () => void;
@@ -29,10 +30,15 @@ type Props = {
   onDelete: (id: number) => Promise<boolean>;
 };
 
+/** Botão de ícone do cabeçalho do balão: 28px, realce neutro. */
+const HEAD_ICON =
+  "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
 /**
  * Comentários de uma tarefa da aba Mídia. Com comentários, um marcador (balão com o número) sempre visível; sem,
  * um balão que aparece ao passar o mouse na tarefa (sempre visível em tela de toque, onde não há "passar o mouse").
- * A conversa abre num balão preso à tarefa a partir de 640px, e numa gaveta de baixo no celular.
+ * A conversa abre num balão preso à linha da tarefa a partir de 640px (abre embaixo do texto inteiro, sem cobri-lo),
+ * e numa gaveta de baixo no celular. No balão, a tarefa já está à vista: o cabeçalho traz só a função e as ações.
  */
 export default function TaskComments({
   taskId,
@@ -52,7 +58,15 @@ export default function TaskComments({
   const desktop = useMediaQuery("(min-width: 1024px)");
   const panel = useConversationsPanel();
   const count = comments.length;
-  const title = `${fnName} · ${label}`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // O balão se prende à linha inteira da tarefa (não ao marcador), para abrir embaixo do texto todo. A linha é um
+  // elemento de verdade: o posicionamento acompanha rolagem e mudança de tamanho.
+  const [row, setRow] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setRow(triggerRef.current?.closest<HTMLElement>("[data-media-task]") ?? null);
+  }, []);
+  const anchorRef = useMemo(() => ({ current: row }), [row]);
 
   function setOpen(next: boolean) {
     // O balão sempre abre o balão. Se a central estava numa conversa, ela volta para a lista: a mesma conversa não
@@ -64,34 +78,17 @@ export default function TaskComments({
     }
   }
 
-  // Atalho do balão para a central (só no computador, onde ela fica ao lado; no celular as duas são gavetas).
-  const toPanel = panel.enabled && desktop && count > 0 && (
-    <button
-      type="button"
-      aria-label="Abrir na central de conversas"
-      title="Abrir na central"
-      onClick={() => {
-        setOpenState(false);
-        panel.openInPanel(taskId);
-      }}
-      className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
-      <PanelRight className="size-4" aria-hidden="true" />
-    </button>
-  );
-
   // Mensagem nova chegando com a conversa aberta também conta como lida.
   useEffect(() => {
     if (open && state === "new") onOpened?.();
   }, [open, state, onOpened]);
 
-  const resolveButton = count > 0 && onResolve && onReopen && (
-    <ResolveButton resolved={resolved} onResolve={onResolve} onReopen={onReopen} />
-  );
+  const canResolve = count > 0 && !!onResolve && !!onReopen;
 
   const trigger =
     count > 0 ? (
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(!open)}
         aria-label={`${count} ${count === 1 ? "comentário" : "comentários"} em ${label}${state === "new" ? ", com resposta nova" : state === "resolved" ? ", resolvida" : ""}. Abrir a conversa`}
@@ -110,6 +107,7 @@ export default function TaskComments({
       </button>
     ) : (
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(!open)}
         aria-label={`Comentar ${label}`}
@@ -121,6 +119,20 @@ export default function TaskComments({
       </button>
     );
 
+  // Faixa de resolvida: diz quem resolveu e oferece reabrir ali mesmo (a cor da pílula sozinha é discreta demais).
+  const resolvedBar = resolved && canResolve && (
+    <div className="flex items-center gap-1.5 border-b border-success-border bg-success-subtle px-3 py-1.5 text-xs text-success-text">
+      <Check className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">
+        Resolvida por {resolved.byName}
+        {resolved.at && `, ${formatCommentTime(resolved.at)}`}
+      </span>
+      <button type="button" onClick={onReopen} className="shrink-0 cursor-pointer font-medium underline underline-offset-2 hover:no-underline">
+        Reabrir
+      </button>
+    </div>
+  );
+
   const thread = <CommentThread comments={comments} {...actions} />;
 
   if (!wide) {
@@ -128,8 +140,13 @@ export default function TaskComments({
       <>
         {trigger}
         {open && (
-          <ResponsiveModal open onOpenChange={setOpen} title={title}>
-            {resolveButton && <div className="-mt-2 flex px-4 pb-2">{resolveButton}</div>}
+          <ResponsiveModal open onOpenChange={setOpen} title={`${fnName} · ${label}`}>
+            {canResolve && !resolved && (
+              <div className="-mt-2 flex px-4 pb-2">
+                <ResolveButton resolved={null} onResolve={onResolve!} onReopen={onReopen!} />
+              </div>
+            )}
+            {resolvedBar}
             {thread}
           </ResponsiveModal>
         )}
@@ -139,14 +156,59 @@ export default function TaskComments({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
+      {row && <PopoverAnchor virtualRef={anchorRef as React.RefObject<HTMLElement>} />}
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="end" className="w-[22rem] p-0" aria-label={`Conversa sobre ${label}`}>
-        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
-          {resolveButton}
-          {toPanel}
+      <PopoverContent
+        align="end"
+        sideOffset={6}
+        collisionPadding={12}
+        className="w-[22rem] overflow-hidden p-0"
+        aria-label={`Conversa sobre ${label}`}
+        // O foco vai para o campo de resposta (não para o primeiro ícone do cabeçalho): abrir é para ler e responder.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+        }}
+      >
+        <div className="flex h-11 items-center gap-1 border-b border-border pr-1.5 pl-3">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          <span className="ml-1 min-w-0 flex-1 truncate text-sm font-medium">{fnName}</span>
+          {canResolve && (
+            <button
+              type="button"
+              aria-pressed={!!resolved}
+              aria-label={resolved ? "Reabrir a conversa" : "Resolver a conversa"}
+              title={resolved ? "Resolvida. Tocar reabre" : "Resolver"}
+              onClick={resolved ? onReopen : onResolve}
+              className={cn(HEAD_ICON, resolved && "text-success-text hover:bg-success-subtle hover:text-success-text")}
+            >
+              {resolved ? (
+                <CircleCheck className="size-[18px] fill-success-text text-background" aria-hidden="true" />
+              ) : (
+                <CircleCheck className="size-[18px]" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          {/* Atalho para a central (só no computador, onde ela fica ao lado). */}
+          {panel.enabled && desktop && count > 0 && (
+            <button
+              type="button"
+              aria-label="Abrir na central de conversas"
+              title="Abrir na central"
+              onClick={() => {
+                setOpenState(false);
+                panel.openInPanel(taskId);
+              }}
+              className={HEAD_ICON}
+            >
+              <PanelRight className="size-4" aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" aria-label="Fechar" title="Fechar" onClick={() => setOpen(false)} className={HEAD_ICON}>
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
+        {resolvedBar}
         {thread}
       </PopoverContent>
     </Popover>

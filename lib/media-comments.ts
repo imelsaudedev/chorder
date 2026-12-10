@@ -73,3 +73,14 @@ export function countByTask(comments: Pick<MediaCommentView, "taskId">[]): Recor
   for (const c of comments) out[c.taskId] = (out[c.taskId] ?? 0) + 1;
   return out;
 }
+
+/** Minutos em que comentários seguidos da mesma pessoa aparecem juntos, sem repetir foto e nome. */
+export const COMMENT_GROUP_MINUTES = 5;
+
+/** O comentário continua o anterior (mesma pessoa, poucos minutos depois): a tela não repete foto e nome. */
+export function continuesPrevious(prev: MediaCommentView | undefined, cur: MediaCommentView): boolean {
+  if (!prev) return false;
+  const sameAuthor = prev.author.id !== null ? prev.author.id === cur.author.id : prev.author.name === cur.author.name;
+  const gap = new Date(cur.createdAt).getTime() - new Date(prev.createdAt).getTime();
+  return sameAuthor && gap >= 0 && gap <= COMMENT_GROUP_MINUTES * 60_000;
+}

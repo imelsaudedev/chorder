@@ -565,8 +565,8 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     renderView(["MEDIA"]);
     await screen.findByText("Subir o microfone");
     fireEvent.click(screen.getByRole("button", { name: "Comentar Subir o microfone" }));
-    expect(await screen.findByText(/Nenhum comentário ainda/)).toBeInTheDocument();
-    const reply = screen.getByLabelText("Responder");
+    expect(await screen.findByText(/Só a equipe da Mídia e o Admin veem/)).toBeInTheDocument();
+    const reply = screen.getByLabelText("Escrever comentário");
     fireEvent.change(reply, { target: { value: "Microfone 3 falhando" } });
     fireEvent.keyDown(reply, { key: "Enter" });
     expect(await screen.findByText("Microfone 3 falhando")).toBeInTheDocument();
@@ -583,16 +583,19 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     renderView(["MEDIA"]);
     fireEvent.click(await screen.findByRole("button", { name: "2 comentários em Subir o microfone. Abrir a conversa" }));
     await screen.findByText("Comentário da Ana");
-    // só um par Editar/Apagar: o do próprio comentário
-    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    // Editar e Apagar ficam no menu ⋯, que só existe no comentário de quem pode (o da Ana não tem)
+    expect(screen.queryByRole("button", { name: "Ações do comentário de Ana" })).toBeNull();
+    const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "Ações do comentário de Você" }), { key: "Enter" });
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Editar" }));
     fireEvent.change(screen.getByLabelText("Editar comentário"), { target: { value: "Meu comentário (corrigido)" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(screen.getByText("Meu comentário (corrigido)")).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText(/editado/)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
-    expect(screen.getByText("Apagar este comentário?")).toBeInTheDocument();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Apagar" }));
+    expect(await screen.findByText("Apagar este comentário?")).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Apagar" }));
     await waitFor(() => expect(screen.queryByText("Meu comentário (corrigido)")).toBeNull());
     expect(serverComments.map((c) => c.id)).toEqual([1]);
