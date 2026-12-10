@@ -133,3 +133,49 @@ describe('POST /api/arrangements/[id] — "Só nesta liturgia" para quem não ed
     expect(await unitsOf(f.originalId)).toEqual(['Editado']);
   });
 });
+
+describe('POST /api/arrangements/[id] — uid dos blocos', () => {
+  let f: Fixture;
+  beforeEach(async () => {
+    f = await setup();
+  });
+
+  it('o uid enviado é o que fica gravado (sobrevive ao salvamento, que recria as linhas)', async () => {
+    as('dona');
+    const body = payload(f.copyId, 'Com uid', {
+      units: [
+        { content: 'Um', type: 'BLOCK', order: 1, notes: null, repeatCount: 1, uid: 'bloco-a' },
+        { content: 'Dois', type: 'BLOCK', order: 2, notes: null, repeatCount: 1, uid: 'bloco-b' },
+      ],
+    });
+    expect((await save(f.copyId, body)).status).toBe(200);
+    // reordena: os uids acompanham os blocos
+    const reordered = payload(f.copyId, 'x', {
+      units: [
+        { content: 'Dois', type: 'BLOCK', order: 1, notes: null, repeatCount: 1, uid: 'bloco-b' },
+        { content: 'Um corrigido', type: 'BLOCK', order: 2, notes: null, repeatCount: 1, uid: 'bloco-a' },
+      ],
+    });
+    expect((await save(f.copyId, reordered)).status).toBe(200);
+    const rows = await prisma.songUnit.findMany({ where: { arrangementId: f.copyId }, orderBy: { order: 'asc' } });
+    expect(rows.map((r) => [r.uid, r.content])).toEqual([
+      ['bloco-b', 'Dois'],
+      ['bloco-a', 'Um corrigido'],
+    ]);
+  });
+
+  it('aba aberta antes do deploy (sem uid) continua salvando; uid repetido vira outro', async () => {
+    as('dona');
+    expect((await save(f.copyId, payload(f.copyId, 'Sem uid'))).status).toBe(200);
+    const repeated = payload(f.copyId, 'x', {
+      units: [
+        { content: 'Um', type: 'BLOCK', order: 1, notes: null, repeatCount: 1, uid: 'igual' },
+        { content: 'Dois', type: 'BLOCK', order: 2, notes: null, repeatCount: 1, uid: 'igual' },
+      ],
+    });
+    expect((await save(f.copyId, repeated)).status).toBe(200);
+    const uids = (await prisma.songUnit.findMany({ where: { arrangementId: f.copyId }, orderBy: { order: 'asc' } })).map((r) => r.uid);
+    expect(uids[0]).toBe('igual');
+    expect(uids[1]).not.toBe('igual');
+  });
+});

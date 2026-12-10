@@ -99,9 +99,11 @@ export type ClientArrangement = Omit<
   units?: ClientSongUnit[];
   audios: ClientArrangementAudio[];
 };
-export type ClientSongUnit = Omit<SongUnit, "id" | "arrangementId"> & {
+export type ClientSongUnit = Omit<SongUnit, "id" | "arrangementId" | "uid"> & {
   id?: number;
   arrangementId?: number;
+  /** Id estável do bloco. Opcional aqui: dados antigos no aparelho não o têm; o servidor preenche. */
+  uid?: string;
 };
 export type ClientServiceUnit = {
   id?: number;

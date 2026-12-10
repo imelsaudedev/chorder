@@ -29,7 +29,7 @@ const ArrangementView = forwardRef<ArrangementViewHandle, ArrangementViewProps>(
 ) {
   const { density, fontSize, columns, transpose, mode, enharmonicPreference } = useSongConfig();
   const unitRefs = useRef<(HTMLElement | null)[]>([]);
-  const [collapsedUnits, toggleCollapse] = useCollapsedUnits(arrangement?.id);
+  const [collapsedUnits, toggleCollapse] = useCollapsedUnits(arrangement?.id, arrangement?.units);
 
   // Rola até o bloco tocado no mapa + destaque breve (scroll-target-flash,
   // já com prefers-reduced-motion tratado em globals.css).

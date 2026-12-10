@@ -3,6 +3,7 @@
 import { transposeChord } from "@/chopro/music";
 import { SongConfigContext } from "@/components/config/SongConfig";
 import BlockEditor from "@/components/song/BlockEditor";
+import { withUnitUids } from "@/lib/song-unit-uid";
 import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 import { ClientSongUnit } from "@/prisma/models";
 import { useContext } from "react";
@@ -57,7 +58,8 @@ export default function BlockEditorFormBridge({
         enharmonicPreference={songConfig?.enharmonicPreference ?? null}
         density={songConfig?.density ?? "normal"}
         onChangeUnits={(next) =>
-          setValue("units", next, { shouldDirty: true, shouldValidate: true })
+          // Defesa: todo bloco sai daqui com uid e sem repetido (a validação exige o uid).
+          setValue("units", withUnitUids(next), { shouldDirty: true, shouldValidate: true })
         }
       />
     </div>

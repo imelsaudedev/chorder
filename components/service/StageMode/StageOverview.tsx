@@ -143,7 +143,7 @@ export default function StageOverview({
 
   const songUnits = arrangement?.units ?? [];
   // Blocos minimizados (os mesmos da tela normal e da rolagem): sobra espaço, então o encaixe refaz.
-  const [collapsedUnits, toggleCollapse] = useCollapsedUnits(arrangement?.id);
+  const [collapsedUnits, toggleCollapse] = useCollapsedUnits(arrangement?.id, arrangement?.units);
   const collapsedKey = Array.from(collapsedUnits)
     .sort((a, b) => a - b)
     .join(",");

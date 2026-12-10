@@ -1,3 +1,4 @@
+import { newUnitUid } from "@/lib/song-unit-uid";
 import { ClientSongUnit } from "@/prisma/models";
 
 // Operações puras sobre a lista de blocos — cada uma devolve um array novo
@@ -20,7 +21,7 @@ function reassignOrder(units: ClientSongUnit[]): ClientSongUnit[] {
 // de novo (achado em teste manual: "a experiência de adicionar unidade
 // assume modo texto" — a causa raiz era essa, não uma escolha de UX).
 function blankUnit(): ClientSongUnit {
-  return { type: "BLOCK", content: " ", notes: null, repeatCount: 1, order: 0 };
+  return { type: "BLOCK", content: " ", notes: null, repeatCount: 1, order: 0, uid: newUnitUid() };
 }
 
 export function moveUnitUp(units: ClientSongUnit[], index: number): ClientSongUnit[] {
@@ -71,7 +72,10 @@ export function duplicateUnit(units: ClientSongUnit[], index: number): ClientSon
   const unit = units[index];
   if (!unit) return units;
   const next = units.slice();
-  next.splice(index + 1, 0, { ...unit });
+  // A cópia é outro bloco: uid novo (sem isso, comentários e blocos minimizados valeriam para os dois). Também
+  // sem o id do banco, que é do original.
+  const { id: _id, ...rest } = unit;
+  next.splice(index + 1, 0, { ...rest, uid: newUnitUid() });
   return reassignOrder(next);
 }
 

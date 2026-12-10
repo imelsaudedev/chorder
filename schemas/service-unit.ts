@@ -7,9 +7,13 @@ import { songUnitSchema } from "./song-unit";
 // (o servidor só o usa para copiar blocos ao criar o arranjo do culto). Blocos com
 // conteúdo vazio existem em arranjos antigos/importados; a regra de "conteúdo
 // obrigatório" vale ao editar uma música, não deve impedir de salvar o culto.
+// O uid do bloco é opcional aqui (só validação do servidor, não formulário): rascunhos de liturgia guardados no
+// aparelho antes do uid existir não o têm; `syncPlanArrangements` preenche ao copiar (lib/song-unit-uid.ts).
 const embeddedArrangementSchema = arrangementSchema
   .innerType()
-  .extend({ units: z.array(songUnitSchema.extend({ content: z.string() })).optional() });
+  .extend({
+    units: z.array(songUnitSchema.extend({ content: z.string(), uid: z.string().max(64).optional() })).optional(),
+  });
 
 export const serviceUnitTypeSchema = z.enum([
   "SONG",

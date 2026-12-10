@@ -114,7 +114,9 @@ export default function BlockEditor({
             <ColumnDropZone key={`column-${columnIdx}`} columnEndIndex={columnEndIndex} onMoveUnit={handleMoveUnit}>
               {column.map(({ unit, index }) => (
                 <BlockShell
-                  key={`${index}-${unit.type}`}
+                  // O bloco segue o uid (o estado dele, como notas abertas e modo texto, vai junto ao reordenar);
+                  // trocar o tipo ainda remonta. Sem uid (dado antigo), a posição.
+                  key={`${unit.uid ?? index}-${unit.type}`}
                   unit={unit}
                   index={index}
                   number={numbers[index]}
