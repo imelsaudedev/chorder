@@ -77,16 +77,16 @@ Base de 4px; degraus preferidos: **4, 8, 12, 16, 24, 32, 48**.
 | Token | Mobile / sm / lg | Utilitário | Uso |
 |---|---|---|---|
 | `--page-x` | 20 / 32 / 48 | `px-page`, `-mx-page`, `scroll-px-page` | margem lateral única das telas |
-| `--space-title-bottom` | 16 / 24 | `pb-[var(--space-title-bottom)]` | do título até o primeiro elemento |
+| `--space-title-bottom` | 24 | `pb-[var(--space-title-bottom)]` | do título até o primeiro elemento |
 | `--space-section` | 32 | `mt-[var(--space-section)]` | entre seções |
 
 ### Ritmo vertical de uma tela de lista (Músicas e Liturgias)
 
 ```
 topo
-  ↓ posição fixa do h1 (64px do topo no desktop)
+  ↓ 32 no celular (sem linha do voltar); no desktop, posição fixa do h1 (88px: 20 + linha de 36 + 32)
 título (PageTitleBlock)  [ações à direita, na linha do título]
-  ↓ --space-title-bottom (16 / 24)
+  ↓ --space-title-bottom (24)
 Section ─ h2
   ↓ 16                      (Section: mt-4 nos filhos)
 barra de filtros             (sticky; py-2 interno)
@@ -105,6 +105,7 @@ lista (cartão)
 Título (h1) com **ações na mesma linha**, à direita. A ação principal (`Button variant="secondary"`, ex.: "Nova música",
 "Nova liturgia") aparece a partir do tablet; **no celular vale o botão flutuante** (`FloatingAddLink mobileOnly`).
 Ação secundária (ex.: "Modelos") é `outline`, só o ícone no celular.
+**Topo (dez/2026):** com voltar, padding de 20px em cima (como nas laterais), a linha de 36px e 20 / 32 até o título. Sem voltar, no celular o título fica a 32px do topo; do tablet em diante a linha do voltar é reservada mesmo vazia, para o h1 ficar sempre na mesma altura (88px). Do título ao conteúdo, 24px em todas as larguras.
 
 ### Cabeçalho da liturgia (30/11/2026): consulta e edição
 Mesma estrutura em `ServiceHeader` e `ServicePlanHeader`; o bloco de data e nomes é `ServiceMetaLines`.
@@ -112,7 +113,7 @@ Mesma estrutura em `ServiceHeader` e `ServicePlanHeader`; o bloco de data e nome
 - **Linha de cima** (36px): voltar à esquerda; ações à direita (`ghost` com realce neutro `bg-muted/30`, vão de 4px; a **caixa** do botão alinha na margem, sem margem negativa, então o ícone fica 8 a 10px para dentro, como nos botões com fundo). O **Layout** da aba Cifras, na linha das abas, é `soft`: Holyrics (só Mídia e Admin, culto da igreja; ponto laranja quando há música sem vínculo), Compartilhar e Editar. No celular só o ícone (quadrado de 36px); do tablet em diante, ícone e rótulo. Sem setas de culto anterior e próximo.
 - **Título** inteiro (`heading-xl`: 28 / 32 / 40), quebrando em linhas.
 - **Data, "Dirigido por" e "Sermão por"**: `caption` 14px (linha 20), 16px (linha 24) a partir do tablet; nomes em 500. Marca de 20px (calendário num círculo; fotos de quem dirige e prega), 8px até o texto. No celular (abaixo de 640px), **sempre uma por linha** (4px entre elas). Do tablet em diante, **numa linha só quando as três cabem** (16px entre elas), nunca 2 + 1 (`useFitsOneLine`). Sem a informação, ela não aparece.
-- **Espaços:** topo 16 / 20; ações → título 6 / 8; título → data 12 (o bloco de três linhas pede mais ar que o subtítulo das listas, que usa 4 / 8); depois do bloco, `--space-title-bottom` (16 / 24); abas → primeira seção 24.
+- **Espaços:** topo 20; ações → título 20 / 32 (dez/2026: o título pedia mais ar; vale para todo cabeçalho com a linha do voltar: `PageTitleBlock`, `PageHeader`, `ServiceHeader`, `ServicePlanHeader`); título → data 12 (o bloco de três linhas pede mais ar que o subtítulo das listas, que usa 4 / 8); depois do bloco, `--space-title-bottom` (24); abas → primeira seção 24.
 - **Rascunho:** faixa de aviso (`warning-subtle`, borda `warning-border`, texto `warning-text`), uma linha (cadeado, "Rascunho · não publicado", Publicar `sm`), `py-2 pl-3 pr-2`.
 - **Edição:** fundo `bg-muted/30`, "Editando roteiro" no lugar do voltar (sair é o Cancelar do rodapé), botão **Editar dados**, selo "Rascunho" (12px) e progresso. Ao rolar a lista encolhe para uma linha de 56px (título em `heading-md` 16 / 17 / 18, "n de n" e o lápis); só quando a rolagem que sobra é maior que a altura liberada.
 - **Apagar liturgia** fica no fim da gaveta "Editar dados", com confirmação.
@@ -161,7 +162,7 @@ próprio e comentário só naquela liturgia (`metadata.title` e `metadata.commen
 **Leitura:** linha do tempo sem cartões (`UnitRowContent`), descrição inteira.
 
 **Edição** (editor de culto e de modelo, 01/12/2026): cada item é um cartão (`rounded-lg border`, vão de 8px, margem interna 12px).
-- Colunas: alça 36px (altura toda, é a única área que arrasta; o desenho fica no topo, alinhado ao ícone do tipo) | horário 48px | ícone 36px | texto. **Fontes iguais às da leitura** (horário e título `font-display` 16/22; duração, subtítulo e descrição 14/20); só a descrição é limitada a 2 linhas.
+- Colunas: alça 36px (altura toda, é a única área que arrasta; o desenho fica no topo, alinhado ao ícone do tipo) | horário 48px | ícone 36px | texto. **Fontes iguais às da leitura** (horário, **nome do tipo** e título `font-display` 16/22 semibold, na mesma linha de base; o nome do tipo na cor dele; duração, subtítulo e descrição 14/20); só a descrição é limitada a 2 linhas.
 - **Pendente:** cartão `bg-warning-subtle border-warning-border` e o que falta em `warning-text` 12px, peso normal, com ícone de alerta. Sem ponto sobre o ícone. Item sem título mostra a chamada ("Adicione uma fala") no lugar dele, **na mesma fonte do título**, em cinza.
 - **Remover:** lixeira no canto do cartão, alinhada ao ícone; sempre visível no toque, ao passar por cima com mouse. **Inserir no meio:** só com mouse ("Adicionar item" no vão); no toque, adiciona no fim e arrasta.
 - **Fundo:** área da lista e do painel em `bg-muted/10`, gradação do `bg-muted/30` do cabeçalho; cartões, botões tracejados e a **barra de salvar** (sempre) em `bg-background`. Ícones soltos sobre o cinza não têm fundo próprio.
@@ -238,6 +239,8 @@ No painel de cada item do modelo (só no modo modelo), uma seção fixa embaixo,
 
 ### Blocos da cifra
 Cores por tipo em `components/song/unit-colors.ts` (ver 6.3 para a versão escura proposta).
+
+**Cabeçalho do bloco com comentários (aba Cifras da liturgia, dez/2026):** altura de 2.75em (44px na fonte padrão, como o cabeçalho do balão que abre dele; 2.25em no compacto), com nome, repetição, balão e minimizar centralizados na altura. A página da música e o Modo Palco mantêm o cabeçalho mais baixo. O marcador com comentários usa as cores do bloco (as mesmas da pílula de repetição, `repeatBadge`) e o botão de comentar, a cor do texto do bloco; novidade (azul) e resolvida (vazada) não mudam.
 
 ## 6. Modo escuro
 

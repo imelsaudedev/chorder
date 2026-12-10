@@ -73,6 +73,8 @@ export default function ColumnViewer({
   const { columns, columnData } = useColumnData(distributionUnits, columnConfig);
   const gridColsClass = getGridColumnClass(mode, columns);
   const isTextMode = mode === "text";
+  const isCompact = density === "compact";
+  const headWithAction = !!renderUnitAction && !isTextMode;
   let globalIndex = -1;
 
   return (
@@ -134,11 +136,17 @@ export default function ColumnViewer({
               >
                 <div
                   className={clsx(
-                    "flex items-baseline gap-1 select-none",
+                    "flex gap-1 select-none",
                     unitClasses.text,
                     {
+                      "items-baseline": !headWithAction,
                       "px-0 py-[0.5em]": isTextMode,
-                      "px-[var(--block-px)] pt-[var(--block-pt)] pb-[0.5em]": !isTextMode,
+                      "px-[var(--block-px)] pt-[var(--block-pt)] pb-[0.5em]": !isTextMode && !headWithAction,
+                      // Com o balão de comentários (aba Cifras da liturgia), o cabeçalho ganha altura fixa de
+                      // 44px na fonte padrão (2.75em, como o cabeçalho do balão que abre dele; 36px no compacto),
+                      // com título, repetição e botões centralizados na altura.
+                      "items-center px-[var(--block-px)] min-h-[2.75em] py-[0.25em]": headWithAction && !isCompact,
+                      "items-center px-[var(--block-px)] min-h-[2.25em] py-[0.125em]": headWithAction && isCompact,
                     }
                   )}
                 >
@@ -163,7 +171,7 @@ export default function ColumnViewer({
                     </span>
                   )}
                   {renderUnitAction && (
-                    <span className={clsx("inline-flex shrink-0 items-center self-center text-foreground", !hasRepeat && "ml-auto")}>
+                    <span className={clsx("inline-flex shrink-0 items-center self-center", !hasRepeat && "ml-auto")}>
                       {renderUnitAction(thisIndex, `${t(unit.unitType)} ${unit.unitTypeIndex}`)}
                     </span>
                   )}

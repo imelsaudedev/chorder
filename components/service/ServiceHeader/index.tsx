@@ -40,9 +40,9 @@ function ServiceHeaderContent({ service }: { service: ClientService }) {
   const showHolyrics = canUseHolyrics && service.scope !== "PERSONAL";
 
   return (
-    <div className="flex flex-col px-page pt-4 pb-[var(--space-title-bottom)] sm:pt-5">
+    <div className="flex flex-col px-page pt-5 pb-[var(--space-title-bottom)]">
       {/* Mesma linha de cima das listas (36px), para o título ficar na mesma altura. */}
-      <div className="mb-1.5 flex h-9 items-center justify-between gap-2 sm:mb-2">
+      <div className="mb-5 flex h-9 items-center justify-between gap-2 sm:mb-8">
         <BackLink href="/services" text={t("Messages.services")} />
         <div className="flex items-center gap-1">
           {showHolyrics && <HolyricsSetlistButton service={service} />}

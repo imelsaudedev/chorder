@@ -6,8 +6,8 @@ export default function ServiceHeaderSkeleton() {
   const t = useTranslations("Messages");
 
   return (
-    <div className="flex flex-col px-page pt-4 pb-[var(--space-title-bottom)] sm:pt-5">
-      <div className="mb-1.5 flex h-9 items-center sm:mb-2">
+    <div className="flex flex-col px-page pt-5 pb-[var(--space-title-bottom)]">
+      <div className="mb-5 flex h-9 items-center sm:mb-8">
         <BackLink href="/services" text={t("services")} />
       </div>
       <Skeleton className="h-8 w-72 max-w-full bg-muted/40 sm:h-9 lg:h-11" />

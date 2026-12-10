@@ -33,6 +33,11 @@ type Props = {
   /** Cor do ponto do cabeçalho (hex) ou, no lugar, uma classe (`dotClassName`). */
   color?: string;
   dotClassName?: string;
+  /**
+   * Cor do marcador com comentários no estado normal e do botão de comentar, no lugar do preto e do cinza das
+   * tarefas da Mídia (no bloco da cifra: as cores do bloco). Novidade (azul) e resolvida não mudam.
+   */
+  tone?: { marker: string; add: string };
   comments: MediaCommentView[];
   onSend: (body: string) => Promise<boolean>;
   onEdit: (id: number, body: string) => Promise<boolean>;
@@ -54,6 +59,7 @@ export default function TaskComments({
   kind = MEDIA_TASK,
   anchorSelector = "[data-media-task]",
   dotClassName,
+  tone,
   state = "normal",
   resolved = null,
   onOpened,
@@ -111,7 +117,7 @@ export default function TaskComments({
             ? "bg-secondary text-secondary-foreground"
             : state === "resolved"
               ? "bg-transparent text-muted-foreground ring-[1.5px] ring-border-strong ring-inset"
-              : "bg-foreground text-background"
+              : (tone?.marker ?? "bg-foreground text-background")
         }`}
       >
         {state === "resolved" ? <Check className="size-3" aria-hidden="true" /> : <MessageCircle className="size-3" aria-hidden="true" />}
@@ -125,7 +131,10 @@ export default function TaskComments({
         aria-label={`Comentar ${label}`}
         title="Comentar"
         // 24px (alvo de toque de 32px em volta); aparece com o hover da tarefa, sempre visível no toque
-        className="relative -my-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity before:absolute before:-inset-1 before:content-[''] hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/task:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+        className={cn(
+          "relative -my-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md opacity-0 transition-opacity before:absolute before:-inset-1 before:content-[''] hover:bg-background focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/task:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100",
+          tone?.add ?? "text-muted-foreground hover:text-foreground"
+        )}
       >
         <MessageCirclePlus className="size-3.5" aria-hidden="true" />
       </button>

@@ -289,7 +289,7 @@
    Um só valor para lista, home, capa, detalhe e admin. */
 :root {
   --page-x: 1.25rem; /* 20px */
-  --space-title-bottom: 1rem; /* 16px: título até o primeiro elemento */
+  --space-title-bottom: 1.5rem; /* 24px: título até o primeiro elemento (igual em todas as larguras) */
   --space-section: 2rem; /* 32px: entre seções */
 }
 @media (min-width: 40rem) {

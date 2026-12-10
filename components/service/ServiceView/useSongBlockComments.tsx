@@ -58,6 +58,8 @@ export function useSongBlockComments() {
               label={songTitle ? `${label} de ${songTitle}` : label}
               fnName={label}
               dotClassName={unitColorClasses[unit.type].circleBackground}
+              // Marcador e botão de comentar nas cores do bloco (a pílula como a da repetição, ×2)
+              tone={{ marker: unitColorClasses[unit.type].repeatBadge, add: unitColorClasses[unit.type].text }}
               comments={byRef.get(ref) ?? []}
               state={bubbleState(summary)}
               resolved={summary?.resolved ?? null}
