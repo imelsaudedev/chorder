@@ -28,6 +28,7 @@ import MediaEntryForm from "./MediaEntryForm";
 import TaskComments from "./TaskComments";
 import { useMediaComments } from "./useMediaComments";
 import { useConversations } from "@/components/service/conversations/useConversations";
+import { MEDIA_TASK } from "@/lib/conversation-kinds";
 import { bubbleState } from "@/lib/conversations";
 import MediaExtraDrawer from "./MediaExtraDrawer";
 import { useServiceMedia } from "./useServiceMedia";
@@ -200,11 +201,11 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                 return (
                   <TaskComments
                     taskId={task.id}
-                    state={bubbleState(conversations.byRef.get(task.id))}
-                    resolved={conversations.byRef.get(task.id)?.resolved ?? null}
-                    onOpened={() => conversations.markRead([task.id])}
-                    onResolve={() => conversations.resolve(task.id)}
-                    onReopen={() => conversations.reopen(task.id)}
+                    state={bubbleState(conversations.get(MEDIA_TASK, task.id))}
+                    resolved={conversations.get(MEDIA_TASK, task.id)?.resolved ?? null}
+                    onOpened={() => conversations.markRead(MEDIA_TASK, [task.id])}
+                    onResolve={() => conversations.resolve(MEDIA_TASK, task.id)}
+                    onReopen={() => conversations.reopen(MEDIA_TASK, task.id)}
                     label={task.text || task.file}
                     fnName={fn?.name ?? "Sem função"}
                     color={fn?.color ?? "#6b7280"}

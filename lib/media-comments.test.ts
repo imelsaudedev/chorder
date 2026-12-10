@@ -10,7 +10,7 @@ describe("comentários da Mídia", () => {
   });
 
   it("quem pode editar e apagar; sem conta, vale o nome guardado", () => {
-    const row = { id: 1, taskId: "t", body: "x", createdAt: new Date(), editedAt: null, authorId: null, authorName: "Ana", author: null };
+    const row = { id: 1, kind: "media-task", taskId: "t", body: "x", createdAt: new Date(), editedAt: null, authorId: null, authorName: "Ana", author: null };
     expect(toCommentView(row, { userId: "u", isAdmin: false })).toMatchObject({ author: { name: "Ana" }, mine: false, canDelete: false });
     expect(toCommentView(row, { userId: "u", isAdmin: true }).canDelete).toBe(true);
     expect(toCommentView({ ...row, authorId: "u" }, { userId: "u", isAdmin: false })).toMatchObject({ mine: true, canDelete: true });
@@ -18,6 +18,9 @@ describe("comentários da Mídia", () => {
 
   it("texto obrigatório e conta por tarefa", () => {
     expect(newCommentSchema.safeParse({ taskId: "t", body: "  " }).success).toBe(false);
+    // Sem tipo (aba aberta antes dos tipos), vale a Mídia.
+    const parsed = newCommentSchema.safeParse({ taskId: "t", body: "oi" });
+    expect(parsed.success && parsed.data.kind).toBe("media-task");
     expect(countByTask([{ taskId: "a" }, { taskId: "a" }, { taskId: "b" }])).toEqual({ a: 2, b: 1 });
   });
 });

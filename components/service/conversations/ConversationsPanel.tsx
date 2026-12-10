@@ -9,19 +9,23 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { SEGMENT_ITEM, SEGMENT_ON, SEGMENT_TRACK } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { conversationKey, MEDIA_TASK } from "@/lib/conversation-kinds";
 import type { ConversationSummary } from "@/lib/conversations";
 import { formatCommentTime } from "@/lib/media-comments";
 import { cn } from "@/lib/utils";
 import type { ClientService } from "@/prisma/models";
 import { ArrowLeft, Check, CheckCheck, Crosshair, MessagesSquare, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { conversationTargets, type ConversationTarget } from "./conversationTargets";
-import { useConversationsPanel } from "./ConversationsProvider";
+import { conversationTargets, FALLBACK_TITLE, type ConversationTarget } from "./conversationTargets";
+import { useConversationsPanel, type ConversationId } from "./ConversationsProvider";
 import ResolveButton from "./ResolveButton";
 import { useConversations } from "./useConversations";
 
 type Filter = "you" | "open" | "resolved";
 type Conv = ReturnType<typeof useConversations>;
+
+const keyOf = (c: ConversationId) => conversationKey(c.kind, c.ref);
+const titleOf = (c: ConversationId, target: ConversationTarget | undefined) => target?.title || FALLBACK_TITLE[c.kind] || "Conversa";
 
 const NO_COLOR = "#6b7280";
 /** Botão de ícone do cabeçalho do painel: 36px, realce neutro como as ações do cabeçalho da liturgia. */
@@ -49,7 +53,7 @@ export default function ConversationsPanel({ service }: { service: ClientService
           const t = e.target;
           if (t instanceof HTMLTextAreaElement && t.value) return;
           e.preventDefault();
-          if (ctx.openRef) ctx.setOpenRef(null);
+          if (ctx.open) ctx.setOpen(null);
           else ctx.setPanelOpen(false);
         }}
       >
@@ -77,25 +81,26 @@ function ConversationsContent({ service, wide }: { service: ClientService | null
     [media.data, media.functions, service?.plan, unitTypes.label]
   );
   // Ao voltar da conversa, o foco volta para a linha dela; o filtro escolhido também se mantém.
-  const [lastRef, setLastRef] = useState<string | null>(null);
+  const [lastKey, setLastKey] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
 
-  if (ctx.openRef) {
+  if (ctx.open) {
+    const id = ctx.open;
     return (
       <ThreadView
-        key={ctx.openRef}
-        taskRef={ctx.openRef}
-        target={targets.get(ctx.openRef)}
+        key={keyOf(id)}
+        id={id}
+        target={targets.get(keyOf(id))}
         conv={conv}
         wide={wide}
-        onBack={(ref) => {
-          setLastRef(ref);
-          ctx.setOpenRef(null);
+        onBack={() => {
+          setLastKey(keyOf(id));
+          ctx.setOpen(null);
         }}
       />
     );
   }
-  return <ListView conv={conv} targets={targets} wide={wide} focusRef={lastRef} filter={filter} onFilter={setFilter} />;
+  return <ListView conv={conv} targets={targets} wide={wide} focusKey={lastKey} filter={filter} onFilter={setFilter} />;
 }
 
 /** Linha de cima do painel: mesma altura (36px) e mesma distância do topo da linha de ações da página. */
@@ -119,14 +124,14 @@ function ListView({
   conv,
   targets,
   wide,
-  focusRef,
+  focusKey,
   filter: chosen,
   onFilter,
 }: {
   conv: Conv;
   targets: Map<string, ConversationTarget>;
   wide: boolean;
-  focusRef: string | null;
+  focusKey: string | null;
   filter: Filter | null;
   onFilter: (f: Filter) => void;
 }) {
@@ -135,7 +140,7 @@ function ListView({
   const mine = conv.conversations.filter((c) => c.participating);
   // Sem conversas suas, começa em Abertas (a aba vazia não serve de entrada).
   const filter: Filter = chosen ?? (mine.length > 0 || conv.loading ? "you" : "open");
-  const order = (c: ConversationSummary) => targets.get(c.ref)?.order ?? Number.MAX_SAFE_INTEGER;
+  const order = (c: ConversationSummary) => targets.get(keyOf(c))?.order ?? Number.MAX_SAFE_INTEGER;
   const open = conv.conversations.filter((c) => !c.resolved);
   const resolved = conv.conversations.filter((c) => !!c.resolved);
 
@@ -143,20 +148,20 @@ function ListView({
   const list = filter === "you" ? mine : (filter === "resolved" ? resolved : open).sort((a, b) => order(a) - order(b));
   const anyUnread = conv.conversations.some((c) => c.unread > 0);
 
-  // Sair da lista apaga o destaque da tarefa.
-  const { highlightTask } = ctx;
-  useEffect(() => () => highlightTask(null), [highlightTask]);
+  // Sair da lista apaga o destaque.
+  const { highlight } = ctx;
+  useEffect(() => () => highlight(null), [highlight]);
 
   // Voltando de uma conversa, o foco fica na linha dela (quem navega por teclado não recomeça do topo).
   useEffect(() => {
-    if (focusRef) listRef.current?.querySelector<HTMLElement>(`[data-ref="${CSS.escape(focusRef)}"]`)?.focus({ preventScroll: false });
-  }, [focusRef]);
+    if (focusKey) listRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: false });
+  }, [focusKey]);
 
-  function openConversation(ref: string) {
-    highlightTask(null);
-    ctx.setOpenRef(ref);
+  function openConversation(id: ConversationId) {
+    highlight(null);
+    ctx.setOpen({ kind: id.kind, ref: id.ref });
     // No painel ao lado, a página já vai até a tarefa; na gaveta, isso fica no "Ver na liturgia".
-    if (wide) ctx.goToTask(ref);
+    if (wide) ctx.goTo(id);
   }
 
   const segment = (value: Filter, label: string, count?: number) => (
@@ -193,7 +198,7 @@ function ListView({
             className={ICON_BUTTON}
             aria-label="Marcar tudo como lido"
             title="Marcar tudo como lido"
-            onClick={() => conv.markRead(conv.conversations.filter((c) => c.unread > 0).map((c) => c.ref))}
+            onClick={conv.markAllRead}
           >
             <CheckCheck />
           </Button>
@@ -221,12 +226,12 @@ function ListView({
           </li>
         ) : (
           list.map((c) => (
-            <li key={c.ref}>
+            <li key={keyOf(c)}>
               <ConversationRow
                 c={c}
-                target={targets.get(c.ref)}
-                onOpen={() => openConversation(c.ref)}
-                onHover={wide ? (on) => highlightTask(on ? c.ref : null) : undefined}
+                target={targets.get(keyOf(c))}
+                onOpen={() => openConversation(c)}
+                onHover={wide ? (on) => highlight(on ? c : null) : undefined}
               />
             </li>
           ))
@@ -254,7 +259,7 @@ function ConversationRow({
 }) {
   const unread = c.unread > 0;
   const label = [
-    target ? `${target.fnName}: ${target.taskText}` : "Tarefa",
+    target ? `${target.subtitle}: ${target.title}` : titleOf(c, target),
     unread ? `${c.unread} ${c.unread === 1 ? "não lida" : "não lidas"}` : null,
     c.resolved ? "resolvida" : null,
     `última de ${c.last.authorName}: ${c.last.body}`,
@@ -264,7 +269,7 @@ function ConversationRow({
   return (
     <button
       type="button"
-      data-ref={c.ref}
+      data-key={keyOf(c)}
       aria-label={label}
       onClick={onOpen}
       onMouseEnter={onHover && (() => onHover(true))}
@@ -281,7 +286,7 @@ function ConversationRow({
             c.resolved && !unread && "text-muted-foreground"
           )}
         >
-          {target?.taskText || "Tarefa"}
+          {titleOf(c, target)}
         </span>
         <span className={cn("shrink-0 text-xs leading-5", unread && c.participating ? "font-medium text-secondary" : "text-muted-foreground")}>
           {formatCommentTime(c.lastAt)}
@@ -289,10 +294,7 @@ function ConversationRow({
       </span>
       <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted-foreground">
         <FunctionDot color={target?.color} />
-        <span className="truncate">
-          {target ? target.fnName : "Sem função"}
-          {target?.where && ` · ${target.where}`}
-        </span>
+        <span className="truncate">{target?.subtitle ?? "Sem função"}</span>
         {c.resolved && (
           <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 font-medium text-success-text">
             <Check className="size-3" aria-hidden="true" /> Resolvida
@@ -337,21 +339,22 @@ function EmptyState({ filter }: { filter: Filter }) {
 }
 
 function ThreadView({
-  taskRef: ref,
+  id,
   target,
   conv,
   wide,
   onBack,
 }: {
-  taskRef: string;
+  id: ConversationId;
   target: ConversationTarget | undefined;
   conv: Conv;
   wide: boolean;
-  onBack: (ref: string) => void;
+  onBack: () => void;
 }) {
+  const { kind, ref } = id;
   const ctx = useConversationsPanel();
-  const comments = useMediaComments(ctx.slug, true);
-  const summary = conv.byRef.get(ref);
+  const comments = useMediaComments(ctx.slug, true, kind);
+  const summary = conv.get(kind, ref);
   const list = comments.comments.filter((c) => c.taskId === ref);
   const backRef = useRef<HTMLButtonElement>(null);
 
@@ -360,20 +363,20 @@ function ThreadView({
     if (wide) backRef.current?.focus({ preventScroll: true });
   }, [wide]);
 
-  // No painel ao lado, a tarefa da conversa aberta fica marcada na página (liga o que se lê ao que se vê).
-  const { highlightTask } = ctx;
+  // No painel ao lado, aquilo de que a conversa aberta trata fica marcado na página (liga o que se lê ao que se vê).
+  const { highlight } = ctx;
   useEffect(() => {
     if (!wide) return;
-    highlightTask(ref);
-    return () => highlightTask(null);
-  }, [wide, ref, highlightTask]);
+    highlight({ kind, ref });
+    return () => highlight(null);
+  }, [wide, kind, ref, highlight]);
 
   // Aberta = lida, inclusive o que chegar enquanto ela estiver na tela.
   const unread = summary?.unread ?? 0;
   const { markRead } = conv;
   useEffect(() => {
-    if (unread > 0) markRead([ref]);
-  }, [ref, unread, markRead]);
+    if (unread > 0) markRead(kind, [ref]);
+  }, [kind, ref, unread, markRead]);
 
   const resolved = summary?.resolved ?? null;
 
@@ -384,7 +387,7 @@ function ThreadView({
           <button
             ref={backRef}
             type="button"
-            onClick={() => onBack(ref)}
+            onClick={onBack}
             className="-mx-1 inline-flex h-9 cursor-pointer items-center gap-1 rounded-md px-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ArrowLeft size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -394,17 +397,14 @@ function ThreadView({
       </PanelTop>
 
       <div className="shrink-0 border-b border-border px-4 pt-3 pb-4">
-        <h2 className="line-clamp-3 font-display text-base leading-6 font-semibold text-primary">{target?.taskText || "Tarefa"}</h2>
+        <h2 className="line-clamp-3 font-display text-base leading-6 font-semibold text-primary">{titleOf(id, target)}</h2>
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
           <FunctionDot color={target?.color} />
-          <span className="truncate">
-            {target ? target.fnName : "Sem função"}
-            {target?.where && ` · ${target.where}`}
-          </span>
+          <span className="truncate">{target?.subtitle ?? "Sem função"}</span>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {list.length > 0 && (
-            <ResolveButton className="h-8 px-2.5 text-sm" resolved={resolved} onResolve={() => conv.resolve(ref)} onReopen={() => conv.reopen(ref)} />
+            <ResolveButton className="h-8 px-2.5 text-sm" resolved={resolved} onResolve={() => conv.resolve(kind, ref)} onReopen={() => conv.reopen(kind, ref)} />
           )}
           <Button
             type="button"
@@ -413,7 +413,7 @@ function ThreadView({
             className="text-muted-foreground hover:bg-muted/30 hover:text-foreground"
             onClick={() => {
               if (!wide) ctx.setPanelOpen(false);
-              ctx.goToTask(ref);
+              ctx.goTo(id);
             }}
           >
             <Crosshair /> Ver na liturgia
