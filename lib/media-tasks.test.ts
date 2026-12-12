@@ -1,6 +1,6 @@
 import { mediaColorSchema, mediaEntrySchema, mediaTaskSchema, serviceMediaDataSchema, type MediaEntry } from "@/schemas/service-media";
 import { describe, expect, it } from "vitest";
-import { entryTasks, legacyMirror, mergeByFunction, moveItem, pasteTasks, taskProgress, withTasks } from "./media-tasks";
+import { entryTasks, legacyMirror, mergeByFunction, moveItem, pasteTasks, taskProgress, taskSuggestions, withTasks, type TaskSuggestion } from "./media-tasks";
 import { buildSeedMediaData } from "./service-media";
 
 const legacy = (over: Partial<MediaEntry> = {}): MediaEntry => ({
@@ -169,5 +169,26 @@ describe("pasteTasks (Copiar / Colar do cartão)", () => {
   it("função sem cores: as cores saem", () => {
     const r = pasteTasks([], [t("x", "Slide", { colors: ["vermelho"] })], { usesColors: false, newId });
     expect(r.added[0].colors).toEqual([]);
+  });
+});
+
+describe("taskSuggestions", () => {
+  const s = (text: string, functionId = 1, colors: string[] = [], file = ""): TaskSuggestion => ({ text, colors, file, functionId, where: "x" });
+  const pool = [s("Apagar a luz", 1), s("Luz vermelha", 4, ["vermelho"]), s("Luz vermelha", 4, ["vermelho"]), s("Luz azul", 4, ["azul"]), s("Subir a luz", 4)];
+
+  it("acha sem acento e maiúscula, a partir de 2 letras, sem repetir", () => {
+    expect(taskSuggestions(pool, "l", { functionId: 4 })).toEqual([]);
+    expect(taskSuggestions(pool, "LÚZ", { functionId: null }).map((x) => x.text)).toEqual(["Luz vermelha", "Luz azul", "Apagar a luz", "Subir a luz"]);
+  });
+
+  it("primeiro a mesma função, depois o que começa pelo texto; o texto exato não aparece", () => {
+    expect(taskSuggestions(pool, "luz", { functionId: 1 }).map((x) => x.text)).toEqual(["Apagar a luz", "Luz vermelha", "Luz azul", "Subir a luz"]);
+    expect(taskSuggestions(pool, "luz azul", { functionId: 4 })).toEqual([]);
+    expect(taskSuggestions(pool, "luz", { functionId: 4, limit: 2 })).toHaveLength(2);
+  });
+
+  it("com o campo vazio, as tarefas da função escolhida", () => {
+    expect(taskSuggestions(pool, "", { functionId: 4 }).map((x) => x.text)).toEqual(["Luz vermelha", "Luz azul", "Subir a luz"]);
+    expect(taskSuggestions(pool, "  ", { functionId: null })).toEqual([]);
   });
 });
