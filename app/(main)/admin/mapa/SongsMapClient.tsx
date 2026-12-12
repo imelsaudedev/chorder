@@ -42,7 +42,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-type ColorMode = "clusters768" | "tagGroup" | "usage";
+type ColorMode = "clusters768" | "tagGroup";
 
 const SVG_W = 800;
 const SVG_H = 540;
@@ -57,14 +57,6 @@ type NeighborSong = {
   artist: string | null;
   score: number;
 };
-
-function usageColor(count: number, maxCount: number): string {
-  if (count === 0) return "#94a3b8";
-  const ratio = maxCount > 0 ? Math.min(1, count / maxCount) : 0;
-  if (ratio < 0.25) return "#38bdf8";
-  if (ratio < 0.6) return "#2563eb";
-  return "#7c3aed";
-}
 
 interface SongsMapClientProps {
   initialData: AdminSongsMapResponse;
@@ -154,11 +146,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     return map;
   }, [initialData.tagGroups]);
 
-  const maxUsage = useMemo(
-    () => points.reduce((acc, p) => Math.max(acc, p.usageCount), 0),
-    [points]
-  );
-
   // Decode quantized Int8 embeddings once in browser memory (~460 KB)
   const localEmbeddings = useMemo(
     () =>
@@ -202,42 +189,19 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
           groupLabel: aiClusterLabels[key] || t("clusterLabel", { index: c + 1 }),
         };
       }
-      if (colorMode === "tagGroup") {
-        const matchedTagId = p.tagIds.find((id) => groupTagIds.has(id));
-        if (matchedTagId !== undefined) {
-          const tag = tagById.get(matchedTagId);
-          return {
-            color: tag?.color ?? "#64748b",
-            groupKey: `tag:${matchedTagId}`,
-            groupLabel: tag?.name ?? t("untagged"),
-          };
-        }
+      const matchedTagId = p.tagIds.find((id) => groupTagIds.has(id));
+      if (matchedTagId !== undefined) {
+        const tag = tagById.get(matchedTagId);
         return {
-          color: "#94a3b8",
-          groupKey: "tag:none",
-          groupLabel: t("untagged"),
+          color: tag?.color ?? "#64748b",
+          groupKey: `tag:${matchedTagId}`,
+          groupLabel: tag?.name ?? t("untagged"),
         };
       }
-      const bucket =
-        p.usageCount === 0
-          ? "usage:0"
-          : p.usageCount <= 2
-            ? "usage:low"
-            : p.usageCount <= 6
-              ? "usage:med"
-              : "usage:high";
-      const label =
-        bucket === "usage:0"
-          ? t("usageNever")
-          : bucket === "usage:low"
-            ? t("usageLow")
-            : bucket === "usage:med"
-              ? t("usageMedium")
-              : t("usageHigh");
       return {
-        color: usageColor(p.usageCount, maxUsage),
-        groupKey: bucket,
-        groupLabel: label,
+        color: "#94a3b8",
+        groupKey: "tag:none",
+        groupLabel: t("untagged"),
       };
     });
   }, [
@@ -248,7 +212,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     selectedTagGroupId,
     initialData.tagGroups,
     tagById,
-    maxUsage,
     aiClusterLabels,
     t,
   ]);
@@ -787,7 +750,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
             {initialData.tagGroups.length > 0 && (
               <option value="tagGroup">{t("colorTagGroup")}</option>
             )}
-            <option value="usage">{t("colorUsage")}</option>
           </select>
         </label>
 
