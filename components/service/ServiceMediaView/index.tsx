@@ -1,6 +1,6 @@
 "use client";
 
-import { entryTasks, mergeByFunction, moveItem, pasteTasks, withTasks } from "@/lib/media-tasks";
+import { entryTasks, mergeByFunction, moveItem, withTasks, type TaskSuggestion } from "@/lib/media-tasks";
 import UnitTypeLabel, { TYPE_LABEL_PULL, TypeColumnProvider } from "@/components/service/ServicePlanEditor/UnitTypeLabel";
 import ItemLink from "@/components/service/ItemLink";
 import { useViewer } from "@/components/auth/ViewerProvider";
@@ -69,8 +69,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
   // Item do pré ou pós-culto em edição (id null = novo)
   const [extraEdit, setExtraEdit] = useState<{ kind: "pre" | "pos"; id: string | null } | null>(null);
   const { mutate: mutateKey } = useSWRConfig();
-  // "Copiar tarefas" de um cartão: ficam guardadas (só nesta tela) para colar em quantos cartões quiser.
-  const [clipboard, setClipboard] = useState<{ from: string; tasks: MediaTask[] } | null>(null);
+  // "Copiar tarefas" de um cartão: ficam guardadas (só nesta tela) para colar na gaveta de quantas ações novas quiser.
+  const [clipboard, setClipboard] = useState<{ from: string; functionId: number; tasks: MediaTask[] } | null>(null);
 
   if (!service || isLoading || !data) {
     return (
@@ -127,33 +127,55 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
     });
   }
 
-  /** "Copiar tarefas": guarda as tarefas do cartão; "Colar" aparece no menu dos cartões. */
+  /** "Copiar tarefas": guarda as tarefas do cartão; "Colar" aparece na gaveta de uma ação nova. */
   function copyCard(key: string, entry: MediaEntry) {
     const fnName = fnById.get(entry.functionId)?.name ?? "Ação";
     const where = planLabels(service?.plan, unitTypes.label)[key]?.title;
     const tasks = entryTasks(entry);
-    setClipboard({ from: where ? `${fnName} · ${where}` : fnName, tasks });
+    setClipboard({ from: where ? `${fnName} · ${where}` : fnName, functionId: entry.functionId, tasks });
     toast(`${tasks.length === 1 ? "1 tarefa copiada" : `${tasks.length} tarefas copiadas`}`, {
-      description: "Use Colar no menu ⋮ do cartão de destino.",
+      description: "Abra “+ Ação” no item de destino e toque em Colar.",
     });
   }
 
-  /** "Colar": acrescenta as tarefas copiadas no fim do cartão (sem ✓, sem repetir as iguais), com Desfazer. */
-  function pasteInto(key: string, entry: MediaEntry) {
-    if (!clipboard) return;
-    const usesColors = !!fnById.get(entry.functionId)?.usesColors;
-    const { added } = pasteTasks(entryTasks(entry), clipboard.tasks, { usesColors });
-    if (added.length === 0) {
-      toast.info("Este cartão já tem essas tarefas.");
-      return;
-    }
-    updateTasks(key, entry.id, (ts) => [...ts, ...added.filter((a) => !ts.some((t) => t.id === a.id))]);
-    const ids = new Set(added.map((t) => t.id));
-    toast(added.length === 1 ? "1 tarefa colada" : `${added.length} tarefas coladas`, {
-      duration: 8000,
-      action: { label: "Desfazer", onClick: () => updateTasks(key, entry.id, (ts) => ts.filter((t) => !ids.has(t.id))) },
+  /**
+   * Tarefas já escritas nesta liturgia, para sugerir ao digitar uma tarefa: com a função e de onde vêm
+   * ("Luzes · Louvor de entrada"), na ordem da página (pré-culto, roteiro, pós-culto).
+   */
+  function writtenTasks(): TaskSuggestion[] {
+    if (!data) return [];
+    const current = planLabels(service?.plan, unitTypes.label);
+    const labels = { ...data.labels, ...current };
+    const extras = [...(data.extras?.pre ?? []), ...(data.extras?.pos ?? [])];
+    const order = [
+      ...(data.extras?.pre ?? []).map((i) => `@${i.id}`),
+      ...Object.keys(current),
+      ...(data.extras?.pos ?? []).map((i) => `@${i.id}`),
+    ];
+    const keys = [...new Set([...order, ...Object.keys(data.entries)])].filter((k) => data.entries[k]);
+    return keys.flatMap((key) => {
+      const extra = key.startsWith("@") ? extras.find((i) => `@${i.id}` === key) : undefined;
+      const place = extra ? extra.title || "Pré/pós-culto" : labels[key]?.title;
+      return mergeByFunction(data.entries[key]).flatMap((e) => {
+        const fnName = fnById.get(e.functionId)?.name ?? "Ação";
+        const where = place ? `${fnName} · ${place}` : fnName;
+        return entryTasks(e)
+          .filter((t) => t.text.trim())
+          .map((t) => ({ text: t.text, colors: t.colors, file: t.file ?? "", functionId: e.functionId, where }));
+      });
     });
   }
+
+  /** "+ Ação" (só para quem edita). */
+  function addActions(key: string, label: string) {
+    if (!canEdit) return null;
+    return (
+      <Button type="button" variant="outline" size="sm" className="self-start" aria-label={`Nova ação ${label}`} onClick={() => setForm({ clientId: key })}>
+        <Plus aria-hidden="true" /> Ação
+      </Button>
+    );
+  }
+
 
   const crewOf = (functionId: number) =>
     data.crew
@@ -227,7 +249,6 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
               onEdit={() => setForm({ clientId: key, entry })}
               onRemove={() => removeCard(key, entry)}
               onCopy={() => copyCard(key, entry)}
-              paste={clipboard ? { from: clipboard.from, count: clipboard.tasks.length, onPaste: () => pasteInto(key, entry) } : undefined}
               renderComments={(task) => {
                 const fn = fnById.get(entry.functionId);
                 return (
@@ -393,18 +414,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                   )}
                 </div>
                 {renderCards(key)}
-                {canEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="self-start"
-                    aria-label={`Nova ação em ${title}`}
-                    onClick={() => setForm({ clientId: key })}
-                  >
-                    <Plus aria-hidden="true" /> Ação
-                  </Button>
-                )}
+                {addActions(key, `em ${title}`)}
               </div>
             </div>
           );
@@ -544,18 +554,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                           const allDone = all.length > 0 && all.every((e) => e.done);
                           const cards = renderCards(key);
                           // Abaixo do aviso (e dos cartões dele), igual ao botão do item: `outline` pequeno, "+ Ação"
-                          const add = canEdit && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="self-start"
-                              aria-label={`Nova ação no aviso ${n + 1}`}
-                              onClick={() => setForm({ clientId: key })}
-                            >
-                              <Plus aria-hidden="true" /> Ação
-                            </Button>
-                          );
+                          const add = addActions(key, `no aviso ${n + 1}`);
                           return (
                             <li key={aviso.id} className="flex flex-col gap-2">
                               <div className="flex items-start gap-2">
@@ -576,18 +575,7 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
                       </ol>
                     )}
                     {renderCards(unit.clientId)}
-                    {canEdit && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="self-start"
-                        aria-label={`Nova ação em ${summary.title ?? summary.placeholder}`}
-                        onClick={() => setForm({ clientId: unit.clientId })}
-                      >
-                        <Plus aria-hidden="true" /> Ação
-                      </Button>
-                    )}
+                    {addActions(unit.clientId, `em ${summary.title ?? summary.placeholder}`)}
                   </div>
                 </div>
               );
@@ -691,6 +679,8 @@ export default function ServiceMediaView({ service, crewOpen = false, onCrewOpen
           entry={form.entry}
           defaultFunctionId={form.entry ? undefined : firstFreeFunction(form.clientId)}
           functionsInItem={(data.entries[form.clientId] ?? []).filter((e) => e.id !== form.entry?.id).map((e) => e.functionId)}
+          copied={clipboard}
+          suggestions={writtenTasks()}
           onSubmit={({ functionId, tasks }) => {
             const editing = form.entry;
             if (editing) {

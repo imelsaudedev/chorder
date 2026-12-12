@@ -105,3 +105,40 @@ export function pasteTasks(
   }
   return { tasks: [...target, ...added], added };
 }
+
+/** Tarefa já escrita na liturgia, oferecida como sugestão ao digitar uma tarefa nova (com de onde veio). */
+export type TaskSuggestion = { text: string; colors: string[]; file: string; functionId: number; where: string };
+
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+
+/**
+ * Sugestões para o que está sendo digitado: tarefas que contêm o texto (sem diferenciar acento e maiúscula), a
+ * partir de 2 letras. Primeiro as da mesma função, depois as que começam pelo texto, e no resto a ordem recebida.
+ * Com o campo vazio, as tarefas da função escolhida (para reaproveitar sem digitar). Tarefas iguais (texto,
+ * arquivo e cores) aparecem uma vez só; a que já é exatamente o texto digitado não aparece.
+ */
+export function taskSuggestions(
+  pool: TaskSuggestion[],
+  query: string,
+  { functionId, limit = 5 }: { functionId: number | null; limit?: number }
+): TaskSuggestion[] {
+  const q = fold(query);
+  if (q.length === 1 || (q.length === 0 && functionId === null)) return [];
+  const seen = new Set<string>();
+  const found: { s: TaskSuggestion; i: number; same: boolean; starts: boolean }[] = [];
+  pool.forEach((s, i) => {
+    const t = fold(s.text);
+    if (q === "" ? s.functionId !== functionId : !t.includes(q) || t === q) return;
+    const key = `${t}|${fold(s.file)}|${[...s.colors].sort().join(",")}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push({ s, i, same: s.functionId === functionId, starts: t.startsWith(q) });
+  });
+  found.sort((a, b) => Number(b.same) - Number(a.same) || Number(b.starts) - Number(a.starts) || a.i - b.i);
+  return found.slice(0, limit).map((f) => f.s);
+}
