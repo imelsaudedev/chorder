@@ -46,7 +46,9 @@ const SVG_W = 800;
 const SVG_H = 540;
 const PAD_X = 64;
 const PAD_Y = 52;
-const THEME_SIMILARITY_THRESHOLD = 0.52;
+const THEME_MIN_SIMILARITY = 0.62;
+const THEME_ZSCORE_CUTOFF = 1.8;
+const THEME_MAX_RESULTS = 30;
 
 type NeighborSong = {
   id: number;
@@ -365,13 +367,31 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
         return;
       }
       const data: { vector: number[]; query: string } = await res.json();
-      const scores = new Map<number, number>();
-      for (let i = 0; i < points.length; i++) {
-        const sim = cosineSimilarityPure(data.vector, localEmbeddings[i]);
-        if (sim >= THEME_SIMILARITY_THRESHOLD) {
-          scores.set(points[i].id, sim);
-        }
-      }
+      const allScored = points.map((p, i) => ({
+        id: p.id,
+        sim: cosineSimilarityPure(data.vector, localEmbeddings[i]),
+      }));
+      const n = allScored.length;
+      const mean =
+        n > 0 ? allScored.reduce((acc, item) => acc + item.sim, 0) / n : 0;
+      const variance =
+        n > 0
+          ? allScored.reduce((acc, item) => acc + (item.sim - mean) ** 2, 0) / n
+          : 0;
+      const std = Math.sqrt(variance);
+      const cutoff = Math.max(
+        THEME_MIN_SIMILARITY,
+        mean + THEME_ZSCORE_CUTOFF * std
+      );
+
+      const matches = allScored
+        .filter((item) => item.sim >= cutoff)
+        .sort((a, b) => b.sim - a.sim)
+        .slice(0, THEME_MAX_RESULTS);
+
+      const scores = new Map<number, number>(
+        matches.map((item) => [item.id, item.sim])
+      );
       setActiveLegendKey(null);
       setThemeHighlight({ query: data.query, scoresBySongId: scores });
     } catch {
