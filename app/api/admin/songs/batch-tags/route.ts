@@ -1,6 +1,10 @@
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import { canAccessAdmin } from "@/lib/permissions";
 import { scheduleSongEmbeddingSync } from "@/lib/song-embeddings";
+import {
+  ensureInitialSongRevision,
+  recordSongRevision,
+} from "@/lib/song-revisions";
 import prisma from "@/prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -51,6 +55,20 @@ export async function POST(request: NextRequest) {
       ? tag.group.tags.map((t) => t.id).filter((id) => id !== tag.id)
       : [];
 
+  const trackRevisions = uniqueSongIds.length <= 50;
+  const CHUNK_SIZE = 10;
+  if (trackRevisions) {
+    for (let i = 0; i < uniqueSongIds.length; i += CHUNK_SIZE) {
+      await Promise.all(
+        uniqueSongIds.slice(i, i + CHUNK_SIZE).map((songId) =>
+          ensureInitialSongRevision(songId).catch((err) =>
+            console.error("[song-revisions] batch-tags initial failed:", songId, err)
+          )
+        )
+      );
+    }
+  }
+
   await prisma.$transaction(
     uniqueSongIds.map((songId) =>
       prisma.song.update({
@@ -75,6 +93,22 @@ export async function POST(request: NextRequest) {
       })
     )
   );
+
+  if (trackRevisions) {
+    for (let i = 0; i < uniqueSongIds.length; i += CHUNK_SIZE) {
+      await Promise.all(
+        uniqueSongIds.slice(i, i + CHUNK_SIZE).map((songId) =>
+          recordSongRevision({
+            songId,
+            action: "batch_tags",
+            authorId: live.userId,
+          }).catch((err) =>
+            console.error("[song-revisions] batch-tags record failed:", songId, err)
+          )
+        )
+      );
+    }
+  }
 
   // Sync embeddings in background (capped to avoid bursting Gemini API on huge batches)
   if (uniqueSongIds.length <= 20) {

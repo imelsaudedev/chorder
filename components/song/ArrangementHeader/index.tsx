@@ -22,22 +22,32 @@ import SongConfig from "./SongConfig";
 type ArrangementHeaderProps = {
   arrangement: ClientArrangement | null;
   canEdit?: boolean;
+  canViewHistory?: boolean;
 };
 
 export default function ArrangementHeader({
   arrangement,
   canEdit = true,
+  canViewHistory = false,
 }: ArrangementHeaderProps) {
   if (!arrangement) return <Skeleton />;
-  return <ArrangementHeaderContent arrangement={arrangement} canEdit={canEdit} />;
+  return (
+    <ArrangementHeaderContent
+      arrangement={arrangement}
+      canEdit={canEdit}
+      canViewHistory={canViewHistory}
+    />
+  );
 }
 
 function ArrangementHeaderContent({
   arrangement,
   canEdit,
+  canViewHistory,
 }: {
   arrangement: ClientArrangement;
   canEdit: boolean;
+  canViewHistory: boolean;
 }) {
   const t = useTranslations("Messages");
   const { updateSong } = useUpdateSong(arrangement.song!.slug);
@@ -102,6 +112,7 @@ function ArrangementHeaderContent({
                 <ArrangementActionMenu
                   arrangement={arrangement}
                   onEditSong={handleEditSong}
+                  canViewHistory={canViewHistory}
                 />
               )}
             </div>
