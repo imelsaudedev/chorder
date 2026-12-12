@@ -1,5 +1,8 @@
 import {
   assignQuadrants2D,
+  decodeEmbeddingsInt8Base64,
+  encodeEmbeddingsInt8Base64,
+  findNearestNeighborsLocal,
   getClusterColor,
   kMeansCosine,
   kMeansEuclidean2D,
@@ -98,5 +101,23 @@ describe("song-map math helpers", () => {
     const c21 = getClusterColor(21);
     expect(c20).toMatch(/^hsl\(/);
     expect(c20).not.toBe(c21);
+  });
+
+  it("round-trips Int8 quantized embeddings and finds local nearest neighbors", () => {
+    const raw = [
+      [1, 0, 0],
+      [0.95, 0.05, 0],
+      [0, 1, 0],
+    ];
+    const { base64, dims } = encodeEmbeddingsInt8Base64(raw);
+    expect(dims).toBe(3);
+
+    const decoded = decodeEmbeddingsInt8Base64(base64, raw.length, dims);
+    expect(decoded).toHaveLength(3);
+    expect(decoded[0][0]).toBeCloseTo(1, 2);
+
+    const neighbors = findNearestNeighborsLocal(decoded, 0, 2);
+    expect(neighbors[0].index).toBe(1);
+    expect(neighbors[0].score).toBeGreaterThan(0.95);
   });
 });

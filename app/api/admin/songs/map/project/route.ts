@@ -14,6 +14,7 @@ const projectSchema = z.object({
   xNeg: z.string().trim().max(120).optional().nullable(),
   yPos: z.string().trim().min(2).max(120),
   yNeg: z.string().trim().max(120).optional().nullable(),
+  vectorsOnly: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -65,6 +66,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (parsed.data.vectorsOnly) {
+      return NextResponse.json({
+        axisVectors: { xPos, xNeg, yPos, yNeg },
+        axes: {
+          xPos: xPosTerm,
+          xNeg: xNegTerm,
+          yPos: yPosTerm,
+          yNeg: yNegTerm,
+        },
+      });
+    }
+
     const coordinates = await projectAllSongsOntoAxes({
       xPos,
       xNeg,
@@ -74,6 +87,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       coordinates,
+      axisVectors: { xPos, xNeg, yPos, yNeg },
       axes: {
         xPos: xPosTerm,
         xNeg: xNegTerm,

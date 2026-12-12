@@ -11,9 +11,13 @@ import type {
 import {
   type Point2D,
   assignQuadrants2D,
+  decodeEmbeddingsInt8Base64,
+  findNearestNeighborsLocal,
   getClusterColor,
+  kMeansCosine,
   kMeansEuclidean2D,
   project3DTo2D,
+  projectOntoSemanticAxes,
 } from "@/lib/song-map-math";
 import { cn } from "@/lib/utils";
 import {
@@ -112,6 +116,13 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   const t = useTranslations("AdminSongsMap");
 
   const [points, setPoints] = useState<MapSongPoint[]>(initialData.points);
+  const [embeddingsPayload, setEmbeddingsPayload] = useState<{
+    base64: string;
+    dims: number;
+  }>({
+    base64: initialData.embeddingsInt8Base64,
+    dims: initialData.embeddingDims,
+  });
   const [k, setK] = useState<number>(initialData.k);
   const [dims, setDims] = useState<2 | 3>(initialData.dims);
   const [granularity, setGranularity] = useState<UmapGranularity>(
@@ -227,6 +238,24 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     );
   }, [is3DActive, base2DCoords, points, yaw, pitch]);
 
+  // Decode quantized Int8 embeddings once in browser memory (~460 KB -> instant local K-Means, neighbors, and axis projection)
+  const localEmbeddings = useMemo(
+    () =>
+      decodeEmbeddingsInt8Base64(
+        embeddingsPayload.base64,
+        points.length,
+        embeddingsPayload.dims
+      ),
+    [embeddingsPayload.base64, embeddingsPayload.dims, points.length]
+  );
+
+  const clusters768 = useMemo(() => {
+    if (localEmbeddings.length === points.length && localEmbeddings.length > 0) {
+      return kMeansCosine(localEmbeddings, k);
+    }
+    return points.map((p) => p.cluster768);
+  }, [localEmbeddings, points, k]);
+
   const clusters2d = useMemo(
     () => kMeansEuclidean2D(base2DCoords, k),
     [base2DCoords, k]
@@ -245,7 +274,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
 
     return points.map((p, idx) => {
       if (colorMode === "clusters768") {
-        const c = p.cluster768;
+        const c = clusters768[idx] ?? p.cluster768;
         const key = `c768:${k}:${c}`;
         return {
           color: getClusterColor(c),
@@ -319,6 +348,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     colorMode,
     k,
     projectionMode,
+    clusters768,
     clusters2d,
     quadrants2d,
     selectedTagGroupId,
@@ -503,8 +533,29 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   useEffect(() => {
     if (selectedSongId === null) {
       setNeighbors([]);
+      setLoadingNeighbors(false);
       return;
     }
+
+    // Compute top-5 neighbors instantly from in-memory embeddings (zero network/DB calls)
+    if (localEmbeddings.length === points.length && localEmbeddings.length > 0) {
+      const targetIdx = points.findIndex((p) => p.id === selectedSongId);
+      if (targetIdx !== -1) {
+        const local = findNearestNeighborsLocal(localEmbeddings, targetIdx, 5);
+        setNeighbors(
+          local.map(({ index, score }) => ({
+            id: points[index].id,
+            slug: points[index].slug,
+            title: points[index].title,
+            artist: points[index].artist,
+            score,
+          }))
+        );
+        setLoadingNeighbors(false);
+        return;
+      }
+    }
+
     const controller = new AbortController();
     setLoadingNeighbors(true);
     fetch(`/api/admin/songs/map/neighbors?songId=${selectedSongId}`, {
@@ -522,7 +573,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
       });
 
     return () => controller.abort();
-  }, [selectedSongId]);
+  }, [selectedSongId, localEmbeddings, points]);
 
   const fetchMapData = async (next: {
     k: number;
@@ -540,6 +591,10 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
       if (!res.ok) throw new Error("Failed");
       const data: AdminSongsMapResponse = await res.json();
       setPoints(data.points);
+      setEmbeddingsPayload({
+        base64: data.embeddingsInt8Base64,
+        dims: data.embeddingDims,
+      });
     } catch {
       toast.error(t("clusterError"));
     } finally {
@@ -550,6 +605,10 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   const handleSliderKChange = (nextK: number) => {
     setK(nextK);
     setActiveLegendKey(null);
+    // When local embeddings are loaded in browser memory, both 768D and 2D K-Means run locally!
+    if (localEmbeddings.length === points.length && localEmbeddings.length > 0) {
+      return;
+    }
     if (colorMode !== "clusters768") return;
 
     if (kDebounceRef.current) clearTimeout(kDebounceRef.current);
@@ -628,6 +687,9 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
       return;
     }
 
+    const hasLocalEmbeddings =
+      localEmbeddings.length === points.length && localEmbeddings.length > 0;
+
     setIsProjecting(true);
     try {
       const res = await fetch("/api/admin/songs/map/project", {
@@ -638,6 +700,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
           xNeg: params.xNeg?.trim() || null,
           yPos: params.yPos.trim(),
           yNeg: params.yNeg?.trim() || null,
+          vectorsOnly: hasLocalEmbeddings,
         }),
       });
       if (!res.ok) {
@@ -645,10 +708,26 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
         return;
       }
       const data: {
-        coordinates: Record<number, Point2D>;
+        coordinates?: Record<number, Point2D>;
+        axisVectors?: {
+          xPos: number[];
+          xNeg: number[] | null;
+          yPos: number[];
+          yNeg: number[] | null;
+        };
         axes: { xPos: string; xNeg: string | null; yPos: string; yNeg: string | null };
       } = await res.json();
-      setProjectedCoords(data.coordinates);
+
+      if (hasLocalEmbeddings && data.axisVectors) {
+        const projected = projectOntoSemanticAxes(localEmbeddings, data.axisVectors);
+        const coordsMap: Record<number, Point2D> = {};
+        for (let i = 0; i < points.length; i++) {
+          coordsMap[points[i].id] = projected[i];
+        }
+        setProjectedCoords(coordsMap);
+      } else if (data.coordinates) {
+        setProjectedCoords(data.coordinates);
+      }
       setActiveAxesLabels(data.axes);
       setProjectionMode("axes");
       setZoom(1);

@@ -1,12 +1,14 @@
 import {
   SONG_EMBEDDING_MODEL,
   cosineSimilarity,
+  getCachedActiveSongEmbeddings,
   isSemanticSearchConfigured,
 } from "@/lib/song-embeddings";
 import {
   type Point2D,
   type Point3D,
   createSeededRandom,
+  encodeEmbeddingsInt8Base64,
   kMeansCosine,
   normalizePoints2D,
   normalizePoints3D,
@@ -58,6 +60,8 @@ export type MapTagGroup = {
 
 export type AdminSongsMapResponse = {
   points: MapSongPoint[];
+  embeddingsInt8Base64: string;
+  embeddingDims: number;
   tagGroups: MapTagGroup[];
   totalSongs: number;
   indexedSongs: number;
@@ -179,52 +183,52 @@ export async function getAdminSongsMapData(
 ): Promise<AdminSongsMapResponse> {
   const k = Math.max(2, Math.min(30, Math.round(requestedK)));
 
-  const [totalSongs, rows, tagGroups, usages] = await Promise.all([
-    prisma.song.count({ where: { isDeleted: false } }),
-    prisma.songEmbedding.findMany({
-      where: {
-        model: SONG_EMBEDDING_MODEL,
-        song: { isDeleted: false },
-      },
-      orderBy: { songId: "asc" },
-      select: {
-        songId: true,
-        contentHash: true,
-        embedding: true,
-        song: {
-          select: {
-            id: true,
-            slug: true,
-            title: true,
-            artist: true,
-            tags: { select: { id: true } },
+  const [totalSongs, cachedEmbRows, songMetaRows, tagGroups, usages] =
+    await Promise.all([
+      prisma.song.count({ where: { isDeleted: false } }),
+      getCachedActiveSongEmbeddings(),
+      prisma.song.findMany({
+        where: { isDeleted: false },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          artist: true,
+          tags: { select: { id: true } },
+        },
+      }),
+      prisma.tagGroup.findMany({
+        orderBy: [{ order: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          color: true,
+          tags: {
+            orderBy: [{ order: "asc" }, { name: "asc" }],
+            select: { id: true, name: true, color: true },
           },
         },
-      },
-    }),
-    prisma.tagGroup.findMany({
-      orderBy: [{ order: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        color: true,
-        tags: {
-          orderBy: [{ order: "asc" }, { name: "asc" }],
-          select: { id: true, name: true, color: true },
+      }),
+      prisma.serviceUnit.findMany({
+        where: {
+          arrangement: { isNot: null },
+          service: { isDeleted: false, status: "PUBLISHED", scope: "CHURCH" },
         },
-      },
-    }),
-    prisma.serviceUnit.findMany({
-      where: {
-        arrangement: { isNot: null },
-        service: { isDeleted: false, status: "PUBLISHED", scope: "CHURCH" },
-      },
-      select: {
-        arrangement: { select: { songId: true } },
-        service: { select: { id: true, date: true } },
-      },
-    }),
-  ]);
+        select: {
+          arrangement: { select: { songId: true } },
+          service: { select: { id: true, date: true } },
+        },
+      }),
+    ]);
+
+  const songMetaById = new Map(songMetaRows.map((s) => [s.id, s]));
+  const rows = cachedEmbRows
+    .map((emb) => {
+      const song = songMetaById.get(emb.songId);
+      if (!song) return null;
+      return { ...emb, song };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
 
   const usageMap = new Map<number, { count: number; lastUsedAt: string | null }>();
   const seenServicesBySong = new Map<number, Set<number>>();
@@ -298,8 +302,13 @@ export async function getAdminSongsMapData(
     };
   });
 
+  const { base64: embeddingsInt8Base64, dims: embeddingDims } =
+    encodeEmbeddingsInt8Base64(embeddings);
+
   return {
     points,
+    embeddingsInt8Base64,
+    embeddingDims,
     tagGroups,
     totalSongs,
     indexedSongs: rows.length,
@@ -316,14 +325,7 @@ export async function projectAllSongsOntoAxes(axes: {
   yPos: readonly number[];
   yNeg?: readonly number[] | null;
 }): Promise<Record<number, Point2D>> {
-  const rows = await prisma.songEmbedding.findMany({
-    where: {
-      model: SONG_EMBEDDING_MODEL,
-      song: { isDeleted: false },
-    },
-    orderBy: { songId: "asc" },
-    select: { songId: true, embedding: true },
-  });
+  const rows = await getCachedActiveSongEmbeddings();
 
   const projected = projectOntoSemanticAxes(
     rows.map((r) => r.embedding),

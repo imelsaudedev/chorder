@@ -180,6 +180,63 @@ export function clearQueryEmbeddingCache(): void {
   queryEmbeddingCache.clear();
 }
 
+export type CachedSongEmbeddingRow = {
+  songId: number;
+  slug: string;
+  contentHash: string;
+  embedding: number[];
+};
+
+const SONG_EMBEDDINGS_CACHE_TTL_MS = 5 * 60 * 1000;
+let songEmbeddingsCache: {
+  expiresAt: number;
+  rows: CachedSongEmbeddingRow[];
+} | null = null;
+
+export function clearSongEmbeddingsCache(): void {
+  songEmbeddingsCache = null;
+}
+
+/**
+ * Loads all active song embeddings for the current model, cached in memory
+ * for 5 minutes (invalidated automatically when any song embedding is synced).
+ */
+export async function getCachedActiveSongEmbeddings(): Promise<
+  CachedSongEmbeddingRow[]
+> {
+  const now = Date.now();
+  if (songEmbeddingsCache && songEmbeddingsCache.expiresAt > now) {
+    return songEmbeddingsCache.rows;
+  }
+
+  const dbRows = await prisma.songEmbedding.findMany({
+    where: {
+      model: SONG_EMBEDDING_MODEL,
+      song: { isDeleted: false },
+    },
+    orderBy: { songId: "asc" },
+    select: {
+      songId: true,
+      contentHash: true,
+      embedding: true,
+      song: { select: { slug: true } },
+    },
+  });
+
+  const rows: CachedSongEmbeddingRow[] = dbRows.map((r) => ({
+    songId: r.songId,
+    slug: r.song.slug,
+    contentHash: r.contentHash,
+    embedding: r.embedding,
+  }));
+
+  songEmbeddingsCache = {
+    expiresAt: now + SONG_EMBEDDINGS_CACHE_TTL_MS,
+    rows,
+  };
+  return rows;
+}
+
 export type SyncSongEmbeddingResult =
   | { status: "updated" }
   | { status: "unchanged" }
@@ -244,6 +301,7 @@ export async function syncSongEmbedding(
     },
   });
 
+  clearSongEmbeddingsCache();
   return { status: "updated" };
 }
 
@@ -299,27 +357,35 @@ export async function semanticSearchSongs(
     return { songs: [], unavailable: true };
   }
 
-  const tagFilter =
-    tagIds.length > 0
-      ? { AND: tagIds.map((id) => ({ tags: { some: { id } } })) }
-      : {};
-
-  const candidates = await prisma.songEmbedding.findMany({
-    where: {
-      model: SONG_EMBEDDING_MODEL,
-      song: {
-        isDeleted: false,
-        ...(excludedSongSlugs.length > 0
-          ? { slug: { notIn: excludedSongSlugs } }
-          : {}),
-        ...tagFilter,
+  let candidates: Array<{ songId: number; embedding: number[] }>;
+  if (tagIds.length === 0) {
+    const excludedSet = new Set(excludedSongSlugs);
+    const cachedRows = await getCachedActiveSongEmbeddings();
+    candidates =
+      excludedSet.size > 0
+        ? cachedRows.filter((r) => !excludedSet.has(r.slug))
+        : cachedRows;
+  } else {
+    const tagFilter = {
+      AND: tagIds.map((id) => ({ tags: { some: { id } } })),
+    };
+    candidates = await prisma.songEmbedding.findMany({
+      where: {
+        model: SONG_EMBEDDING_MODEL,
+        song: {
+          isDeleted: false,
+          ...(excludedSongSlugs.length > 0
+            ? { slug: { notIn: excludedSongSlugs } }
+            : {}),
+          ...tagFilter,
+        },
       },
-    },
-    select: {
-      songId: true,
-      embedding: true,
-    },
-  });
+      select: {
+        songId: true,
+        embedding: true,
+      },
+    });
+  }
 
   const scored = candidates
     .map((row) => ({

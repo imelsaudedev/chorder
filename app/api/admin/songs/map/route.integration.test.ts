@@ -2,7 +2,10 @@ import { POST as batchTags } from "@/app/api/admin/songs/batch-tags/route";
 import { GET as getMap } from "@/app/api/admin/songs/map/route";
 import { GET as getNeighbors } from "@/app/api/admin/songs/map/neighbors/route";
 import { POST as projectMap } from "@/app/api/admin/songs/map/project/route";
-import { SONG_EMBEDDING_MODEL } from "@/lib/song-embeddings";
+import {
+  SONG_EMBEDDING_MODEL,
+  clearSongEmbeddingsCache,
+} from "@/lib/song-embeddings";
 import { clearUmapCache } from "@/lib/song-map";
 import prisma from "@/prisma/client";
 import { NextRequest } from "next/server";
@@ -23,6 +26,7 @@ describe("Admin songs map API integration", () => {
   beforeEach(async () => {
     mockGetLiveUserAuth.mockReset();
     clearUmapCache();
+    clearSongEmbeddingsCache();
     await prisma.song.deleteMany({ where: { slug: { in: slugs } } });
 
     const created = await Promise.all([

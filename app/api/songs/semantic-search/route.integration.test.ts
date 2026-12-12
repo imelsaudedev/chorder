@@ -3,6 +3,7 @@ import {
   SEMANTIC_RATE_LIMIT_MAX,
   SONG_EMBEDDING_MODEL,
   clearSemanticSearchRateLimits,
+  clearSongEmbeddingsCache,
   semanticSearchSongs,
 } from "@/lib/song-embeddings";
 import prisma from "@/prisma/client";
@@ -23,6 +24,7 @@ describe("Semantic song search integration", () => {
   beforeEach(async () => {
     mockGetLiveUserAuth.mockReset();
     clearSemanticSearchRateLimits();
+    clearSongEmbeddingsCache();
     await prisma.song.deleteMany({ where: { slug: { in: slugs } } });
 
     const s1 = await prisma.song.create({

@@ -367,3 +367,89 @@ export function kMeansEuclidean2D(
 
   return assignments;
 }
+
+/**
+ * Quantizes normalized embeddings into Int8 (-127..127) and encodes as Base64.
+ * ~4x smaller than Float32 (~460 KB for 600 x 768 songs) with <0.001 cosine error.
+ */
+export function encodeEmbeddingsInt8Base64(
+  embeddings: readonly (readonly number[])[]
+): { base64: string; dims: number } {
+  const n = embeddings.length;
+  if (n === 0) return { base64: "", dims: 0 };
+  const dims = embeddings[0].length;
+  const bytes = new Uint8Array(n * dims);
+  let offset = 0;
+
+  for (let i = 0; i < n; i++) {
+    const vec = embeddings[i];
+    let maxAbs = 0;
+    for (let d = 0; d < dims; d++) {
+      const a = Math.abs(vec[d]);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const scale = maxAbs > 1e-9 ? 127 / maxAbs : 0;
+    for (let d = 0; d < dims; d++) {
+      const q = Math.max(-127, Math.min(127, Math.round(vec[d] * scale)));
+      bytes[offset++] = q & 0xff;
+    }
+  }
+
+  return {
+    base64: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(
+      "base64"
+    ),
+    dims,
+  };
+}
+
+/** Decodes Int8 Base64 embeddings back into number[][] in the browser or Node. */
+export function decodeEmbeddingsInt8Base64(
+  base64: string,
+  count: number,
+  dims: number
+): number[][] {
+  if (!base64 || count === 0 || dims === 0) return [];
+  let bytes: Uint8Array;
+  if (typeof window !== "undefined" && typeof window.atob === "function") {
+    const binary = window.atob(base64);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+  } else {
+    bytes = new Uint8Array(Buffer.from(base64, "base64"));
+  }
+
+  const int8 = new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const result: number[][] = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const vec = new Array<number>(dims);
+    const base = i * dims;
+    for (let d = 0; d < dims; d++) {
+      vec[d] = int8[base + d] / 127;
+    }
+    result[i] = vec;
+  }
+  return result;
+}
+
+/** Finds top-K nearest neighbors locally from in-memory embeddings. */
+export function findNearestNeighborsLocal(
+  embeddings: readonly (readonly number[])[],
+  targetIdx: number,
+  limit = 5
+): Array<{ index: number; score: number }> {
+  if (targetIdx < 0 || targetIdx >= embeddings.length) return [];
+  const target = embeddings[targetIdx];
+  const scored: Array<{ index: number; score: number }> = [];
+  for (let i = 0; i < embeddings.length; i++) {
+    if (i === targetIdx) continue;
+    scored.push({
+      index: i,
+      score: cosineSimilarityPure(target, embeddings[i]),
+    });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit);
+}
