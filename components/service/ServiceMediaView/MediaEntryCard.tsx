@@ -6,14 +6,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import LeaderAvatars, { type LeaderPerson } from "@/components/service/LeaderAvatars";
 import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { usePointerSort } from "@/hooks/usePointerSort";
-import { entryTasks, taskProgress } from "@/lib/media-tasks";
+import { entryTasks } from "@/lib/media-tasks";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
-import { ArrowLeft, ArrowRight, Check, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ClipboardPaste, Copy, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import ColorDot from "./ColorDot";
 import { fileIcon } from "./entryIcon";
@@ -30,6 +31,10 @@ type Props = {
   onMoveTask: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
+  /** "Copiar": guarda as tarefas deste cartão para colar em outro. */
+  onCopy: () => void;
+  /** "Colar": só quando há tarefas copiadas (de onde vieram e quantas); sem ele, o item some do menu. */
+  paste?: { from: string; count: number; onPaste: () => void };
   /** Comentários da tarefa (botão e conversa), no fim da linha dela. */
   renderComments?: (task: MediaTask) => React.ReactNode;
   /**
@@ -40,14 +45,10 @@ type Props = {
   sort?: { kind: string; index: number; count: number; onMove: (from: number, to: number) => void; onMoveBy: (delta: -1 | 1) => void };
 };
 
-function Dot({ color }: { color: string }) {
-  return <span aria-hidden="true" className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
-}
-
 /**
  * O cartão de uma função num item do roteiro (um por função; ficam lado a lado). Fundo e borda são um tom leve da
- * cor da função. No cabeçalho, a etiqueta da função (só informativa; a troca fica na gaveta), as fotos da equipe do dia, o
- * progresso (`2/3`, quando há mais de uma tarefa) e editar/remover. Embaixo, as tarefas, cada uma com o seu ✓, as
+ * cor da função. No cabeçalho, a etiqueta da função (só informativa; a troca fica na gaveta), as fotos da equipe do dia e
+ * as ações (lápis e menu ⋮). Embaixo, as tarefas, cada uma com o seu ✓, as
  * cores e o arquivo; quem edita reordena arrastando a tarefa (no toque, segurando) ou com Alt+↑/↓.
  */
 export default function MediaEntryCard({
@@ -59,6 +60,8 @@ export default function MediaEntryCard({
   onMoveTask,
   onEdit,
   onRemove,
+  onCopy,
+  paste,
   renderComments,
   sort,
 }: Props) {
@@ -73,8 +76,6 @@ export default function MediaEntryCard({
     grid: true,
   });
   const tasks = entryTasks(entry);
-  const progress = taskProgress(tasks);
-  const allDone = tasks.length > 0 && progress.done === progress.total;
   const color = fn?.color ?? "#6b7280";
   const name = fn?.name ?? "Sem função";
   const kind = `media-tasks-${entry.id}`;
@@ -107,14 +108,9 @@ export default function MediaEntryCard({
     >
       {/* 4px em cima, como as linhas das tarefas: o nome fica a 10px da borda em cima e nas laterais */}
       <div className={`flex min-w-0 items-center gap-2 px-1 pt-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
-        {/* Nome da função, só informativo (trocar fica na gaveta de Editar), sem caixa e na fonte das tarefas
-            (14/20). A bolinha fica centrada numa coluna de 16px, a da caixa de ✓; o nome, alinhado ao texto delas. */}
-        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 text-foreground">
-          <span className="flex w-4 shrink-0 justify-center">
-            <Dot color={color} />
-          </span>
-          <span className="truncate">{name}</span>
-        </span>
+        {/* Nome da função, só informativo (trocar fica na gaveta de Editar), sem caixa e na fonte das tarefas (14/20).
+            Sem bolinha nem contagem: a cor do cartão já diz a função e o ✓ de cada tarefa, o progresso. */}
+        <span className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">{name}</span>
         {crew.length > 0 && (
           <>
             <LeaderAvatars people={crew} />
@@ -122,40 +118,40 @@ export default function MediaEntryCard({
           </>
         )}
         <span className="flex-1" />
-        {tasks.length > 1 && (
-          <span
-            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${allDone ? "text-success-text" : "text-muted-foreground"}`}
-            aria-label={`${progress.done} de ${progress.total} tarefas feitas`}
-          >
-            {allDone && <Check className="size-3.5" aria-hidden="true" />}
-            {progress.done}/{progress.total}
-          </span>
-        )}
         {canEdit && (
           <>
-            {/* A partir de `sm`: Editar e Remover direto no cabeçalho; no celular, num menu ⋮ */}
-            <div className="-my-1 flex shrink-0 items-center max-sm:hidden">
-              <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onEdit} aria-label={`Editar ${name}`}>
-                <Pencil />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8 text-muted-foreground hover:text-destructive"
-                onClick={onRemove}
-                aria-label={`Remover ${name}`}
-              >
-                <Trash2 />
-              </Button>
-            </div>
+            {/* A partir de `sm`: o lápis direto no cabeçalho; o resto (copiar, colar, mover, remover) fica no menu ⋮,
+                que no celular também tem o Editar. */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-my-1 size-8 shrink-0 text-muted-foreground max-sm:hidden"
+              onClick={onEdit}
+              aria-label={`Editar ${name}`}
+            >
+              <Pencil />
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 text-muted-foreground sm:hidden" aria-label="Mais ações">
+                <Button type="button" variant="ghost" size="icon" className="-my-1 size-8 shrink-0 text-muted-foreground" aria-label={`Mais ações de ${name}`}>
                   <MoreVertical />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={onCopy} className="cursor-pointer gap-2">
+                  <Copy className="size-4" aria-hidden="true" /> Copiar tarefas
+                </DropdownMenuItem>
+                {paste && (
+                  <DropdownMenuItem onClick={paste.onPaste} className="cursor-pointer gap-2">
+                    <ClipboardPaste className="size-4" aria-hidden="true" />
+                    <span>
+                      Colar {paste.count === 1 ? "1 tarefa" : `${paste.count} tarefas`}
+                      <span className="block text-xs text-muted-foreground">de {paste.from}</span>
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
                 {sortable && (
                   <>
                     <DropdownMenuItem disabled={sort!.index === 0} onClick={() => sort!.onMoveBy(-1)} className="cursor-pointer gap-2">
@@ -170,9 +166,10 @@ export default function MediaEntryCard({
                     </DropdownMenuItem>
                   </>
                 )}
-                <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2">
+                <DropdownMenuItem onClick={onEdit} className="cursor-pointer gap-2 sm:hidden">
                   <Pencil className="size-4" aria-hidden="true" /> Editar
                 </DropdownMenuItem>
+                {sortable && <DropdownMenuSeparator />}
                 <DropdownMenuItem onClick={onRemove} className="cursor-pointer gap-2 text-destructive focus:text-destructive">
                   <Trash2 className="size-4" aria-hidden="true" /> Remover
                 </DropdownMenuItem>

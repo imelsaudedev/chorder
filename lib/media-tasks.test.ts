@@ -1,6 +1,6 @@
 import { mediaColorSchema, mediaEntrySchema, mediaTaskSchema, serviceMediaDataSchema, type MediaEntry } from "@/schemas/service-media";
 import { describe, expect, it } from "vitest";
-import { entryTasks, legacyMirror, mergeByFunction, moveItem, taskProgress, withTasks } from "./media-tasks";
+import { entryTasks, legacyMirror, mergeByFunction, moveItem, pasteTasks, taskProgress, withTasks } from "./media-tasks";
 import { buildSeedMediaData } from "./service-media";
 
 const legacy = (over: Partial<MediaEntry> = {}): MediaEntry => ({
@@ -135,5 +135,39 @@ describe("paleta", () => {
     expect(isVeryDark("#1e1b4b")).toBe(true);
     expect(isVeryDark("#3b82f6")).toBe(false);
     expect(isVeryDark("#ffffff")).toBe(false);
+  });
+});
+
+describe("pasteTasks (Copiar / Colar do cartão)", () => {
+  const t = (id: string, text: string, extra: Partial<import("@/schemas/service-media").MediaTask> = {}) => ({
+    id,
+    text,
+    colors: [],
+    file: "",
+    done: false,
+    ...extra,
+  });
+  let n = 0;
+  const newId = () => `novo-${++n}`;
+
+  it("acrescenta no fim, sem ✓ e com ids novos", () => {
+    n = 0;
+    const r = pasteTasks([t("a", "Abrir cortina")], [t("x", "Luz azul", { done: true, colors: ["azul"] })], { usesColors: true, newId });
+    expect(r.tasks.map((x) => x.text)).toEqual(["Abrir cortina", "Luz azul"]);
+    expect(r.added).toEqual([{ id: "novo-1", text: "Luz azul", colors: ["azul"], file: "", done: false }]);
+  });
+
+  it("não repete tarefa igual (mesmo texto e arquivo), nem dentro do que foi copiado", () => {
+    const r = pasteTasks(
+      [t("a", "Luz azul")],
+      [t("x", " Luz azul "), t("y", "Luz azul", { file: "fundo.png" }), t("z", "Fumaça"), t("w", "Fumaça")],
+      { usesColors: true, newId }
+    );
+    expect(r.added.map((x) => [x.text, x.file])).toEqual([["Luz azul", "fundo.png"], ["Fumaça", ""]]);
+  });
+
+  it("função sem cores: as cores saem", () => {
+    const r = pasteTasks([], [t("x", "Slide", { colors: ["vermelho"] })], { usesColors: false, newId });
+    expect(r.added[0].colors).toEqual([]);
   });
 });
