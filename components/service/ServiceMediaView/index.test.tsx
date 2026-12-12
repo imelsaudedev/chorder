@@ -21,6 +21,7 @@ import {
   vi,
 } from "vitest";
 import ServiceMediaView from "./index";
+import { withTasks } from "@/lib/media-tasks";
 
 const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastMock }));
@@ -158,10 +159,10 @@ describe("ServiceMediaView", () => {
     expect(
       screen.getByRole("button", { name: /Nova ação/ }),
     ).toBeInTheDocument();
-    // Editar e Remover direto na tira (a partir de sm); no celular o CSS mostra o menu ⋮ no lugar
+    // Editar direto na tira (a partir de sm); Remover, Copiar e Colar ficam no menu ⋮
     expect(screen.getByRole("button", { name: "Editar Áudio" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remover Áudio" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remover Áudio" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mais ações de Áudio" })).toBeInTheDocument();
     // duração sob o horário e quem está na equipe da função (foto no cartão; o nome, para leitor de tela)
     expect(screen.getByText("5 min")).toBeInTheDocument();
     // no celular, horário e duração numa linha acima do título (as colunas da linha do tempo somem)
@@ -176,7 +177,7 @@ describe("ServiceMediaView", () => {
     renderView(["WORSHIP"]);
     expect(await screen.findByText("Subir o microfone")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Nova ação/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mais ações/ })).toBeNull();
   });
 
   it("remove e marca como feito, gravando com o updatedAt lido", async () => {
@@ -190,7 +191,7 @@ describe("ServiceMediaView", () => {
         .entries.u1[0].done,
     ).toBe(true);
 
-    await userEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Áudio" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Remover/ }));
     await waitFor(() => expect(puts).toHaveLength(2));
     expect((puts[1] as { data: { entries: object } }).data.entries).toEqual({});
@@ -341,7 +342,7 @@ describe("ServiceMediaView: tarefas e ordem", () => {
       updatedAt: "2026-12-01T00:00:00.000Z",
     };
     renderView(["MEDIA"]);
-    expect(await screen.findByLabelText("1 de 2 tarefas feitas")).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Subir playback: marcar como pendente" })).toBeChecked();
     expect(screen.getByRole("img", { name: "Azul e Âmbar (meia/meia)" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Baixar luz: marcar como feita" }));
@@ -419,7 +420,8 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     toastMock.mockClear();
     renderView(["MEDIA"]);
     await screen.findByText("BIANCA");
-    fireEvent.click(screen.getByRole("button", { name: "Remover Áudio" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Áudio" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Remover/ }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["b"]);
 
@@ -454,7 +456,7 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     await screen.findByText("Fundo escuro");
 
     const first = screen.getAllByTestId("media-entry")[0];
-    fireEvent.pointerDown(within(first).getByRole("button", { name: "Mais ações" }), { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(within(first).getByRole("button", { name: /Mais ações/ }), { button: 0, pointerType: "mouse" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Mover para depois" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(lastPut().data.entries.u1.map((e) => e.id)).toEqual(["l", "a", "x"]);
@@ -627,4 +629,42 @@ describe("ServiceMediaView: tarefas e ordem", () => {
       ["t2", true],
     ]);
   });
+
+  it("Copiar tarefas de um cartão e Colar em outro: entram no fim, sem ✓ e sem repetir, com Desfazer", async () => {
+    const a = withTasks({ ...entry, id: "a", functionId: 4 }, [
+      { id: "t1", text: "Luz azul", colors: ["azul"], file: "", done: true },
+      { id: "t2", text: "Fumaça", colors: [], file: "", done: false },
+    ]);
+    const b = withTasks({ ...entry, id: "b", functionId: 1 }, [{ id: "t3", text: "Fumaça", colors: [], file: "", done: false }]);
+    // Dois cartões no mesmo item (o colar vale para qualquer cartão da liturgia)
+    stored = { data: { entries: { u1: [a, b] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    type Saved = { data: { entries: Record<string, { id: string; tasks?: { id: string; text: string; done: boolean; colors: string[] }[] }[]> } };
+    const lastPut = () => puts[puts.length - 1] as Saved;
+    toastMock.mockClear();
+    renderView(["MEDIA"]);
+    await screen.findByText("Luz azul");
+    // Antes de copiar, não há Colar
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Áudio" }));
+    expect(screen.queryByRole("menuitem", { name: /Colar/ })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Luzes" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Copiar tarefas/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Áudio" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Colar 2 tarefas/ }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    // "Fumaça" já existia: só a "Luz azul" entra, sem ✓ e sem cores (Áudio não usa cores)
+    const pasted = lastPut().data.entries.u1.find((e) => e.id === "b")!.tasks!;
+    expect(pasted.map((t) => [t.text, t.done, t.colors])).toEqual([
+      ["Fumaça", false, []],
+      ["Luz azul", false, []],
+    ]);
+    expect(pasted[1].id).not.toBe("t1");
+    // Desfazer tira o que foi colado
+    const undo = toastMock.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
+    undo.action.onClick();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(lastPut().data.entries.u1.find((e) => e.id === "b")!.tasks!.map((t) => t.text)).toEqual(["Fumaça"]);
+  });
+
 });

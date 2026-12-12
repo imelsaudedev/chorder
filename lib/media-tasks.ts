@@ -84,3 +84,24 @@ export function seedTasks(seed: Pick<MediaSeed, "text" | "colors" | "tasks" | "f
   const file = (seed.file ?? "").trim();
   return text || file ? [{ text, colors: [...(seed.colors ?? [])], file }] : [];
 }
+
+/**
+ * Colar tarefas copiadas de outro cartão (menu "Copiar" / "Colar" do cartão): entram no fim, **sem ✓** (o que foi
+ * feito num momento não vale para o outro) e com ids novos (a conversa da original não vem junto). Tarefa igual a
+ * uma que o cartão já tem (mesmo texto e arquivo) não entra de novo, então colar duas vezes não duplica. Se a
+ * função do cartão não usa cores, as cores saem, como ao trocar a função na gaveta.
+ */
+export function pasteTasks(
+  target: readonly MediaTask[],
+  copied: readonly MediaTask[],
+  { usesColors, newId = () => crypto.randomUUID() }: { usesColors: boolean; newId?: () => string }
+): { tasks: MediaTask[]; added: MediaTask[] } {
+  const same = (a: Pick<MediaTask, "text" | "file">, b: Pick<MediaTask, "text" | "file">) =>
+    a.text.trim() === b.text.trim() && (a.file ?? "").trim() === (b.file ?? "").trim();
+  const added: MediaTask[] = [];
+  for (const t of copied) {
+    if ([...target, ...added].some((x) => same(x, t))) continue;
+    added.push({ ...t, id: newId(), done: false, colors: usesColors ? [...t.colors] : [] });
+  }
+  return { tasks: [...target, ...added], added };
+}
