@@ -1,4 +1,4 @@
-import { LayoutTemplate, Clapperboard, Library, MonitorPlay, Palette, Sparkles, Tags, Users, type LucideIcon } from "lucide-react";
+import { Compass, LayoutTemplate, Clapperboard, Library, MonitorPlay, Palette, Sparkles, Tags, Users, type LucideIcon } from "lucide-react";
 
 export type AdminSection = {
   id: string;
@@ -36,6 +36,7 @@ export const ADMIN_GROUPS: AdminSectionGroup[] = [
       { id: "catalogo", href: "/admin/catalogo", title: "Catálogo", description: "Revisar títulos, letras e tags", icon: Library },
       { id: "holyrics", href: "/admin/holyrics", title: "Holyrics", description: "Vincular músicas ao programa de projeção", icon: MonitorPlay },
       { id: "embeddings", href: "/admin/embeddings", title: "Busca semântica", description: "Indexar músicas para a busca por significado", icon: Sparkles },
+      { id: "mapa", href: "/admin/mapa", title: "Mapa de músicas", description: "Explorar e clusterizar músicas por significado", icon: Compass },
     ],
   },
 ];
