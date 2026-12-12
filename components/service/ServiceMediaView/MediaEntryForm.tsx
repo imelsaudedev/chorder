@@ -2,8 +2,9 @@
 
 import ResponsiveModal from "@/components/common/ResponsiveModal";
 import { Button } from "@/components/ui/button";
-import { entryTasks } from "@/lib/media-tasks";
+import { entryTasks, pasteTasks, type TaskSuggestion } from "@/lib/media-tasks";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
+import { ClipboardPaste } from "lucide-react";
 import { useState } from "react";
 import MediaEntryFields, { canSaveDraft, filledTasks, newTaskDraft, type MediaEntryDraft } from "./MediaEntryFields";
 import type { MediaFunctionItem } from "./useServiceMedia";
@@ -21,6 +22,10 @@ type Props = {
   /** Funções dos outros cartões do item: escolher uma delas junta as tarefas ao cartão dela (com aviso). */
   functionsInItem?: number[];
   onSubmit: (values: MediaEntryValues) => void;
+  /** Tarefas copiadas de um cartão ("Copiar tarefas" no ⋮): numa ação nova, o botão Colar as traz para a gaveta. */
+  copied?: { from: string; functionId: number; tasks: MediaTask[] } | null;
+  /** Tarefas já escritas na liturgia, sugeridas ao digitar. */
+  suggestions?: TaskSuggestion[];
 };
 
 /**
@@ -35,6 +40,8 @@ export default function MediaEntryForm({
   defaultFunctionId,
   functionsInItem = [],
   onSubmit,
+  copied,
+  suggestions,
 }: Props) {
   const existing = entry ? entryTasks(entry) : [];
   const [draft, setDraft] = useState<MediaEntryDraft>({
@@ -42,7 +49,22 @@ export default function MediaEntryForm({
     tasks:
       existing.length > 0 ? existing.map(({ id, text, colors, file }) => ({ id, text, colors, file })) : [newTaskDraft()],
   });
+  const [pasted, setPasted] = useState(false);
   const fn = functions.find((f) => f.id === draft.functionId);
+
+  /**
+   * Colar: a função do cartão copiado e as tarefas dele (ids novos, sem repetir as que já estão na gaveta), para
+   * ajustar antes de salvar (trocar uma cor, o texto). As tarefas em branco saem.
+   */
+  function paste() {
+    if (!copied) return;
+    const current = filledTasks(draft).map((t) => ({ ...t, done: false }));
+    const { added } = pasteTasks(current, copied.tasks, { usesColors: true });
+    const functionId = functions.some((f) => f.id === copied.functionId) ? copied.functionId : draft.functionId;
+    const tasks = [...current, ...added].map(({ id, text, colors, file }) => ({ id, text, colors, file }));
+    setDraft({ functionId, tasks: tasks.length > 0 ? tasks : [newTaskDraft()] });
+    setPasted(true);
+  }
   // Avisos só quando se aplicam: cores que vão sair (função sem cores) e junção com outro cartão do item.
   const losesColors = !!fn && !fn.usesColors && draft.tasks.some((t) => t.colors.length > 0);
   const mergesInto = !!fn && functionsInItem.includes(fn.id);
@@ -76,7 +98,20 @@ export default function MediaEntryForm({
       {/* Com muitas tarefas o conteúdo rola e o rodapé (Salvar) fica sempre à vista. */}
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4">
-          <MediaEntryFields functions={functions} value={draft} onChange={setDraft} notice={notice} autoFocus />
+          {!entry && copied && !pasted && (
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={paste}>
+              <ClipboardPaste aria-hidden="true" />
+              Colar {copied.tasks.length === 1 ? "1 tarefa" : `${copied.tasks.length} tarefas`} de {copied.from}
+            </Button>
+          )}
+          <MediaEntryFields
+            functions={functions}
+            value={draft}
+            onChange={setDraft}
+            notice={notice}
+            suggestions={suggestions}
+            autoFocus
+          />
         </div>
         <div className="flex shrink-0 justify-end gap-2 border-t px-4 py-3">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>

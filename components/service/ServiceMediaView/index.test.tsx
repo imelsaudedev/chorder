@@ -630,41 +630,91 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     ]);
   });
 
-  it("Copiar tarefas de um cartão e Colar em outro: entram no fim, sem ✓ e sem repetir, com Desfazer", async () => {
+  it("Copiar tarefas de um cartão e Colar na gaveta de uma ação nova, para ajustar antes de salvar", async () => {
     const a = withTasks({ ...entry, id: "a", functionId: 4 }, [
-      { id: "t1", text: "Luz azul", colors: ["azul"], file: "", done: true },
+      { id: "t1", text: "Luz vermelha", colors: ["vermelho"], file: "", done: true },
       { id: "t2", text: "Fumaça", colors: [], file: "", done: false },
     ]);
-    const b = withTasks({ ...entry, id: "b", functionId: 1 }, [{ id: "t3", text: "Fumaça", colors: [], file: "", done: false }]);
-    // Dois cartões no mesmo item (o colar vale para qualquer cartão da liturgia)
-    stored = { data: { entries: { u1: [a, b] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
-    type Saved = { data: { entries: Record<string, { id: string; tasks?: { id: string; text: string; done: boolean; colors: string[] }[] }[]> } };
+    stored = {
+      data: { entries: { u1: [a] }, crew: [], extras: { pre: [{ id: "p1", title: "Som", durationMin: 20 }], pos: [] } },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    type Saved = { data: { entries: Record<string, { id: string; functionId: number; tasks?: { id: string; text: string; done: boolean; colors: string[] }[] }[]> } };
     const lastPut = () => puts[puts.length - 1] as Saved;
-    toastMock.mockClear();
     renderView(["MEDIA"]);
-    await screen.findByText("Luz azul");
-    // Antes de copiar, não há Colar
-    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Áudio" }));
-    expect(screen.queryByRole("menuitem", { name: /Colar/ })).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    await screen.findByText("Luz vermelha");
+    // Sem nada copiado, a gaveta não tem Colar
+    fireEvent.click(screen.getByRole("button", { name: "Nova ação em Som" }));
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: /^Colar/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await userEvent.click(screen.getByRole("button", { name: "Mais ações de Luzes" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Copiar tarefas/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Áudio" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: /Colar 2 tarefas/ }));
+    // O menu não tem mais Colar
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações de Luzes" }));
+    expect(screen.queryByRole("menuitem", { name: /Colar/ })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+
+    fireEvent.click(screen.getByRole("button", { name: "Nova ação em Som" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Colar 2 tarefas de Luzes · Abertura" }));
+    // A função e as tarefas vêm do cartão copiado; dá para mudar antes de salvar
+    expect(within(dialog).getByRole("radio", { name: "Luzes" })).toBeChecked();
+    expect(within(dialog).getByLabelText("Tarefa 1")).toHaveValue("Luz vermelha");
+    expect(within(dialog).getByLabelText("Tarefa 2")).toHaveValue("Fumaça");
+    expect(within(dialog).queryByRole("button", { name: /^Colar/ })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Tarefa 1"), { target: { value: "Luz azul" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(puts).toHaveLength(1));
-    // "Fumaça" já existia: só a "Luz azul" entra, sem ✓ e sem cores (Áudio não usa cores)
-    const pasted = lastPut().data.entries.u1.find((e) => e.id === "b")!.tasks!;
-    expect(pasted.map((t) => [t.text, t.done, t.colors])).toEqual([
+    const [card] = lastPut().data.entries["@p1"];
+    expect(card.functionId).toBe(4);
+    expect(card.tasks!.map((t) => [t.text, t.done, t.colors])).toEqual([
+      ["Luz azul", false, ["vermelho"]],
       ["Fumaça", false, []],
-      ["Luz azul", false, []],
     ]);
-    expect(pasted[1].id).not.toBe("t1");
-    // Desfazer tira o que foi colado
-    const undo = toastMock.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
-    undo.action.onClick();
-    await waitFor(() => expect(puts).toHaveLength(2));
-    expect(lastPut().data.entries.u1.find((e) => e.id === "b")!.tasks!.map((t) => t.text)).toEqual(["Fumaça"]);
+    expect(card.tasks!.map((t) => t.id)).not.toContain("t1");
+    // O original não muda
+    expect(lastPut().data.entries.u1[0].tasks!.map((t) => t.text)).toEqual(["Luz vermelha", "Fumaça"]);
   });
 
+
+  it("Ao digitar uma tarefa, sugere as já escritas na liturgia e preenche texto e cores", async () => {
+    const a = withTasks({ ...entry, id: "a", functionId: 4 }, [
+      { id: "t1", text: "Luz vermelha na plateia", colors: ["vermelho"], file: "", done: true },
+    ]);
+    stored = {
+      data: { entries: { u1: [a] }, crew: [], extras: { pre: [{ id: "p1", title: "Som", durationMin: 20 }], pos: [] } },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    type Saved = { data: { entries: Record<string, { functionId: number; tasks?: { text: string; done: boolean; colors: string[] }[] }[]> } };
+    renderView(["MEDIA"]);
+    await screen.findByText("Luz vermelha na plateia");
+    fireEvent.click(screen.getByRole("button", { name: "Nova ação em Som" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Luzes" }));
+    const field = within(dialog).getByLabelText("Tarefa 1");
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "l" } });
+    expect(within(dialog).queryByRole("listbox")).toBeNull();
+    fireEvent.change(field, { target: { value: "plateia" } });
+    const option = within(within(dialog).getByRole("listbox")).getByRole("option", { name: /Luz vermelha na plateia/ });
+    expect(option).toHaveTextContent("Luzes · Abertura");
+    // Esc fecha só a lista (a gaveta continua aberta)
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(within(dialog).queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "plateia " } });
+    // Setas e Enter escolhem
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(field).toHaveValue("Luz vermelha na plateia");
+    expect(within(dialog).queryByRole("listbox")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Cores da tarefa 1 (1)" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const [card] = (puts[0] as Saved).data.entries["@p1"];
+    expect(card.tasks!.map((t) => [t.text, t.done, t.colors])).toEqual([["Luz vermelha na plateia", false, ["vermelho"]]]);
+  });
 });

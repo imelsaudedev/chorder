@@ -14,7 +14,7 @@ import { readableTint, readableTintDark } from "@/lib/color-contrast";
 import { usePointerSort } from "@/hooks/usePointerSort";
 import { entryTasks } from "@/lib/media-tasks";
 import type { MediaEntry, MediaTask } from "@/schemas/service-media";
-import { ArrowLeft, ArrowRight, ClipboardPaste, Copy, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import ColorDot from "./ColorDot";
 import { fileIcon } from "./entryIcon";
@@ -31,10 +31,8 @@ type Props = {
   onMoveTask: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
-  /** "Copiar": guarda as tarefas deste cartão para colar em outro. */
+  /** "Copiar tarefas": guarda as tarefas deste cartão para colar na gaveta de uma ação nova. */
   onCopy: () => void;
-  /** "Colar": só quando há tarefas copiadas (de onde vieram e quantas); sem ele, o item some do menu. */
-  paste?: { from: string; count: number; onPaste: () => void };
   /** Comentários da tarefa (botão e conversa), no fim da linha dela. */
   renderComments?: (task: MediaTask) => React.ReactNode;
   /**
@@ -61,7 +59,6 @@ export default function MediaEntryCard({
   onEdit,
   onRemove,
   onCopy,
-  paste,
   renderComments,
   sort,
 }: Props) {
@@ -110,17 +107,18 @@ export default function MediaEntryCard({
       <div className={`flex min-w-0 items-center gap-2 px-1 pt-1 ${sortable ? "cursor-grab active:cursor-grabbing" : ""}`}>
         {/* Nome da função, só informativo (trocar fica na gaveta de Editar), sem caixa e na fonte das tarefas (14/20).
             Sem bolinha nem contagem: a cor do cartão já diz a função e o ✓ de cada tarefa, o progresso. */}
-        <span className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">{name}</span>
+        {/* Fotos da equipe do dia antes do nome */}
         {crew.length > 0 && (
           <>
             <LeaderAvatars people={crew} />
             <span className="sr-only">Equipe: {crew.map((p) => p.name).join(", ")}</span>
           </>
         )}
+        <span className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">{name}</span>
         <span className="flex-1" />
         {canEdit && (
           <>
-            {/* A partir de `sm`: o lápis direto no cabeçalho; o resto (copiar, colar, mover, remover) fica no menu ⋮,
+            {/* A partir de `sm`: o lápis direto no cabeçalho; o resto (copiar, mover, remover) fica no menu ⋮,
                 que no celular também tem o Editar. */}
             <Button
               type="button"
@@ -142,15 +140,6 @@ export default function MediaEntryCard({
                 <DropdownMenuItem onClick={onCopy} className="cursor-pointer gap-2">
                   <Copy className="size-4" aria-hidden="true" /> Copiar tarefas
                 </DropdownMenuItem>
-                {paste && (
-                  <DropdownMenuItem onClick={paste.onPaste} className="cursor-pointer gap-2">
-                    <ClipboardPaste className="size-4" aria-hidden="true" />
-                    <span>
-                      Colar {paste.count === 1 ? "1 tarefa" : `${paste.count} tarefas`}
-                      <span className="block text-xs text-muted-foreground">de {paste.from}</span>
-                    </span>
-                  </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
                 {sortable && (
                   <>
@@ -268,10 +257,16 @@ function TaskLine({
         onClick={onToggle}
         aria-label={`${label}: ${task.done ? (canEdit ? "marcar como pendente" : "feita") : canEdit ? "marcar como feita" : "pendente"}`}
       />
-      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-        {task.colors.map((c) => (
-          <ColorDot key={c} value={c} />
-        ))}
+      {/* Bolinhas de cor como marcador: ficam na altura da primeira linha e o texto quebra alinhado a si mesmo,
+          sem descer para baixo delas. */}
+      {task.colors.length > 0 && (
+        <span className="flex h-5 shrink-0 items-center gap-1.5">
+          {task.colors.map((c) => (
+            <ColorDot key={c} value={c} />
+          ))}
+        </span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
         {task.text && (
           <span
             onClick={canEdit ? onToggle : undefined}
