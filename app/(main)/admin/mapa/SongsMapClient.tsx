@@ -3,11 +3,7 @@
 import Text from "@/components/common/Text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type {
-  AdminSongsMapResponse,
-  MapSongPoint,
-  UmapGranularity,
-} from "@/lib/song-map";
+import type { AdminSongsMapResponse, MapSongPoint } from "@/lib/song-map";
 import {
   type Point2D,
   cosineSimilarityPure,
@@ -87,9 +83,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   });
   const [k, setK] = useState<number>(initialData.k);
   const [dims, setDims] = useState<2 | 3>(initialData.dims);
-  const [granularity, setGranularity] = useState<UmapGranularity>(
-    initialData.granularity
-  );
   const [isLoadingMap, setIsLoadingMap] = useState(false);
 
   const [colorMode, setColorMode] = useState<ColorMode>("clusters768");
@@ -526,17 +519,12 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     return () => controller.abort();
   }, [selectedSongId, localEmbeddings, points]);
 
-  const fetchMapData = async (next: {
-    k: number;
-    dims: 2 | 3;
-    granularity: UmapGranularity;
-  }) => {
+  const fetchMapData = async (next: { k: number; dims: 2 | 3 }) => {
     setIsLoadingMap(true);
     try {
       const params = new URLSearchParams({
         k: String(next.k),
         dims: String(next.dims),
-        granularity: next.granularity,
       });
       const res = await fetch(`/api/admin/songs/map?${params.toString()}`);
       if (!res.ok) throw new Error("Failed");
@@ -558,33 +546,42 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
     setDims(nextDims);
     setZoom(1);
     setPan({ x: 0, y: 0 });
-    void fetchMapData({ k, dims: nextDims, granularity });
-  };
-
-  const handleChangeGranularity = (nextGran: UmapGranularity) => {
-    if (nextGran === granularity) return;
-    setGranularity(nextGran);
-    void fetchMapData({ k, dims, granularity: nextGran });
+    void fetchMapData({ k, dims: nextDims });
   };
 
   const handleLabelClustersAI = async () => {
     if (isLabelingAI || !initialData.configured) return;
     if (colorMode !== "clusters768") return;
 
-    const grouped = new Map<string, string[]>();
+    const hasEmbeddings = localEmbeddings.length === points.length && points.length > 0;
+    const groupedIndices = new Map<string, number[]>();
     for (let i = 0; i < points.length; i++) {
       const key = pointMeta[i].groupKey;
-      const list = grouped.get(key) ?? [];
-      if (list.length < 8) {
-        list.push(points[i].title);
-        grouped.set(key, list);
-      }
+      const list = groupedIndices.get(key) ?? [];
+      list.push(i);
+      groupedIndices.set(key, list);
     }
 
-    const groups = Array.from(grouped.entries()).map(([key, titles]) => ({
-      key,
-      titles,
-    }));
+    const groups = Array.from(groupedIndices.entries()).map(([key, indices]) => {
+      let ordered = indices;
+      if (hasEmbeddings && indices.length > 6) {
+        const d = localEmbeddings[indices[0]].length;
+        const centroid = new Array<number>(d).fill(0);
+        for (const idx of indices) {
+          const vec = localEmbeddings[idx];
+          for (let j = 0; j < d; j++) centroid[j] += vec[j];
+        }
+        ordered = [...indices].sort(
+          (a, b) =>
+            cosineSimilarityPure(localEmbeddings[b], centroid) -
+            cosineSimilarityPure(localEmbeddings[a], centroid)
+        );
+      }
+      return {
+        key,
+        songIds: ordered.slice(0, 6).map((idx) => points[idx].id),
+      };
+    });
     if (groups.length === 0) return;
 
     setIsLabelingAI(true);
@@ -721,22 +718,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
               3D
             </button>
           </div>
-
-          <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>{t("granularityLabel")}</span>
-            <select
-              value={granularity}
-              disabled={isLoadingMap}
-              onChange={(e) =>
-                handleChangeGranularity(e.target.value as UmapGranularity)
-              }
-              className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
-            >
-              <option value="local">{t("granularityLocal")}</option>
-              <option value="balanced">{t("granularityBalanced")}</option>
-              <option value="global">{t("granularityGlobal")}</option>
-            </select>
-          </label>
 
           <Text variant="caption" size="xs" as="span">
             {t("indexedCount", {

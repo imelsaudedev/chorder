@@ -1,15 +1,7 @@
 import { getLiveUserAuth } from "@/lib/auth-guard";
 import { canAccessAdmin } from "@/lib/permissions";
-import {
-  type UmapGranularity,
-  getAdminSongsMapData,
-} from "@/lib/song-map";
+import { getAdminSongsMapData } from "@/lib/song-map";
 import { NextRequest, NextResponse } from "next/server";
-
-function parseGranularity(raw: string | null): UmapGranularity {
-  if (raw === "local" || raw === "global") return raw;
-  return "balanced";
-}
 
 export async function GET(request: NextRequest) {
   const live = await getLiveUserAuth();
@@ -27,10 +19,6 @@ export async function GET(request: NextRequest) {
   const rawDims = request.nextUrl.searchParams.get("dims");
   const dims: 2 | 3 = rawDims === "2" ? 2 : 3;
 
-  const granularity = parseGranularity(
-    request.nextUrl.searchParams.get("granularity")
-  );
-
-  const data = await getAdminSongsMapData(k, { dims, granularity });
+  const data = await getAdminSongsMapData(k, { dims });
   return NextResponse.json(data);
 }

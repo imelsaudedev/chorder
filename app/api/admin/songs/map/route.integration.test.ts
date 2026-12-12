@@ -130,14 +130,13 @@ describe("Admin songs map API integration", () => {
     });
 
     const mapRes = await getMap(
-      new NextRequest("http://localhost:3000/api/admin/songs/map?k=2&dims=3&granularity=local")
+      new NextRequest("http://localhost:3000/api/admin/songs/map?k=2&dims=3")
     );
     expect(mapRes.status).toBe(200);
     const mapData = await mapRes.json();
     expect(mapData.points.length).toBeGreaterThanOrEqual(3);
     expect(mapData.k).toBe(2);
     expect(mapData.dims).toBe(3);
-    expect(mapData.granularity).toBe("local");
     expect(typeof mapData.points[0].umapZ).toBe("number");
 
     const neighborsRes = await getNeighbors(

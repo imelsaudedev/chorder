@@ -18,7 +18,6 @@ import { createHash } from "crypto";
 import { UMAP } from "umap-js";
 
 export type { Point2D, Point3D };
-export type UmapGranularity = "local" | "balanced" | "global";
 
 export {
   createSeededRandom,
@@ -63,7 +62,6 @@ export type AdminSongsMapResponse = {
   indexedSongs: number;
   k: number;
   dims: 2 | 3;
-  granularity: UmapGranularity;
   configured: boolean;
 };
 
@@ -73,31 +71,17 @@ function cosineDistance(a: number[], b: number[]): number {
 
 function umapParamsFor(
   n: number,
-  granularity: UmapGranularity,
   dims: 2 | 3
 ): { nNeighbors: number; minDist: number } {
-  if (granularity === "local") {
-    return {
-      nNeighbors: Math.min(6, Math.max(3, Math.floor(n / 4))),
-      minDist: dims === 3 ? 0.02 : 0.06,
-    };
-  }
-  if (granularity === "global") {
-    return {
-      nNeighbors: Math.min(35, Math.max(5, Math.floor(n / 2))),
-      minDist: dims === 3 ? 0.08 : 0.2,
-    };
-  }
   return {
-    nNeighbors: Math.min(15, Math.max(3, Math.floor(n / 3))),
-    minDist: dims === 3 ? 0.04 : 0.12,
+    nNeighbors: Math.min(6, Math.max(3, Math.floor(n / 4))),
+    minDist: dims === 3 ? 0.02 : 0.06,
   };
 }
 
 /** Computes a deterministic 2D UMAP layout using cosine distance. */
 export function computeUmap2D(
-  embeddings: readonly (readonly number[])[],
-  granularity: UmapGranularity = "balanced"
+  embeddings: readonly (readonly number[])[]
 ): Point2D[] {
   const n = embeddings.length;
   if (n === 0) return [];
@@ -109,7 +93,7 @@ export function computeUmap2D(
     });
   }
 
-  const { nNeighbors, minDist } = umapParamsFor(n, granularity, 2);
+  const { nNeighbors, minDist } = umapParamsFor(n, 2);
   const umap = new UMAP({
     nComponents: 2,
     nNeighbors,
@@ -124,8 +108,7 @@ export function computeUmap2D(
 
 /** Computes a deterministic 3D UMAP layout using cosine distance and isotropic normalization. */
 export function computeUmap3D(
-  embeddings: readonly (readonly number[])[],
-  granularity: UmapGranularity = "balanced"
+  embeddings: readonly (readonly number[])[]
 ): Point3D[] {
   const n = embeddings.length;
   if (n === 0) return [];
@@ -137,7 +120,7 @@ export function computeUmap3D(
     });
   }
 
-  const { nNeighbors, minDist } = umapParamsFor(n, granularity, 3);
+  const { nNeighbors, minDist } = umapParamsFor(n, 3);
   const umap = new UMAP({
     nComponents: 3,
     nNeighbors,
@@ -151,15 +134,14 @@ export function computeUmap3D(
 }
 
 const umapCache = new Map<string, Map<number, Point3D>>();
-const UMAP_CACHE_MAX = 12;
+const UMAP_CACHE_MAX = 6;
 
 function buildDatasetSignature(
   rows: Array<{ songId: number; contentHash: string }>,
-  dims: 2 | 3,
-  granularity: UmapGranularity
+  dims: 2 | 3
 ): string {
   const hash = createHash("sha256");
-  hash.update(`dims=${dims};gran=${granularity};`);
+  hash.update(`dims=${dims};islands;`);
   for (const row of rows) {
     hash.update(`${row.songId}:${row.contentHash};`);
   }
@@ -172,10 +154,7 @@ export function clearUmapCache(): void {
 
 export async function getAdminSongsMapData(
   requestedK = 6,
-  {
-    dims = 2,
-    granularity = "balanced",
-  }: { dims?: 2 | 3; granularity?: UmapGranularity } = {}
+  { dims = 3 }: { dims?: 2 | 3 } = {}
 ): Promise<AdminSongsMapResponse> {
   const k = Math.max(2, Math.min(30, Math.round(requestedK)));
 
@@ -251,18 +230,18 @@ export async function getAdminSongsMapData(
   }
 
   const embeddings = rows.map((r) => r.embedding);
-  const signature = buildDatasetSignature(rows, dims, granularity);
+  const signature = buildDatasetSignature(rows, dims);
 
   let coordsBySongId = umapCache.get(signature);
   if (!coordsBySongId) {
     coordsBySongId = new Map<number, Point3D>();
     if (dims === 3) {
-      const coords = computeUmap3D(embeddings, granularity);
+      const coords = computeUmap3D(embeddings);
       for (let i = 0; i < rows.length; i++) {
         coordsBySongId.set(rows[i].songId, coords[i]);
       }
     } else {
-      const coords = computeUmap2D(embeddings, granularity);
+      const coords = computeUmap2D(embeddings);
       for (let i = 0; i < rows.length; i++) {
         coordsBySongId.set(rows[i].songId, {
           x: coords[i].x,
@@ -310,7 +289,6 @@ export async function getAdminSongsMapData(
     indexedSongs: rows.length,
     k,
     dims,
-    granularity,
     configured: isSemanticSearchConfigured(),
   };
 }
