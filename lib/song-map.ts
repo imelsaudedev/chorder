@@ -12,7 +12,6 @@ import {
   kMeansCosine,
   normalizePoints2D,
   normalizePoints3D,
-  projectOntoSemanticAxes,
 } from "@/lib/song-map-math";
 import prisma from "@/prisma/client";
 import { createHash } from "crypto";
@@ -22,15 +21,12 @@ export type { Point2D, Point3D };
 export type UmapGranularity = "local" | "balanced" | "global";
 
 export {
-  assignQuadrants2D,
   createSeededRandom,
   getClusterColor,
   kMeansCosine,
-  kMeansEuclidean2D,
   normalizePoints2D,
   normalizePoints3D,
   project3DTo2D,
-  projectOntoSemanticAxes,
 } from "@/lib/song-map-math";
 
 export type MapSongPoint = {
@@ -317,26 +313,6 @@ export async function getAdminSongsMapData(
     granularity,
     configured: isSemanticSearchConfigured(),
   };
-}
-
-export async function projectAllSongsOntoAxes(axes: {
-  xPos: readonly number[];
-  xNeg?: readonly number[] | null;
-  yPos: readonly number[];
-  yNeg?: readonly number[] | null;
-}): Promise<Record<number, Point2D>> {
-  const rows = await getCachedActiveSongEmbeddings();
-
-  const projected = projectOntoSemanticAxes(
-    rows.map((r) => r.embedding),
-    axes
-  );
-
-  const coordinates: Record<number, Point2D> = {};
-  for (let i = 0; i < rows.length; i++) {
-    coordinates[rows[i].songId] = projected[i];
-  }
-  return coordinates;
 }
 
 export async function getNearestSongNeighbors(

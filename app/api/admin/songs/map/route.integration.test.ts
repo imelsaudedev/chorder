@@ -1,7 +1,7 @@
 import { POST as batchTags } from "@/app/api/admin/songs/batch-tags/route";
 import { GET as getMap } from "@/app/api/admin/songs/map/route";
 import { GET as getNeighbors } from "@/app/api/admin/songs/map/neighbors/route";
-import { POST as projectMap } from "@/app/api/admin/songs/map/project/route";
+import { POST as searchVector } from "@/app/api/admin/songs/map/search-vector/route";
 import {
   SONG_EMBEDDING_MODEL,
   clearSongEmbeddingsCache,
@@ -85,11 +85,14 @@ describe("Admin songs map API integration", () => {
     ).toBe(401);
     expect(
       (
-        await projectMap(
-          new NextRequest("http://localhost:3000/api/admin/songs/map/project", {
-            method: "POST",
-            body: JSON.stringify({ xPos: "alegria", yPos: "adoração" }),
-          })
+        await searchVector(
+          new NextRequest(
+            "http://localhost:3000/api/admin/songs/map/search-vector",
+            {
+              method: "POST",
+              body: JSON.stringify({ query: "ceia do senhor" }),
+            }
+          )
         )
       ).status
     ).toBe(401);
