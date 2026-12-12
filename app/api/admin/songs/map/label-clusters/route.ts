@@ -69,14 +69,17 @@ export async function POST(request: NextRequest) {
   try {
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       contents: prompt,
       config: {
         responseMimeType: "application/json",
       },
     });
 
-    const rawText = response.text?.trim() ?? "{}";
+    const rawText = (response.text ?? "{}")
+      .trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "");
     const parsedJson = JSON.parse(rawText) as Record<string, unknown>;
     const labels: Record<string, string> = {};
     for (const g of parsed.data.groups) {
@@ -87,10 +90,23 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ labels });
-  } catch {
+  } catch (error) {
+    console.error("[label-clusters] Failed to label clusters:", error);
+    const status =
+      typeof error === "object" &&
+      error !== null &&
+      "status" in error &&
+      (error as { status?: unknown }).status === 429
+        ? 429
+        : 502;
     return NextResponse.json(
-      { error: "Failed to label clusters" },
-      { status: 502 }
+      {
+        error:
+          status === 429
+            ? "Gemini API rate limit exceeded"
+            : "Failed to label clusters",
+      },
+      { status }
     );
   }
 }
