@@ -2,6 +2,7 @@
 
 import { useDeleteArrangement, useDuplicateArrangement, useMakeArrangementDefault, useMoveArrangement } from "#api-client";
 import ConfirmDeleteAlert from "@/components/common/ConfirmDeleteAlert";
+import SongHistoryDialog from "@/components/song/SongHistoryDialog";
 import SongPicker from "@/components/song/SongPicker";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -28,9 +29,14 @@ import { useEffect, useState } from "react";
 interface ArrangementActionMenuProps {
   arrangement: ClientArrangement;
   onEditSong: () => void;
+  canViewHistory?: boolean;
 }
 
-export default function ArrangementActionMenu({ arrangement, onEditSong }: ArrangementActionMenuProps) {
+export default function ArrangementActionMenu({
+  arrangement,
+  onEditSong,
+  canViewHistory = false,
+}: ArrangementActionMenuProps) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
@@ -38,6 +44,7 @@ export default function ArrangementActionMenu({ arrangement, onEditSong }: Arran
 
   const [moveDrawerOpen, setMoveDrawerOpen] = useState(false);
   const [deleteAlertOpen, setDeleteAlertOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const { duplicateArrangement, isMutating: isDuplicating, duplicatedArrangement } =
     useDuplicateArrangement(arrangement.id!);
@@ -73,6 +80,12 @@ export default function ArrangementActionMenu({ arrangement, onEditSong }: Arran
           <DropdownMenuItem onSelect={onEditSong}>
             {t("Messages.editSong")}
           </DropdownMenuItem>
+
+          {canViewHistory && arrangement.song?.slug && (
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+              {t("SongHistory.menuItem")}
+            </DropdownMenuItem>
+          )}
 
           <DropdownMenuSeparator />
 
@@ -124,6 +137,15 @@ export default function ArrangementActionMenu({ arrangement, onEditSong }: Arran
           onDelete={deleteArrangement}
         />
       </AlertDialog>
+
+      {canViewHistory && arrangement.song?.slug && (
+        <SongHistoryDialog
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          songSlug={arrangement.song.slug}
+          songTitle={arrangement.song.title}
+        />
+      )}
     </>
   );
 }

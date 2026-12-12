@@ -28,6 +28,32 @@ model Song {
   arrangements SongArrangement[]
   tags         Tag[]
   embedding    SongEmbedding?
+  revisions    SongRevision[]
+}
+
+enum SongRevisionSource {
+  WEB
+  MCP
+  RESTORE
+}
+
+model SongRevision {
+  id         Int                @id @default(autoincrement())
+  songId     Int
+  version    Int
+  source     SongRevisionSource @default(WEB)
+  action     String
+  summary    String?
+  authorId   String?
+  authorName String?
+  snapshot   Json
+  createdAt  DateTime           @default(now())
+
+  song   Song  @relation(fields: [songId], references: [id], onDelete: Cascade)
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([songId, version])
+  @@index([songId, createdAt])
 }
 
 model SongEmbedding {
@@ -295,6 +321,7 @@ model User {
   conversationReads     ConversationRead[]
   sharedServices        ServiceShare[]
   notifications         Notification[]
+  songRevisions         SongRevision[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt

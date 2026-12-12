@@ -16,11 +16,13 @@ type ClientPageProps = {
   songSlug: string;
   arrangementId?: number;
   canEdit?: boolean;
+  canViewHistory?: boolean;
 };
 export default function ClientPage({
   songSlug,
   arrangementId,
   canEdit = true,
+  canViewHistory = false,
 }: ClientPageProps) {
   const { arrangement } = useFetchArrangement(songSlug, arrangementId);
   // Cifra corrigida em outro aparelho aparece aqui sem recarregar.
@@ -30,7 +32,11 @@ export default function ClientPage({
 
   return (
     <SongConfigProvider>
-      <ArrangementHeader arrangement={arrangement} canEdit={canEdit} />
+      <ArrangementHeader
+        arrangement={arrangement}
+        canEdit={canEdit}
+        canViewHistory={canViewHistory}
+      />
       <Main className="pb-4 sm:pb-5 lg:pb-8">
         <ArrangementBody arrangement={arrangement} />
       </Main>

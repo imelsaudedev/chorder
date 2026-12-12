@@ -1,5 +1,6 @@
 import { canEditServiceArrangementCopy } from "@/lib/arrangement-copy-access";
 import { getLiveUserAuth, requireSongEditor } from "@/lib/auth-guard";
+import { withSongRevision } from "@/lib/song-revisions";
 import {
   deleteArrangement,
   retrieveArrangement,
@@ -42,7 +43,23 @@ export async function DELETE(
   if (!guard.ok) return guard.response;
 
   const { arrangementId } = await params;
-  const success = await deleteArrangement(parseInt(arrangementId));
+  const id = parseInt(arrangementId);
+  const existing = await prisma.songArrangement.findUnique({
+    where: { id },
+    select: { songId: true, name: true, isServiceArrangement: true },
+  });
+  const trackedSongId =
+    existing && !existing.isServiceArrangement ? existing.songId : null;
+
+  const success = await withSongRevision(
+    trackedSongId,
+    {
+      action: "delete_arrangement",
+      summary: existing?.name?.trim() || null,
+      authorId: guard.userId,
+    },
+    () => deleteArrangement(id)
+  );
   if (!success) {
     return new Response("Failed to delete arrangement", { status: 500 });
   }
@@ -61,10 +78,25 @@ export async function PATCH(
   const body = await request.json();
 
   if ("youtubeUrl" in body) {
-    await prisma.songArrangement.update({
+    const existing = await prisma.songArrangement.findUnique({
       where: { id },
-      data: { youtubeUrl: body.youtubeUrl || null },
+      select: { songId: true, name: true, isServiceArrangement: true },
     });
+    const trackedSongId =
+      existing && !existing.isServiceArrangement ? existing.songId : null;
+    await withSongRevision(
+      trackedSongId,
+      {
+        action: "edit_arrangement",
+        summary: existing?.name?.trim() || null,
+        authorId: guard.userId,
+      },
+      () =>
+        prisma.songArrangement.update({
+          where: { id },
+          data: { youtubeUrl: body.youtubeUrl || null },
+        })
+    );
   }
 
   if (Array.isArray(body.audios)) {
@@ -134,11 +166,27 @@ export async function POST(
 
   const preserveMedia =
     request.nextUrl.searchParams.get("preserveMedia") === "true";
-  const createdArrangement = await updateArrangement(arrangement, {
-    includeSong: true,
-    includeUnits: true,
-    preserveMedia,
+  const existing = await prisma.songArrangement.findUnique({
+    where: { id: arrangement.id },
+    select: { songId: true, name: true, isServiceArrangement: true },
   });
+  const trackedSongId =
+    existing && !existing.isServiceArrangement ? existing.songId : null;
+
+  const createdArrangement = await withSongRevision(
+    trackedSongId,
+    {
+      action: "edit_arrangement",
+      summary: arrangement.name?.trim() || existing?.name?.trim() || null,
+      authorId: guard.userId,
+    },
+    () =>
+      updateArrangement(arrangement, {
+        includeSong: true,
+        includeUnits: true,
+        preserveMedia,
+      })
+  );
 
   return new Response(JSON.stringify(createdArrangement), {
     status: 200,

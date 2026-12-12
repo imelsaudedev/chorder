@@ -1,5 +1,6 @@
 import { requireAdmin, requirePermission, requireSongEditor } from "@/lib/auth-guard";
 import { canEditSongs, canUseHolyrics } from "@/lib/permissions";
+import { resolveSongIdBySlugOrId, withSongRevision } from "@/lib/song-revisions";
 import { archiveSong, restoreSong, retrieveSong, updateSongInfo } from "@/prisma/data";
 import { NextRequest } from "next/server";
 
@@ -56,7 +57,17 @@ export async function PATCH(
     if ("artist" in body) data.artist = body.artist ?? null;
     if (Array.isArray(body.tagIds)) data.tagIds = body.tagIds;
     if ("holyricsId" in body) data.holyricsId = body.holyricsId ?? null;
-    await updateSongInfo(slugOrId, data);
+
+    if (onlyHolyricsLink) {
+      await updateSongInfo(slugOrId, data);
+    } else {
+      const songId = await resolveSongIdBySlugOrId(slugOrId);
+      await withSongRevision(
+        songId,
+        { action: "edit_info", authorId: guard.userId },
+        () => updateSongInfo(slugOrId, data)
+      );
+    }
     return Response.json({ success: true });
   }
 
