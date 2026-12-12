@@ -153,7 +153,7 @@ export function clearUmapCache(): void {
 }
 
 export async function getAdminSongsMapData(
-  requestedK = 6,
+  requestedK = 15,
   { dims = 3 }: { dims?: 2 | 3 } = {}
 ): Promise<AdminSongsMapResponse> {
   const k = Math.max(2, Math.min(30, Math.round(requestedK)));

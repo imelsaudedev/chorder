@@ -42,8 +42,6 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-type ColorMode = "clusters768" | "tagGroup";
-
 const SVG_W = 800;
 const SVG_H = 540;
 const PAD_X = 64;
@@ -76,11 +74,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   const [k, setK] = useState<number>(initialData.k);
   const [dims, setDims] = useState<2 | 3>(initialData.dims);
   const [isLoadingMap, setIsLoadingMap] = useState(false);
-
-  const [colorMode, setColorMode] = useState<ColorMode>("clusters768");
-  const [selectedTagGroupId, setSelectedTagGroupId] = useState<number | null>(
-    initialData.tagGroups[0]?.id ?? null
-  );
 
   // Group labels & AI naming
   const [showGroupLabels, setShowGroupLabels] = useState(true);
@@ -174,47 +167,16 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
   }, [is3DActive, points, yaw, pitch]);
 
   const pointMeta = useMemo(() => {
-    const selectedGroup = initialData.tagGroups.find(
-      (g) => g.id === selectedTagGroupId
-    );
-    const groupTagIds = new Set(selectedGroup?.tags.map((t) => t.id) ?? []);
-
     return points.map((p, idx) => {
-      if (colorMode === "clusters768") {
-        const c = clusters768[idx] ?? p.cluster768;
-        const key = `c768:${k}:${c}`;
-        return {
-          color: getClusterColor(c),
-          groupKey: key,
-          groupLabel: aiClusterLabels[key] || t("clusterLabel", { index: c + 1 }),
-        };
-      }
-      const matchedTagId = p.tagIds.find((id) => groupTagIds.has(id));
-      if (matchedTagId !== undefined) {
-        const tag = tagById.get(matchedTagId);
-        return {
-          color: tag?.color ?? "#64748b",
-          groupKey: `tag:${matchedTagId}`,
-          groupLabel: tag?.name ?? t("untagged"),
-        };
-      }
+      const c = clusters768[idx] ?? p.cluster768;
+      const key = `c768:${k}:${c}`;
       return {
-        color: "#94a3b8",
-        groupKey: "tag:none",
-        groupLabel: t("untagged"),
+        color: getClusterColor(c),
+        groupKey: key,
+        groupLabel: aiClusterLabels[key] || t("clusterLabel", { index: c + 1 }),
       };
     });
-  }, [
-    points,
-    colorMode,
-    k,
-    clusters768,
-    selectedTagGroupId,
-    initialData.tagGroups,
-    tagById,
-    aiClusterLabels,
-    t,
-  ]);
+  }, [points, k, clusters768, aiClusterLabels, t]);
 
   const legendItems = useMemo(() => {
     const counts = new Map<
@@ -514,7 +476,6 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
 
   const handleLabelClustersAI = async () => {
     if (isLabelingAI || !initialData.configured) return;
-    if (colorMode !== "clusters768") return;
 
     const hasEmbeddings = localEmbeddings.length === points.length && points.length > 0;
     const groupedIndices = new Map<string, number[]>();
@@ -734,63 +695,27 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
         </form>
       </div>
 
-      {/* Row 2: Coloring, Cluster K slider, Group labels toggle, AI Naming */}
+      {/* Row 2: Cluster K slider, Group labels toggle, AI Naming */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface-subtle/50 px-3.5 py-2.5">
-        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span>{t("colorBy")}</span>
-          <select
-            value={colorMode}
+        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{t("clustersCount")}</span>
+          <input
+            type="range"
+            min={2}
+            max={30}
+            step={1}
+            value={k}
             onChange={(e) => {
-              setColorMode(e.target.value as ColorMode);
+              setK(parseInt(e.target.value, 10));
               setActiveLegendKey(null);
             }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
-          >
-            <option value="clusters768">{t("colorClusters768")}</option>
-            {initialData.tagGroups.length > 0 && (
-              <option value="tagGroup">{t("colorTagGroup")}</option>
-            )}
-          </select>
+            className="h-1.5 w-28 accent-secondary cursor-pointer"
+            aria-label={t("clustersCount")}
+          />
+          <span className="w-6 tabular-nums font-semibold text-foreground">
+            {k}
+          </span>
         </label>
-
-        {colorMode === "clusters768" && (
-          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{t("clustersCount")}</span>
-            <input
-              type="range"
-              min={2}
-              max={30}
-              step={1}
-              value={k}
-              onChange={(e) => {
-                setK(parseInt(e.target.value, 10));
-                setActiveLegendKey(null);
-              }}
-              className="h-1.5 w-24 accent-secondary cursor-pointer"
-              aria-label={t("clustersCount")}
-            />
-            <span className="w-6 tabular-nums font-semibold text-foreground">
-              {k}
-            </span>
-          </label>
-        )}
-
-        {colorMode === "tagGroup" && initialData.tagGroups.length > 0 && (
-          <select
-            value={selectedTagGroupId ?? ""}
-            onChange={(e) => {
-              setSelectedTagGroupId(parseInt(e.target.value, 10));
-              setActiveLegendKey(null);
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
-          >
-            {initialData.tagGroups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        )}
 
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <button
@@ -808,7 +733,7 @@ export default function SongsMapClient({ initialData }: SongsMapClientProps) {
             {t("toggleGroupLabels")}
           </button>
 
-          {colorMode === "clusters768" && initialData.configured && (
+          {initialData.configured && (
             <Button
               type="button"
               size="sm"

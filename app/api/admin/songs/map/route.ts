@@ -13,8 +13,8 @@ export async function GET(request: NextRequest) {
   }
 
   const rawK = request.nextUrl.searchParams.get("k");
-  const parsedK = rawK ? parseInt(rawK, 10) : 6;
-  const k = Number.isNaN(parsedK) ? 6 : Math.max(2, Math.min(30, parsedK));
+  const parsedK = rawK ? parseInt(rawK, 10) : 15;
+  const k = Number.isNaN(parsedK) ? 15 : Math.max(2, Math.min(30, parsedK));
 
   const rawDims = request.nextUrl.searchParams.get("dims");
   const dims: 2 | 3 = rawDims === "2" ? 2 : 3;
