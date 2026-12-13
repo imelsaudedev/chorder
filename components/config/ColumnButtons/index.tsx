@@ -16,7 +16,8 @@ export default function ColumnButtons({
 }: ColumnButtonsProps) {
   const t = useTranslations("Messages");
   const handleValueChange = (value: string) => {
-    setColumns(parseInt(value));
+    const n = parseInt(value);
+    if (!Number.isNaN(n)) setColumns(n);
   };
 
   return (

@@ -26,6 +26,12 @@ function ToggleGroup({
   VariantProps<typeof toggleVariants>) {
   // Só na escolha única há um indicador para deslizar.
   const { ref, box } = useSlidingIndicator('[data-state="on"]', props.type === "single")
+  // Escolha única é um seletor segmentado: sempre há uma opção marcada. O Radix desmarca ao clicar na já marcada
+  // e avisa com "" — isso quebrava quem converte o valor (colunas viravam NaN, o modo ficava vazio). Ignora.
+  const rootProps =
+    props.type === "single"
+      ? { ...props, onValueChange: (value: string) => value !== "" && props.onValueChange?.(value) }
+      : props
   return (
     <ToggleGroupPrimitive.Root
       ref={ref}
@@ -39,7 +45,7 @@ function ToggleGroup({
         props.type === "single" && SEGMENT_TRACK,
         className
       )}
-      {...props}
+      {...rootProps}
     >
       <SlidingIndicator box={box} className={SEGMENT_PILL} />
       <ToggleGroupContext.Provider value={{ variant, size, segmented: props.type === "single" }}>
