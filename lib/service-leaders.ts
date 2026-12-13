@@ -44,3 +44,8 @@ export function leadersOf(service: {
   const legacy = service.worshipLeader?.trim();
   return legacy ? [{ userId: null, name: legacy }] : [];
 }
+
+/** Fotos por userId de uma lista de pessoas (`leaderPeople`), para os chips do campo de pessoas. */
+export function imagesOf(people: readonly { userId: string | null; image: string | null }[] | null | undefined) {
+  return Object.fromEntries((people ?? []).filter((p) => p.userId).map((p) => [p.userId as string, p.image]));
+}

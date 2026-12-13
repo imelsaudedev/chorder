@@ -22,6 +22,7 @@ import {
 } from "vitest";
 import ServiceMediaView from "./index";
 import { withTasks } from "@/lib/media-tasks";
+import { DEFAULT_MEDIA_LAYOUT, type MediaLayout } from "./mediaLayout";
 
 const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastMock }));
@@ -136,7 +137,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function renderView(roles: ("MEDIA" | "WORSHIP")[], crewOpen = false) {
+function renderView(roles: ("MEDIA" | "WORSHIP")[], crewOpen = false, layout?: MediaLayout) {
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <ViewerProvider authenticated roles={roles}>
@@ -145,6 +146,7 @@ function renderView(roles: ("MEDIA" | "WORSHIP")[], crewOpen = false) {
             service={service}
             crewOpen={crewOpen}
             onCrewOpenChange={() => {}}
+            layout={layout}
           />
         </NextIntlClientProvider>
       </ViewerProvider>
@@ -716,5 +718,23 @@ describe("ServiceMediaView: tarefas e ordem", () => {
     await waitFor(() => expect(puts).toHaveLength(1));
     const [card] = (puts[0] as Saved).data.entries["@p1"];
     expect(card.tasks!.map((t) => [t.text, t.done, t.colors])).toEqual([["Luz vermelha na plateia", false, ["vermelho"]]]);
+  });
+
+  it("Layout: sem caixas de seleção a tarefa só se lê; sem horário, quem faz e nomes dos tipos", async () => {
+    const a = withTasks({ ...entry, id: "a", functionId: 4 }, [
+      { id: "t1", text: "Luz azul", colors: [], file: "", done: true },
+    ]);
+    stored = { data: { entries: { u1: [a] }, crew: [] }, updatedAt: "2026-12-01T00:00:00.000Z" };
+    renderView(["MEDIA"], false, { ...DEFAULT_MEDIA_LAYOUT, checkboxes: false, times: false, people: false, typeLabels: false, columns: "one" });
+    const text = await screen.findByText("Luz azul");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    // Feita, mas sem a caixa não fica riscada, e tocar no texto não marca
+    expect(text.className).not.toContain("line-through");
+    fireEvent.click(text);
+    expect(puts).toHaveLength(0);
+    expect(screen.queryByText("Pr. João")).toBeNull();
+    expect(screen.queryByText("10:00")).toBeNull();
+    expect(screen.queryByText("Fala")).toBeNull();
+    expect(document.querySelector("[data-sort-list^='media-cards-']")!.className).not.toContain("grid-cols-2");
   });
 });

@@ -16,12 +16,14 @@ type Props = {
   crew: ServiceMediaData["crew"];
   canEdit: boolean;
   onChange: (crew: ServiceMediaData["crew"]) => void;
+  /** Fotos de quem tem conta na equipe do dia (por userId), para os chips. */
+  photos?: Record<string, string | null>;
   /** Funções e cores da Mídia (configurações). Ausente = sem o atalho (quem não edita a Mídia). */
   settingsHref?: string;
 };
 
 /** Equipe do dia: quem faz cada função neste culto. Quem não é da Mídia só lê. */
-export default function CrewModal({ open, onOpenChange, functions, crew, canEdit, onChange, settingsHref }: Props) {
+export default function CrewModal({ open, onOpenChange, functions, crew, canEdit, onChange, settingsHref, photos }: Props) {
   function setPeople(functionId: number, people: ServiceLeaderEntry[]) {
     const others = crew.filter((m) => m.functionId !== functionId);
     const mine: MediaCrewMember[] = people.map((p) => ({ functionId, userId: p.userId, name: p.name }));
@@ -41,6 +43,7 @@ export default function CrewModal({ open, onOpenChange, functions, crew, canEdit
                 <PeopleField
                   kind="media"
                   preferred={f.preferred}
+                  images={photos}
                   size="lg"
                   placeholder="Escolher pessoa"
                   value={people.map((m) => ({ userId: m.userId, name: m.name }))}

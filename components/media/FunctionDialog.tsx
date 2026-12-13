@@ -113,6 +113,7 @@ export default function FunctionDialog({ fn, open, onOpenChange, onSave }: Props
               size="lg"
               placeholder="Adicionar pessoa"
               value={values.preferred}
+              images={Object.fromEntries(fn.preferred.filter((p) => p.userId).map((p) => [p.userId!, p.image ?? null]))}
               onChange={(preferred) => setValues((v) => ({ ...v, preferred }))}
             />
             <p className="text-xs text-muted-foreground">Aparecem primeiro ao escolher a equipe do dia; qualquer outra pessoa continua disponível.</p>

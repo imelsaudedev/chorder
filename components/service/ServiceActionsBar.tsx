@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SlidersHorizontal } from "lucide-react";
+import { LayoutPanelTop } from "lucide-react";
 import { useTranslations } from "next-intl";
 import ServiceConfig from "./ServiceHeader/ServiceConfig";
 
@@ -20,7 +20,7 @@ function ConfigButton() {
     <Popover>
       <PopoverTrigger asChild>
         <Button type="button" variant="soft" aria-label={t("layout")} className={RESPONSIVE}>
-          <SlidersHorizontal aria-hidden="true" />
+          <LayoutPanelTop aria-hidden="true" />
           <span className="hidden sm:inline">{t("layout")}</span>
         </Button>
       </PopoverTrigger>

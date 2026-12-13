@@ -1,5 +1,6 @@
 "use client";
 
+import { imagesOf } from "@/lib/service-leaders";
 import { useUnitTypes } from "./UnitTypesProvider";
 import { ServiceSaveError, useDeleteService } from "@/app/api/api-client";
 import ConfirmDiscardDialog from "@/components/common/ConfirmDiscardDialog";
@@ -375,6 +376,7 @@ export default function ServicePlanEditor({ service, onSaved }: ServicePlanEdito
           title: editor.service.title ?? "",
           worshipLeader: editor.service.worshipLeader,
           leaders: editor.service.leaders,
+          leaderImages: imagesOf(editor.service.leaderPeople),
           date: new Date(editor.service.date),
         }}
         onSave={handleMetaSave}

@@ -26,6 +26,8 @@ type Props = {
   /** Quem está na equipe do dia nesta função: as fotos aparecem no cabeçalho do cartão. */
   crew: LeaderPerson[];
   canEdit: boolean;
+  /** Caixa de ✓ nas tarefas (layout da aba). Sem ela, a tarefa só se lê: não marca e não fica riscada. */
+  checkboxes?: boolean;
   onToggleTask: (taskId: string) => void;
   /** Reordena as tarefas do cartão (índices de "tirar e inserir"). */
   onMoveTask: (from: number, to: number) => void;
@@ -54,6 +56,7 @@ export default function MediaEntryCard({
   fn,
   crew,
   canEdit,
+  checkboxes = true,
   onToggleTask,
   onMoveTask,
   onEdit,
@@ -180,6 +183,7 @@ export default function MediaEntryCard({
             color={color}
             iconStyle={iconStyle}
             canEdit={canEdit}
+            checkbox={checkboxes}
             onToggle={() => onToggleTask(task.id)}
             onMove={onMoveTask}
             comments={renderComments?.(task)}
@@ -198,6 +202,7 @@ function TaskLine({
   color,
   iconStyle,
   canEdit,
+  checkbox,
   onToggle,
   onMove,
   comments,
@@ -210,11 +215,14 @@ function TaskLine({
   color: string;
   iconStyle: React.CSSProperties;
   canEdit: boolean;
+  checkbox: boolean;
   onToggle: () => void;
   onMove: (from: number, to: number) => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   const sortable = canEdit && count > 1;
+  // Sem a caixa, a feita não fica riscada: a tela só lê.
+  const done = checkbox && task.done;
   // Sem alça: a linha inteira arrasta (no toque, segurando); a caixa e o texto continuam marcando.
   usePointerSort({
     kind,
@@ -248,6 +256,7 @@ function TaskLine({
     >
       {/* Quem só lê vê a caixa desabilitada (estado, não ação) */}
       {/* Caixa de 16px alinhada à primeira linha do texto (20px); alvo de toque de 32px em volta */}
+      {checkbox && (
       <CheckButton
         checked={task.done}
         color={color}
@@ -257,6 +266,7 @@ function TaskLine({
         onClick={onToggle}
         aria-label={`${label}: ${task.done ? (canEdit ? "marcar como pendente" : "feita") : canEdit ? "marcar como feita" : "pendente"}`}
       />
+      )}
       {/* Bolinhas de cor como marcador: ficam na altura da primeira linha e o texto quebra alinhado a si mesmo,
           sem descer para baixo delas. */}
       {task.colors.length > 0 && (
@@ -269,15 +279,15 @@ function TaskLine({
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
         {task.text && (
           <span
-            onClick={canEdit ? onToggle : undefined}
-            className={`min-w-0 break-words text-sm leading-5 ${canEdit ? "cursor-pointer" : ""} ${task.done ? "text-muted-foreground line-through" : "text-foreground"}`}
+            onClick={canEdit && checkbox ? onToggle : undefined}
+            className={`min-w-0 break-words text-sm leading-5 ${canEdit && checkbox ? "cursor-pointer" : ""} ${done ? "text-muted-foreground line-through" : "text-foreground"}`}
           >
             {task.text}
           </span>
         )}
         {task.file && (
           <span
-            className={`inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-background/70 px-1.5 text-xs leading-5 ${task.done ? "text-muted-foreground" : "text-foreground"}`}
+            className={`inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-background/70 px-1.5 text-xs leading-5 ${done ? "text-muted-foreground" : "text-foreground"}`}
           >
             <FileIcon aria-hidden="true" style={iconStyle} className="size-3.5 shrink-0 text-(--ic) dark:text-(--ic-dark)" />
             <span className="sr-only">Arquivo: </span>
