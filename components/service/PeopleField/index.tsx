@@ -20,6 +20,11 @@ type PeopleFieldProps = {
   kind?: "leader" | "preacher" | "media";
   /** Pessoas preferenciais deste campo: vêm primeiro na lista ("Preferenciais"), sem excluir as demais. */
   preferred?: { userId: string | null; name: string; image?: string | null }[];
+  /**
+   * Fotos já conhecidas de quem está no campo (por `userId`), para o chip mostrar a foto de quem já estava salvo.
+   * Quem é escolhido na lista mostra a foto na hora, sem precisar disto.
+   */
+  images?: Record<string, string | null | undefined>;
   /** Altura do campo: `lg` (44px) como os campos da gaveta (`h-11`); `default` (36px) como o `Input` padrão. */
   size?: "default" | "lg";
   /** Campo necessário e ainda vazio: borda de aviso, como os campos de texto dos itens do roteiro. */
@@ -79,6 +84,7 @@ export default function PeopleField({
   className,
   kind = "leader",
   preferred,
+  images,
   size = "default",
   warn = false,
   id,
@@ -92,6 +98,12 @@ export default function PeopleField({
   const [open, setOpen] = useState(false);
   const [armed, setArmed] = useState(false); // Backspace em dois passos: o 1º marca o último chip
   const [announcement, setAnnouncement] = useState("");
+  // Fotos de quem foi escolhido na lista (por userId): o chip mostra a foto na hora, antes de salvar.
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const photoOf = (userId: string | null) => {
+    if (!userId) return null;
+    return picked[userId] ?? images?.[userId] ?? preferred?.find((p) => p.userId === userId)?.image ?? null;
+  };
   const query = useDebounced(text.trim(), 200);
   const { people, isLoading } = useFetchPeople(query, open, kind);
 
@@ -144,7 +156,8 @@ export default function PeopleField({
     return () => clearTimeout(timer);
   }, [listShown, itemValues.length]);
 
-  function add(entry: ServiceLeaderEntry) {
+  function add(entry: ServiceLeaderEntry, image?: string | null) {
+    if (entry.userId && image) setPicked((m) => ({ ...m, [entry.userId!]: image }));
     onChange(single ? [entry] : [...value, entry]);
     setAnnouncement(t("peopleAdded", { name: entry.name }));
     setText("");
@@ -217,6 +230,7 @@ export default function PeopleField({
                 )}
               >
                 <Avatar className="size-[30px]" aria-hidden>
+                  {linked && photoOf(person.userId) && <AvatarImage src={photoOf(person.userId)!} alt="" />}
                   <AvatarFallback className="bg-secondary/20 text-xs">
                     {linked ? initials(person.name) : <UserRound className="size-3.5 text-muted-foreground" />}
                   </AvatarFallback>
@@ -354,11 +368,11 @@ function PersonRow({
 }: {
   person: { id: string; name: string; image: string | null; me?: boolean; account?: boolean };
   query: string;
-  onPick: (entry: ServiceLeaderEntry) => void;
+  onPick: (entry: ServiceLeaderEntry, image?: string | null) => void;
 }) {
   const t = useTranslations("ServiceData");
   return (
-    <Command.Item value={`pessoa-${person.id}`} onSelect={() => onPick({ userId: person.account === false ? null : person.id, name: person.name })} className={itemClass}>
+    <Command.Item value={`pessoa-${person.id}`} onSelect={() => onPick({ userId: person.account === false ? null : person.id, name: person.name }, person.image)} className={itemClass}>
       <Avatar className="size-8" aria-hidden>
         {person.image && <AvatarImage src={person.image} alt="" />}
         <AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback>

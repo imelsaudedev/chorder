@@ -1,5 +1,6 @@
 "use client";
 
+import { imagesOf } from "@/lib/service-leaders";
 import Text from "@/components/common/Text";
 import { serviceProfile } from "@/lib/service-profile";
 import LeaderAvatars from "@/components/service/LeaderAvatars";
@@ -304,6 +305,7 @@ export default function ServiceRow({ service, badge, timeline }: ServiceRowProps
             title: local.title ?? "",
             worshipLeader: local.worshipLeader ?? "",
             leaders: local.leaderPeople?.map(({ userId, name }) => ({ userId, name })),
+            leaderImages: imagesOf(local.leaderPeople),
             date,
           }}
           onSave={handleMetaSave}

@@ -70,6 +70,8 @@ type ServicePlanDrawerProps = {
     title?: string;
     worshipLeader?: string | null;
     leaders?: ServiceLeaderEntry[];
+    /** Fotos de quem conduz (por userId), para os chips do campo. */
+    leaderImages?: Record<string, string | null>;
     date?: Date;
   };
   loading?: boolean;
@@ -107,6 +109,11 @@ export default function ServicePlanDrawer({
 }: ServicePlanDrawerProps) {
   const t = useTranslations();
   const viewer = useViewer();
+  // Fotos para os chips do dirigente: as já salvas e a da própria pessoa (que já vem escolhida numa liturgia nova)
+  const leaderImages = {
+    ...defaultValues?.leaderImages,
+    ...(viewer.person ? { [viewer.person.id]: viewer.person.image } : {}),
+  };
   const profile = serviceProfile(isPersonal ? "PERSONAL" : "CHURCH");
   // O resolver é criado uma vez; lê o perfil atual por aqui (a gaveta serve a perfis diferentes).
   const titleMessage = t("ServiceData.titleRequired");
@@ -218,6 +225,7 @@ export default function ServicePlanDrawer({
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-2">
             {isNew ? (
               <CreationFields
+                leaderImages={leaderImages}
                 form={form}
                 profile={profile}
                 selectedTemplate={selectedTemplate}
@@ -230,7 +238,7 @@ export default function ServicePlanDrawer({
                 }}
               />
             ) : (
-              <EditFields form={form} profile={profile} />
+              <EditFields form={form} profile={profile} leaderImages={leaderImages} />
             )}
           </div>
 
@@ -382,7 +390,8 @@ function CreationFields({
   onSelectTemplate,
   onTitleChange,
   onTimeChange,
-}: CreationFieldsProps) {
+  leaderImages,
+}: CreationFieldsProps & { leaderImages: Record<string, string | null> }) {
   const t = useTranslations();
   const leaderPlaceholder = useLeaderPlaceholder(profile);
   // Mesma consulta (e cache) da lista de liturgias do mesmo tipo.
@@ -557,7 +566,7 @@ function CreationFields({
             <FormItem>
               <LeaderLabel profile={profile} />
               <FormControl>
-                <PeopleField size="lg" value={field.value} onChange={field.onChange} placeholder={leaderPlaceholder} />
+                <PeopleField size="lg" value={field.value} onChange={field.onChange} placeholder={leaderPlaceholder} images={leaderImages} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -576,9 +585,10 @@ function CreationFields({
 type EditFieldsProps = {
   form: ReturnType<typeof useForm<FormValues>>;
   profile: ServiceProfile;
+  leaderImages: Record<string, string | null>;
 };
 
-function EditFields({ form, profile }: EditFieldsProps) {
+function EditFields({ form, profile, leaderImages }: EditFieldsProps) {
   const t = useTranslations();
   const leaderPlaceholder = useLeaderPlaceholder(profile);
   return (
@@ -645,7 +655,7 @@ function EditFields({ form, profile }: EditFieldsProps) {
           <FormItem>
             <LeaderLabel profile={profile} />
             <FormControl>
-              <PeopleField size="lg" value={field.value} onChange={field.onChange} placeholder={leaderPlaceholder} />
+              <PeopleField size="lg" value={field.value} onChange={field.onChange} placeholder={leaderPlaceholder} images={leaderImages} />
             </FormControl>
             <FormMessage />
           </FormItem>

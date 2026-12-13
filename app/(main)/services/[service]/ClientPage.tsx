@@ -22,6 +22,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isConversationKind, MEDIA_TASK, usableKinds } from "@/lib/conversation-kinds";
 import LeaderAvatars from "@/components/service/LeaderAvatars";
 import { useServiceMedia } from "@/components/service/ServiceMediaView/useServiceMedia";
+import MediaLayoutButton from "@/components/service/ServiceMediaView/MediaLayoutButton";
+import { useMediaLayout } from "@/components/service/ServiceMediaView/mediaLayout";
 import { toast } from "sonner";
 import ConversationsProvider, { useConversationsPanel } from "@/components/service/conversations/ConversationsProvider";
 import ConversationsPanel from "@/components/service/conversations/ConversationsPanel";
@@ -43,6 +45,8 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
   // (não é uma proibição: a leitura da camada segue aberta a quem vê a liturgia). Só existe em liturgia da igreja.
   const viewer = useViewer();
   const [crewOpen, setCrewOpen] = useState(false);
+  // Layout da aba Mídia (botão "Layout"), guardado no aparelho
+  const [mediaLayout, setMediaLayout] = useMediaLayout();
   const showMediaTab = viewer.canEditServiceMedia && service?.scope !== "PERSONAL";
   // Central de conversas (liturgia da igreja): tarefas da Mídia para Mídia e Admin, blocos da cifra também para o Louvor.
   const conversationKinds = useMemo(() => usableKinds(viewer.roles), [viewer.roles]);
@@ -174,6 +178,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
           {service && view === "cifras" && <ServiceActionsBar />}
           {service && view === "midia" && (
             <div className="flex items-center gap-1.5">
+              <MediaLayoutButton layout={mediaLayout} onChange={setMediaLayout} />
               <Button
                 type="button"
                 variant="soft"
@@ -202,7 +207,7 @@ export default function ClientPage({ serviceSlug, shareToken = null }: ClientPag
         {showMediaTab && (
           <TabsContent value="midia" className="mt-0">
             <Main className="pt-2 pb-4 sm:pb-5 lg:pb-8">
-              <ServiceMediaView service={service} crewOpen={crewOpen} onCrewOpenChange={setCrewOpen} />
+              <ServiceMediaView service={service} crewOpen={crewOpen} onCrewOpenChange={setCrewOpen} layout={mediaLayout} />
             </Main>
           </TabsContent>
         )}
