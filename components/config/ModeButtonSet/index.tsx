@@ -24,7 +24,7 @@ export default function ModeButtonSet({
   const t = useTranslations("Modes");
   const handleValueChange = useCallback(
     (value: string) => {
-      setMode(value as Mode);
+      if (MODES.includes(value as Mode)) setMode(value as Mode);
     },
     [setMode]
   );
