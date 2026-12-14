@@ -85,7 +85,7 @@ const NAV = [
 
 /* ─── dados: blocos da cifra ─────────────────────────────────────────── */
 
-// Escuro PROPOSTO (ainda não existe no app): ver docs/design-system.md, seção 6.3.
+// Escuro PROPOSTO (ainda não existe no app): ver docs/design-system.md, seção 2.5.3.
 const BLOCK_TYPES = [
   { type: "INTRO", label: "Introdução", dark: { bg: "#1c2a14", bd: "#46682a", fg: "#bef264", dot: "#a3e635" } },
   { type: "VERSE", label: "Verso", dark: { bg: "#0f2a31", bd: "#1f6d7d", fg: "#67e8f9", dot: "#22d3ee" } },
