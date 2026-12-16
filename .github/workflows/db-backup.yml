@@ -1,0 +1,109 @@
+name: Database Backup
+
+# Daily encrypted backup of the production PostgreSQL (Neon) database.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   - PROD_DATABASE_DIRECT_URL : Direct (unpooled) PostgreSQL connection string for production
+#   - BACKUP_ENCRYPTION_KEY    : Strong passphrase used to encrypt the dump with AES-256-CBC
+#
+# How to restore a downloaded artifact locally:
+#   1. Unzip the artifact to get `chorder-prod-YYYY-MM-DD_HHMMSS.dump.enc`
+#   2. Decrypt:
+#        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+#          -in chorder-prod-YYYY-MM-DD_HHMMSS.dump.enc \
+#          -out backup.dump
+#   3. Restore into a target database (recommended: test on a fresh Neon branch first!):
+#        pg_restore --clean --if-exists --no-owner --no-acl -d "$TARGET_DIRECT_URL" backup.dump
+
+on:
+  schedule:
+    # 06:00 UTC = 03:00 BRT (off-peak)
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate required secrets
+        env:
+          PROD_DATABASE_DIRECT_URL: ${{ secrets.PROD_DATABASE_DIRECT_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          if [ -z "$PROD_DATABASE_DIRECT_URL" ]; then
+            echo "::error::Missing secret PROD_DATABASE_DIRECT_URL"
+            exit 1
+          fi
+          if [ -z "$BACKUP_ENCRYPTION_KEY" ]; then
+            echo "::error::Missing secret BACKUP_ENCRYPTION_KEY"
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl ca-certificates gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          pg_dump --version
+
+      - name: Dump, verify, and encrypt database
+        env:
+          PROD_DATABASE_DIRECT_URL: ${{ secrets.PROD_DATABASE_DIRECT_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          TIMESTAMP="$(date -u +%Y-%m-%d_%H%M%S)"
+          DUMP_FILE="chorder-prod-${TIMESTAMP}.dump"
+          ENC_FILE="${DUMP_FILE}.enc"
+
+          pg_dump \
+            --format=custom \
+            --compress=9 \
+            --no-owner \
+            --no-acl \
+            --file="$DUMP_FILE" \
+            "$PROD_DATABASE_DIRECT_URL"
+
+          # Verify the dump is non-empty and readable by pg_restore
+          test -s "$DUMP_FILE"
+          TABLE_COUNT="$(pg_restore --list "$DUMP_FILE" | grep -c ' TABLE DATA ' || true)"
+          DUMP_SIZE="$(du -h "$DUMP_FILE" | cut -f1)"
+          echo "Dump created: $DUMP_FILE ($DUMP_SIZE, $TABLE_COUNT table data entries)"
+
+          if [ "$TABLE_COUNT" -eq 0 ]; then
+            echo "::error::Dump contains zero TABLE DATA entries — aborting."
+            exit 1
+          fi
+
+          # Encrypt with AES-256-CBC + PBKDF2 so artifacts remain safe at rest
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+            -in "$DUMP_FILE" \
+            -out "$ENC_FILE" \
+            -pass env:BACKUP_ENCRYPTION_KEY
+
+          rm -f "$DUMP_FILE"
+          echo "ENC_FILE=$ENC_FILE" >> "$GITHUB_ENV"
+          echo "TIMESTAMP=$TIMESTAMP" >> "$GITHUB_ENV"
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ env.TIMESTAMP }}
+          path: ${{ env.ENC_FILE }}
+          retention-days: 30
+          if-no-files-found: error
