@@ -4,12 +4,13 @@ name: Database Backup
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
 #   - PROD_DATABASE_DIRECT_URL : Direct (unpooled) PostgreSQL connection string for production
+#                                (Prisma-only query params like ?schema=public are stripped automatically)
 #   - BACKUP_ENCRYPTION_KEY    : Strong passphrase used to encrypt the dump with AES-256-CBC
 #
 # How to restore a downloaded artifact locally:
 #   1. Unzip the artifact to get `chorder-prod-YYYY-MM-DD_HHMMSS.dump.enc`
 #   2. Decrypt:
-#        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+#        openssl enc -d -aes-256-cbc -md sha256 -pbkdf2 -iter 200000 \
 #          -in chorder-prod-YYYY-MM-DD_HHMMSS.dump.enc \
 #          -out backup.dump
 #   3. Restore into a target database (recommended: test on a fresh Neon branch first!):
@@ -21,8 +22,7 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: db-backup
@@ -32,6 +32,8 @@ jobs:
   backup:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - name: Validate required secrets
@@ -70,6 +72,16 @@ jobs:
           TIMESTAMP="$(date -u +%Y-%m-%d_%H%M%S)"
           DUMP_FILE="chorder-prod-${TIMESTAMP}.dump"
           ENC_FILE="${DUMP_FILE}.enc"
+          trap 'rm -f "$DUMP_FILE"' EXIT
+
+          # Strip Prisma-only query parameters (libpq rejects unknown URI params like ?schema=public)
+          CLEAN_DB_URL="$(python3 -c '
+          import os, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["PROD_DATABASE_DIRECT_URL"].strip())
+          drop = {"schema", "pgbouncer", "connection_limit", "pool_timeout", "statement_cache_size"}
+          qs = [(k, v) for k, v in urllib.parse.parse_qsl(u.query, keep_blank_values=True) if k.lower() not in drop]
+          print(urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, urllib.parse.urlencode(qs), u.fragment)))
+          ')"
 
           pg_dump \
             --format=custom \
@@ -77,11 +89,12 @@ jobs:
             --no-owner \
             --no-acl \
             --file="$DUMP_FILE" \
-            "$PROD_DATABASE_DIRECT_URL"
+            "$CLEAN_DB_URL"
 
-          # Verify the dump is non-empty and readable by pg_restore
+          # Verify the dump is non-empty and cleanly readable by pg_restore
           test -s "$DUMP_FILE"
-          TABLE_COUNT="$(pg_restore --list "$DUMP_FILE" | grep -c ' TABLE DATA ' || true)"
+          TOC="$(pg_restore --list "$DUMP_FILE")"
+          TABLE_COUNT="$(printf '%s\n' "$TOC" | grep -c ' TABLE DATA ' || true)"
           DUMP_SIZE="$(du -h "$DUMP_FILE" | cut -f1)"
           echo "Dump created: $DUMP_FILE ($DUMP_SIZE, $TABLE_COUNT table data entries)"
 
@@ -90,8 +103,8 @@ jobs:
             exit 1
           fi
 
-          # Encrypt with AES-256-CBC + PBKDF2 so artifacts remain safe at rest
-          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+          # Encrypt with AES-256-CBC + PBKDF2 (SHA-256) so artifacts remain safe at rest
+          openssl enc -aes-256-cbc -md sha256 -salt -pbkdf2 -iter 200000 \
             -in "$DUMP_FILE" \
             -out "$ENC_FILE" \
             -pass env:BACKUP_ENCRYPTION_KEY
