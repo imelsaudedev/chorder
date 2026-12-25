@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoRevalidate } from "@/hooks/useAutoRevalidate";
 import { MEDIA_TASK, type ConversationKind } from "@/lib/conversation-kinds";
 import type { MediaCommentView } from "@/lib/media-comments";
 import { useCallback } from "react";
@@ -22,7 +23,8 @@ const fetchComments = async (url: string): Promise<MediaCommentView[]> => {
 export function useMediaComments(slug: string | null, enabled = true, kind: ConversationKind = MEDIA_TASK) {
   const base = enabled && slug ? `/api/services/${slug}/media/comments` : null;
   const key = base && `${base}?kind=${kind}`;
-  const { data, mutate } = useSWR<MediaCommentView[]>(key, fetchComments, { refreshInterval: 20_000 });
+  const { data, mutate } = useSWR<MediaCommentView[]>(key, fetchComments);
+  useAutoRevalidate((k) => k === key, { enabled: !!key });
   const { mutate: mutateKey } = useSWRConfig();
 
   const add = useCallback(
