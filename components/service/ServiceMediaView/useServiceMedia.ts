@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoRevalidate } from "@/hooks/useAutoRevalidate";
 import type { ServiceMediaData } from "@/schemas/service-media";
 import { useCallback } from "react";
 import { toast } from "sonner";
@@ -37,9 +38,9 @@ async function fetchMedia(url: string): Promise<MediaPayload> {
 /** Camada de Mídia da liturgia: lê, e salva a lista inteira com trava otimista (409 = outra pessoa salvou). */
 export function useServiceMedia(slug: string | null, enabled = true) {
   const key = enabled && slug ? `/api/services/${slug}/media` : null;
-  const { data: payload, mutate, isLoading } = useSWR<MediaPayload>(key, fetchMedia, {
-    refreshInterval: 20_000,
-  });
+  const { data: payload, mutate, isLoading } = useSWR<MediaPayload>(key, fetchMedia);
+  // Atualiza a cada 20s com a aba ativa e pausa após inatividade para não acordar o banco serverless.
+  useAutoRevalidate((k) => k === key, { enabled: !!key });
 
   const save = useCallback(
     async (next: ServiceMediaData): Promise<boolean> => {
